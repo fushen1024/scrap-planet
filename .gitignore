@@ -1,0 +1,25 @@
+# Godot 4 editor cache and generated translations
+/.godot/
+*.translation
+
+# Local IDE settings and OS metadata
+/.idea/
+Thumbs.db
+.DS_Store
+
+# Android builds and local signing material
+/build/
+/builds/
+/dist/
+/android/build/
+/export_credentials.cfg
+*.apk
+*.aab
+*.keystore
+*.jks
+/local.properties
+/.env
+/.env.local
+
+# Word temporary lock files
+~$*.docx
