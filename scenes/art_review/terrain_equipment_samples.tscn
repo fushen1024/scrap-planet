@@ -1,0 +1,506 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/waste/broken_cabinet.png" id="1_4jcuh"]
+[ext_resource type="Texture2D" path="res://assets/waste/old_tire.png" id="2_h2jey"]
+[ext_resource type="Texture2D" path="res://assets/waste/burnt_motor.png" id="3_0c2n5"]
+[ext_resource type="Texture2D" path="res://assets/waste/tangled_net.png" id="4_xkvei"]
+[ext_resource type="Texture2D" path="res://assets/waste/wreck_fragment.png" id="5_c4856"]
+[ext_resource type="Texture2D" path="res://assets/modules/sand_chassis.png" id="6_6j5ut"]
+[ext_resource type="Texture2D" path="res://assets/modules/heavy_gripper.png" id="7_e3jri"]
+[ext_resource type="Texture2D" path="res://assets/modules/float_module.png" id="8_g174w"]
+[ext_resource type="Texture2D" path="res://assets/modules/dive_module.png" id="9_tt2ke"]
+[ext_resource type="Texture2D" path="res://assets/ui/automation_status_icons.png" id="10_dv4ou"]
+
+[sub_resource type="SystemFont" id="SystemFont_fll31"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8xc3e"]
+atlas = ExtResource("10_dv4ou")
+region = Rect2(24, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_01sa5"]
+atlas = ExtResource("10_dv4ou")
+region = Rect2(0, 0, 12, 12)
+
+[node name="TerrainEquipmentSamples" type="ColorRect" unique_id=505108094]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="WasteList" type="ColorRect" parent="." unique_id=1445544840]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 172.0
+offset_bottom = 162.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="WasteListEdge" type="ColorRect" parent="." unique_id=1097559858]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 172.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="WasteTitle" type="Label" parent="." unique_id=303941031]
+layout_mode = 0
+offset_left = 13.0
+offset_top = 11.0
+offset_right = 165.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 11
+text = "地形专属废品"
+
+[node name="WasteRow0" type="ColorRect" parent="." unique_id=667710706]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 31.0
+offset_right = 166.0
+offset_bottom = 52.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Waste" type="TextureRect" parent="WasteRow0" unique_id=752510531]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 27.0
+offset_bottom = 20.0
+mouse_filter = 2
+texture = ExtResource("1_4jcuh")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="WasteRow0" unique_id=574413408]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 2.0
+offset_right = 95.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "破柜"
+
+[node name="Terrain" type="Label" parent="WasteRow0" unique_id=1774370011]
+layout_mode = 0
+offset_left = 95.0
+offset_top = 2.0
+offset_right = 149.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "森林"
+horizontal_alignment = 2
+
+[node name="WasteRow1" type="ColorRect" parent="." unique_id=182672705]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 55.0
+offset_right = 166.0
+offset_bottom = 76.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Waste" type="TextureRect" parent="WasteRow1" unique_id=1312464999]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 27.0
+offset_bottom = 20.0
+mouse_filter = 2
+texture = ExtResource("2_h2jey")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="WasteRow1" unique_id=492470970]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 2.0
+offset_right = 95.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "旧轮胎"
+
+[node name="Terrain" type="Label" parent="WasteRow1" unique_id=861851859]
+layout_mode = 0
+offset_left = 95.0
+offset_top = 2.0
+offset_right = 149.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "荒漠"
+horizontal_alignment = 2
+
+[node name="WasteRow2" type="ColorRect" parent="." unique_id=105012846]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 79.0
+offset_right = 166.0
+offset_bottom = 100.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Waste" type="TextureRect" parent="WasteRow2" unique_id=1592269490]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 27.0
+offset_bottom = 20.0
+mouse_filter = 2
+texture = ExtResource("3_0c2n5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="WasteRow2" unique_id=801415774]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 2.0
+offset_right = 96.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "损坏电机"
+
+[node name="Terrain" type="Label" parent="WasteRow2" unique_id=1531976650]
+layout_mode = 0
+offset_left = 95.0
+offset_top = 2.0
+offset_right = 159.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "工业废墟"
+horizontal_alignment = 2
+
+[node name="WasteRow3" type="ColorRect" parent="." unique_id=2012928718]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 103.0
+offset_right = 166.0
+offset_bottom = 124.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Waste" type="TextureRect" parent="WasteRow3" unique_id=539073348]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 27.0
+offset_bottom = 20.0
+mouse_filter = 2
+texture = ExtResource("4_xkvei")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="WasteRow3" unique_id=1540202048]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 2.0
+offset_right = 95.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "旧渔网"
+
+[node name="Terrain" type="Label" parent="WasteRow3" unique_id=396439261]
+layout_mode = 0
+offset_left = 95.0
+offset_top = 2.0
+offset_right = 159.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "湖泊河流"
+horizontal_alignment = 2
+
+[node name="WasteRow4" type="ColorRect" parent="." unique_id=1092321986]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 127.0
+offset_right = 166.0
+offset_bottom = 148.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Waste" type="TextureRect" parent="WasteRow4" unique_id=739678974]
+layout_mode = 0
+offset_left = 3.0
+offset_top = 1.0
+offset_right = 27.0
+offset_bottom = 20.0
+mouse_filter = 2
+texture = ExtResource("5_c4856")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="WasteRow4" unique_id=994763419]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 2.0
+offset_right = 96.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "沉船残片"
+
+[node name="Terrain" type="Label" parent="WasteRow4" unique_id=292178593]
+layout_mode = 0
+offset_left = 95.0
+offset_top = 2.0
+offset_right = 149.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "近海"
+horizontal_alignment = 2
+
+[node name="Equipment" type="ColorRect" parent="." unique_id=120639390]
+layout_mode = 0
+offset_left = 179.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 162.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="EquipmentEdge" type="ColorRect" parent="." unique_id=525146646]
+layout_mode = 0
+offset_left = 179.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="EquipmentTitle" type="Label" parent="." unique_id=531767502]
+layout_mode = 0
+offset_left = 186.0
+offset_top = 11.0
+offset_right = 308.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 11
+text = "地形与采集模块"
+
+[node name="Module0" type="TextureRect" parent="." unique_id=1881097937]
+layout_mode = 0
+offset_left = 208.0
+offset_top = 30.0
+offset_right = 226.0
+offset_bottom = 48.0
+mouse_filter = 2
+texture = ExtResource("6_6j5ut")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ModuleName0" type="Label" parent="." unique_id=476177629]
+layout_mode = 0
+offset_left = 187.0
+offset_top = 48.0
+offset_right = 251.0
+offset_bottom = 71.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "沙地底盘"
+horizontal_alignment = 1
+
+[node name="Module1" type="TextureRect" parent="." unique_id=1332802225]
+layout_mode = 0
+offset_left = 270.0
+offset_top = 30.0
+offset_right = 288.0
+offset_bottom = 48.0
+mouse_filter = 2
+texture = ExtResource("7_e3jri")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ModuleName1" type="Label" parent="." unique_id=1633283182]
+layout_mode = 0
+offset_left = 249.0
+offset_top = 48.0
+offset_right = 313.0
+offset_bottom = 71.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "重型夹具"
+horizontal_alignment = 1
+
+[node name="Module2" type="TextureRect" parent="." unique_id=804498431]
+layout_mode = 0
+offset_left = 208.0
+offset_top = 62.0
+offset_right = 226.0
+offset_bottom = 80.0
+mouse_filter = 2
+texture = ExtResource("8_g174w")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ModuleName2" type="Label" parent="." unique_id=968300467]
+layout_mode = 0
+offset_left = 187.0
+offset_top = 80.0
+offset_right = 251.0
+offset_bottom = 103.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "水面浮筒"
+horizontal_alignment = 1
+
+[node name="Module3" type="TextureRect" parent="." unique_id=909123244]
+layout_mode = 0
+offset_left = 270.0
+offset_top = 62.0
+offset_right = 288.0
+offset_bottom = 80.0
+mouse_filter = 2
+texture = ExtResource("9_tt2ke")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ModuleName3" type="Label" parent="." unique_id=1720063349]
+layout_mode = 0
+offset_left = 249.0
+offset_top = 80.0
+offset_right = 313.0
+offset_bottom = 103.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "潜水模块"
+horizontal_alignment = 1
+
+[node name="AcceptanceBox" type="ColorRect" parent="." unique_id=808900624]
+layout_mode = 0
+offset_left = 185.0
+offset_top = 97.0
+offset_right = 308.0
+offset_bottom = 154.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Net" type="TextureRect" parent="." unique_id=268237509]
+layout_mode = 0
+offset_left = 189.0
+offset_top = 101.0
+offset_right = 205.0
+offset_bottom = 115.0
+mouse_filter = 2
+texture = ExtResource("4_xkvei")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AcceptanceTitle" type="Label" parent="." unique_id=1998435105]
+layout_mode = 0
+offset_left = 211.0
+offset_top = 100.0
+offset_right = 302.0
+offset_bottom = 123.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 10
+text = "渔网接收"
+
+[node name="Rejected" type="ColorRect" parent="." unique_id=1884592369]
+layout_mode = 0
+offset_left = 191.0
+offset_top = 117.0
+offset_right = 302.0
+offset_bottom = 133.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="Receiver" type="Label" parent="Rejected" unique_id=526309707]
+layout_mode = 0
+offset_left = 4.0
+offset_right = 74.0
+offset_bottom = 23.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "基础场"
+
+[node name="StatusIcon" type="TextureRect" parent="Rejected" unique_id=942694975]
+layout_mode = 0
+offset_left = 70.0
+offset_top = 2.0
+offset_right = 81.0
+offset_bottom = 13.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_8xc3e")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="State" type="Label" parent="Rejected" unique_id=1453304203]
+layout_mode = 0
+offset_left = 84.0
+offset_right = 116.0
+offset_bottom = 23.0
+theme_override_colors/font_color = Color(0.8745098, 0.6039216, 0.45490196, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "拒收"
+
+[node name="Accepted" type="ColorRect" parent="." unique_id=1729068498]
+layout_mode = 0
+offset_left = 191.0
+offset_top = 135.0
+offset_right = 302.0
+offset_bottom = 151.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="Receiver" type="Label" parent="Accepted" unique_id=899939921]
+layout_mode = 0
+offset_left = 4.0
+offset_right = 84.0
+offset_bottom = 23.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "水域处理场"
+
+[node name="StatusIcon" type="TextureRect" parent="Accepted" unique_id=959375670]
+layout_mode = 0
+offset_left = 70.0
+offset_top = 2.0
+offset_right = 81.0
+offset_bottom = 13.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_01sa5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="State" type="Label" parent="Accepted" unique_id=474244380]
+layout_mode = 0
+offset_left = 84.0
+offset_right = 116.0
+offset_bottom = 23.0
+theme_override_colors/font_color = Color(0.5764706, 0.85490197, 0.7647059, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "接收"

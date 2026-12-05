@@ -1,0 +1,105 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/art_review/market_purchase_preview.gd" id="Script"]
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="Theme"]
+[ext_resource type="Texture2D" path="res://assets/ui/demo_seed_satchel.png" id="Satchel"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/seed_planting_samples.tscn" id="Planting"]
+
+[node name="MarketPurchase" type="Control"]
+texture_filter = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("Theme")
+script = ExtResource("Script")
+
+[node name="Close" type="Button" parent="."]
+offset_left = 260
+offset_top = 9
+offset_right = 305
+offset_bottom = 25
+theme_override_font_sizes/font_size = 9
+text = "关闭"
+
+[node name="Backpack" type="Button" parent="."]
+offset_left = 183
+offset_top = 9
+offset_right = 254
+offset_bottom = 25
+disabled = true
+theme_override_font_sizes/font_size = 9
+theme_override_constants/icon_max_width = 14
+text = "背包 0"
+icon = ExtResource("Satchel")
+
+[node name="Seller" type="OptionButton" parent="."]
+offset_left = 14
+offset_top = 33
+offset_right = 100
+offset_bottom = 53
+theme_override_font_sizes/font_size = 9
+fit_to_longest_item = false
+
+[node name="Category" type="OptionButton" parent="."]
+offset_left = 105
+offset_top = 33
+offset_right = 187
+offset_bottom = 53
+theme_override_font_sizes/font_size = 9
+fit_to_longest_item = false
+
+[node name="Product" type="OptionButton" parent="."]
+offset_left = 192
+offset_top = 33
+offset_right = 304
+offset_bottom = 53
+theme_override_font_sizes/font_size = 9
+fit_to_longest_item = false
+
+[node name="Decrement" type="Button" parent="."]
+offset_left = 205
+offset_top = 84
+offset_right = 230
+offset_bottom = 104
+text = "−"
+
+[node name="Increment" type="Button" parent="."]
+offset_left = 268
+offset_top = 84
+offset_right = 294
+offset_bottom = 104
+text = "+"
+
+[node name="Buy" type="Button" parent="."]
+offset_left = 203
+offset_top = 137
+offset_right = 304
+offset_bottom = 159
+text = "预览购买"
+
+[node name="Back" type="Button" parent="."]
+offset_left = 113
+offset_top = 137
+offset_right = 194
+offset_bottom = 159
+text = "返回"
+
+[node name="Confirm" type="Button" parent="."]
+offset_left = 201
+offset_top = 137
+offset_right = 304
+offset_bottom = 159
+text = "确认演示"
+
+[node name="DeliverySeed" type="TextureRect" parent="."]
+visible = false
+offset_right = 24
+offset_bottom = 24
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Planting" parent="." instance=ExtResource("Planting")]
+visible = false

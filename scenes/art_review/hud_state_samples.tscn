@@ -1,0 +1,533 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/ui/cargo_panel.png" id="1_ur43k"]
+[ext_resource type="Texture2D" path="res://assets/ui/unload_button.png" id="2_aqre8"]
+[ext_resource type="Texture2D" path="res://assets/ui/cargo_fill.png" id="3_ig0bp"]
+[ext_resource type="Texture2D" path="res://assets/ui/unload_button_done.png" id="4_ihiv7"]
+[ext_resource type="Texture2D" path="res://assets/ui/cargo_fill_full.png" id="5_vr1o3"]
+[ext_resource type="Texture2D" path="res://assets/ui/unload_button_ready.png" id="6_02j5h"]
+[ext_resource type="Texture2D" path="res://assets/ui/status_warning.png" id="7_211gc"]
+[ext_resource type="Texture2D" path="res://assets/ui/unload_button_blocked.png" id="8_4fnny"]
+[ext_resource type="Texture2D" path="res://assets/ui/settings_panel.png" id="9_h1vrr"]
+[ext_resource type="Texture2D" path="res://assets/ui/settings_sound.png" id="10_pb3yv"]
+[ext_resource type="Texture2D" path="res://assets/ui/settings_switch_on.png" id="11_ux25g"]
+[ext_resource type="Texture2D" path="res://assets/ui/settings_vibration.png" id="12_ftdej"]
+[ext_resource type="Texture2D" path="res://assets/ui/settings_switch_off.png" id="13_5yrvb"]
+[ext_resource type="Texture2D" path="res://assets/industry/station_status.png" id="14_3p8je"]
+
+[sub_resource type="SystemFont" id="SystemFont_cvkp1"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xpvnd"]
+atlas = ExtResource("3_ig0bp")
+region = Rect2(0, 0, 14, 3)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_3v27j"]
+atlas = ExtResource("5_vr1o3")
+region = Rect2(0, 0, 54, 3)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qkpar"]
+atlas = ExtResource("3_ig0bp")
+region = Rect2(0, 0, 27, 3)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_xpx66"]
+atlas = ExtResource("14_3p8je")
+region = Rect2(0, 0, 6, 8)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vv2oy"]
+atlas = ExtResource("14_3p8je")
+region = Rect2(6, 0, 6, 8)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_jg3y4"]
+atlas = ExtResource("14_3p8je")
+region = Rect2(12, 0, 6, 8)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_eaplu"]
+atlas = ExtResource("14_3p8je")
+region = Rect2(18, 0, 6, 8)
+
+[node name="HudStateSamples" type="ColorRect" unique_id=1431359582]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.8627451, 0.8, 0.6117647, 1)
+
+[node name="CargoBoard" type="ColorRect" parent="." unique_id=1113975364]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = 168.0
+offset_bottom = 164.0
+mouse_filter = 2
+color = Color(0.93333334, 0.8784314, 0.7176471, 1)
+
+[node name="CargoTitle" type="Label" parent="." unique_id=2036420270]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 9.0
+offset_right = 137.0
+offset_bottom = 32.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 11
+text = "货舱与卸载"
+
+[node name="Empty" type="Control" parent="." unique_id=1893953667]
+anchors_preset = 0
+offset_left = 12.0
+offset_top = 27.0
+offset_right = 163.0
+offset_bottom = 57.0
+mouse_filter = 2
+
+[node name="Caption" type="Label" parent="Empty" unique_id=1577863994]
+layout_mode = 0
+offset_top = 5.0
+offset_right = 48.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "空货舱"
+
+[node name="Cargo" type="TextureRect" parent="Empty" unique_id=1525090363]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 1.0
+offset_right = 118.0
+offset_bottom = 23.0
+mouse_filter = 2
+texture = ExtResource("1_ur43k")
+expand_mode = 1
+
+[node name="Amount" type="Label" parent="Empty" unique_id=716323989]
+layout_mode = 0
+offset_left = 68.0
+offset_top = 1.0
+offset_right = 112.0
+offset_bottom = 24.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "0 / 8"
+horizontal_alignment = 2
+
+[node name="Unload" type="TextureRect" parent="Empty" unique_id=1509900586]
+self_modulate = Color(0.63, 0.63, 0.63, 1)
+layout_mode = 0
+offset_left = 120.0
+offset_right = 148.0
+offset_bottom = 26.0
+mouse_filter = 2
+texture = ExtResource("2_aqre8")
+expand_mode = 1
+
+[node name="Partial" type="Control" parent="." unique_id=1270999780]
+anchors_preset = 0
+offset_left = 12.0
+offset_top = 60.0
+offset_right = 163.0
+offset_bottom = 90.0
+mouse_filter = 2
+
+[node name="Caption" type="Label" parent="Partial" unique_id=488296277]
+layout_mode = 0
+offset_top = 5.0
+offset_right = 64.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "部分卸载"
+
+[node name="Cargo" type="TextureRect" parent="Partial" unique_id=1244150839]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 1.0
+offset_right = 118.0
+offset_bottom = 23.0
+mouse_filter = 2
+texture = ExtResource("1_ur43k")
+expand_mode = 1
+
+[node name="Amount" type="Label" parent="Partial" unique_id=154432405]
+layout_mode = 0
+offset_left = 68.0
+offset_top = 1.0
+offset_right = 112.0
+offset_bottom = 24.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "2 / 8"
+horizontal_alignment = 2
+
+[node name="Fill" type="TextureRect" parent="Partial" unique_id=1739191039]
+layout_mode = 0
+offset_left = 63.0
+offset_top = 15.0
+offset_right = 75.0
+offset_bottom = 18.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_xpvnd")
+expand_mode = 1
+
+[node name="Unload" type="TextureRect" parent="Partial" unique_id=1068122698]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 148.0
+offset_bottom = 26.0
+mouse_filter = 2
+texture = ExtResource("4_ihiv7")
+expand_mode = 1
+
+[node name="Full" type="Control" parent="." unique_id=1466739406]
+anchors_preset = 0
+offset_left = 12.0
+offset_top = 93.0
+offset_right = 163.0
+offset_bottom = 123.0
+mouse_filter = 2
+
+[node name="Caption" type="Label" parent="Full" unique_id=1564449228]
+layout_mode = 0
+offset_top = 5.0
+offset_right = 64.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "货舱已满"
+
+[node name="Cargo" type="TextureRect" parent="Full" unique_id=101556171]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 1.0
+offset_right = 118.0
+offset_bottom = 23.0
+mouse_filter = 2
+texture = ExtResource("1_ur43k")
+expand_mode = 1
+
+[node name="Amount" type="Label" parent="Full" unique_id=592862322]
+layout_mode = 0
+offset_left = 68.0
+offset_top = 1.0
+offset_right = 112.0
+offset_bottom = 24.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "8 / 8"
+horizontal_alignment = 2
+
+[node name="Fill" type="TextureRect" parent="Full" unique_id=1240102630]
+layout_mode = 0
+offset_left = 63.0
+offset_top = 15.0
+offset_right = 111.0
+offset_bottom = 18.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_3v27j")
+expand_mode = 1
+
+[node name="Unload" type="TextureRect" parent="Full" unique_id=1252072768]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 148.0
+offset_bottom = 26.0
+mouse_filter = 2
+texture = ExtResource("6_02j5h")
+expand_mode = 1
+
+[node name="Warning" type="TextureRect" parent="Full" unique_id=1484934588]
+layout_mode = 0
+offset_left = 109.0
+offset_top = 12.0
+offset_right = 120.0
+offset_bottom = 23.0
+mouse_filter = 2
+texture = ExtResource("7_211gc")
+expand_mode = 1
+
+[node name="Blocked" type="Control" parent="." unique_id=1076378726]
+anchors_preset = 0
+offset_left = 12.0
+offset_top = 126.0
+offset_right = 163.0
+offset_bottom = 156.0
+mouse_filter = 2
+
+[node name="Caption" type="Label" parent="Blocked" unique_id=1153277374]
+layout_mode = 0
+offset_top = 5.0
+offset_right = 64.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "处理场满"
+
+[node name="Cargo" type="TextureRect" parent="Blocked" unique_id=12461749]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 1.0
+offset_right = 118.0
+offset_bottom = 23.0
+mouse_filter = 2
+texture = ExtResource("1_ur43k")
+expand_mode = 1
+
+[node name="Amount" type="Label" parent="Blocked" unique_id=656705092]
+layout_mode = 0
+offset_left = 68.0
+offset_top = 1.0
+offset_right = 112.0
+offset_bottom = 24.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "4 / 8"
+horizontal_alignment = 2
+
+[node name="Fill" type="TextureRect" parent="Blocked" unique_id=959433737]
+layout_mode = 0
+offset_left = 63.0
+offset_top = 15.0
+offset_right = 87.0
+offset_bottom = 18.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_qkpar")
+expand_mode = 1
+
+[node name="Unload" type="TextureRect" parent="Blocked" unique_id=1097344119]
+layout_mode = 0
+offset_left = 120.0
+offset_right = 148.0
+offset_bottom = 26.0
+mouse_filter = 2
+texture = ExtResource("8_4fnny")
+expand_mode = 1
+
+[node name="Settings" type="NinePatchRect" parent="." unique_id=1581760983]
+layout_mode = 0
+offset_left = 175.0
+offset_top = 6.0
+offset_right = 314.0
+offset_bottom = 117.0
+texture = ExtResource("9_h1vrr")
+patch_margin_left = 5
+patch_margin_top = 5
+patch_margin_right = 5
+patch_margin_bottom = 5
+
+[node name="SettingsTitle" type="Label" parent="Settings" unique_id=437579962]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 7.0
+offset_right = 129.0
+offset_bottom = 30.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 11
+text = "声音与震动"
+
+[node name="SoundRule" type="ColorRect" parent="Settings" unique_id=2090740612]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 29.0
+offset_right = 129.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.2901961, 0.36862746, 0.41960785, 1)
+
+[node name="VibrationRule" type="ColorRect" parent="Settings" unique_id=1784152646]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 62.0
+offset_right = 129.0
+offset_bottom = 63.0
+mouse_filter = 2
+color = Color(0.2901961, 0.36862746, 0.41960785, 1)
+
+[node name="SoundIcon" type="TextureRect" parent="Settings" unique_id=147205618]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 37.0
+offset_right = 26.0
+offset_bottom = 51.0
+mouse_filter = 2
+texture = ExtResource("10_pb3yv")
+expand_mode = 1
+
+[node name="SoundText" type="Label" parent="Settings" unique_id=1407650098]
+layout_mode = 0
+offset_left = 34.0
+offset_top = 36.0
+offset_right = 72.0
+offset_bottom = 59.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 10
+text = "音效"
+
+[node name="SoundEnabled" type="Label" parent="Settings" unique_id=1668087380]
+layout_mode = 0
+offset_left = 82.0
+offset_top = 36.0
+offset_right = 98.0
+offset_bottom = 59.0
+theme_override_colors/font_color = Color(0.6156863, 0.9019608, 0.77254903, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 10
+text = "开"
+
+[node name="SoundSwitch" type="TextureRect" parent="Settings" unique_id=130398674]
+layout_mode = 0
+offset_left = 103.0
+offset_top = 37.0
+offset_right = 129.0
+offset_bottom = 49.0
+mouse_filter = 2
+texture = ExtResource("11_ux25g")
+expand_mode = 1
+
+[node name="VibrationIcon" type="TextureRect" parent="Settings" unique_id=273547675]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 70.0
+offset_right = 26.0
+offset_bottom = 84.0
+mouse_filter = 2
+texture = ExtResource("12_ftdej")
+expand_mode = 1
+
+[node name="VibrationText" type="Label" parent="Settings" unique_id=715210131]
+layout_mode = 0
+offset_left = 34.0
+offset_top = 69.0
+offset_right = 72.0
+offset_bottom = 92.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 10
+text = "震动"
+
+[node name="VibrationDisabled" type="Label" parent="Settings" unique_id=764551968]
+layout_mode = 0
+offset_left = 82.0
+offset_top = 69.0
+offset_right = 98.0
+offset_bottom = 92.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 10
+text = "关"
+
+[node name="VibrationSwitch" type="TextureRect" parent="Settings" unique_id=2128146774]
+layout_mode = 0
+offset_left = 103.0
+offset_top = 70.0
+offset_right = 129.0
+offset_bottom = 82.0
+mouse_filter = 2
+texture = ExtResource("13_5yrvb")
+expand_mode = 1
+
+[node name="StateBoard" type="ColorRect" parent="." unique_id=876956955]
+layout_mode = 0
+offset_left = 175.0
+offset_top = 123.0
+offset_right = 314.0
+offset_bottom = 164.0
+mouse_filter = 2
+color = Color(0.93333334, 0.8784314, 0.7176471, 1)
+
+[node name="StationDisplay0" type="TextureRect" parent="." unique_id=824276080]
+layout_mode = 0
+offset_left = 192.0
+offset_top = 128.0
+offset_right = 204.0
+offset_bottom = 144.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_xpx66")
+expand_mode = 1
+
+[node name="Status0" type="Label" parent="." unique_id=1955208017]
+layout_mode = 0
+offset_left = 181.0
+offset_top = 146.0
+offset_right = 214.0
+offset_bottom = 169.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "待机"
+horizontal_alignment = 1
+
+[node name="StationDisplay1" type="TextureRect" parent="." unique_id=1835496117]
+layout_mode = 0
+offset_left = 225.0
+offset_top = 128.0
+offset_right = 237.0
+offset_bottom = 144.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_vv2oy")
+expand_mode = 1
+
+[node name="Status1" type="Label" parent="." unique_id=294498309]
+layout_mode = 0
+offset_left = 214.0
+offset_top = 146.0
+offset_right = 247.0
+offset_bottom = 169.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "就绪"
+horizontal_alignment = 1
+
+[node name="StationDisplay2" type="TextureRect" parent="." unique_id=1350297963]
+layout_mode = 0
+offset_left = 258.0
+offset_top = 128.0
+offset_right = 270.0
+offset_bottom = 144.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_jg3y4")
+expand_mode = 1
+
+[node name="Status2" type="Label" parent="." unique_id=1124259090]
+layout_mode = 0
+offset_left = 247.0
+offset_top = 146.0
+offset_right = 280.0
+offset_bottom = 169.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "接收"
+horizontal_alignment = 1
+
+[node name="StationDisplay3" type="TextureRect" parent="." unique_id=1945382986]
+layout_mode = 0
+offset_left = 291.0
+offset_top = 128.0
+offset_right = 303.0
+offset_bottom = 144.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_eaplu")
+expand_mode = 1
+
+[node name="Status3" type="Label" parent="." unique_id=619495730]
+layout_mode = 0
+offset_left = 280.0
+offset_top = 146.0
+offset_right = 313.0
+offset_bottom = 169.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 9
+text = "完成"
+horizontal_alignment = 1

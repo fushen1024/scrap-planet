@@ -1,0 +1,45 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/effects/sorting_belt.png" id="1_u8aju"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_r6lrs"]
+atlas = ExtResource("1_u8aju")
+region = Rect2(0, 0, 48, 10)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ygb0n"]
+atlas = ExtResource("1_u8aju")
+region = Rect2(48, 0, 48, 10)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2femt"]
+atlas = ExtResource("1_u8aju")
+region = Rect2(96, 0, 48, 10)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_rb4ud"]
+atlas = ExtResource("1_u8aju")
+region = Rect2(144, 0, 48, 10)
+
+[resource]
+resource_name = "Sorting Belt"
+animations = [{
+"frames": [],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_r6lrs")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ygb0n")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2femt")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_rb4ud")
+}],
+"loop": 1,
+"name": &"sorting",
+"speed": 8.0
+}]

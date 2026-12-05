@@ -1,0 +1,386 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://scenes/art_review/eco_basin_preview.gd" id="1_m6bxd"]
+[ext_resource type="TileSet" path="res://assets/ground/eco_basin_tiles.tres" id="2_gvrfc"]
+[ext_resource type="Texture2D" path="res://assets/landmarks/wrecked_hauler.png" id="3_alafw"]
+[ext_resource type="Texture2D" path="res://assets/props/dry_scrub.png" id="4_xe3pm"]
+[ext_resource type="Texture2D" path="res://assets/props/desert_boulder.png" id="5_sq6n1"]
+[ext_resource type="Texture2D" path="res://assets/props/ruin_broken_wall.png" id="6_1g584"]
+[ext_resource type="Texture2D" path="res://assets/props/weathered_crates.png" id="7_m00ge"]
+[ext_resource type="Texture2D" path="res://assets/waste/old_tire.png" id="8_dkg4b"]
+[ext_resource type="Texture2D" path="res://assets/waste/burnt_motor.png" id="9_eudn7"]
+[ext_resource type="Texture2D" path="res://assets/waste/scrap_metal.png" id="10_4bna1"]
+[ext_resource type="Texture2D" path="res://assets/waste/tangled_net.png" id="11_n75oi"]
+[ext_resource type="Texture2D" path="res://assets/waste/rubber_hose.png" id="12_b27sh"]
+[ext_resource type="Texture2D" path="res://assets/waste/broken_cabinet.png" id="13_fjmkf"]
+[ext_resource type="Texture2D" path="res://assets/waste/glass_bottle.png" id="14_676b2"]
+[ext_resource type="Texture2D" path="res://assets/waste/crushed_can.png" id="15_hrfaj"]
+[ext_resource type="Texture2D" path="res://assets/waste/circuit_board.png" id="16_f556s"]
+[ext_resource type="Texture2D" path="res://assets/robot/collector_east.png" id="17_dt45f"]
+[ext_resource type="Texture2D" path="res://assets/props/yard_bollard.png" id="18_oooh2"]
+[ext_resource type="Texture2D" path="res://assets/props/basalt_rocks.png" id="19_8yaa4"]
+[ext_resource type="Texture2D" path="res://assets/props/cleared_sapling.png" id="20_df17j"]
+[ext_resource type="Texture2D" path="res://assets/props/wetland_reedbed.png" id="21_1i6ax"]
+[ext_resource type="Texture2D" path="res://assets/props/flower_strip.png" id="22_p8mdp"]
+[ext_resource type="Texture2D" path="res://assets/props/riverside_tree.png" id="23_3g8x7"]
+[ext_resource type="Texture2D" path="res://assets/industry/riparian_harvester.png" id="24_sqvjc"]
+[ext_resource type="Texture2D" path="res://assets/wildlife/stream_fish.png" id="25_00gwf"]
+[ext_resource type="Texture2D" path="res://assets/wildlife/wetland_wader.png" id="26_q7tuf"]
+[ext_resource type="Texture2D" path="res://assets/wildlife/meadow_butterfly.png" id="27_hruku"]
+[ext_resource type="Texture2D" path="res://assets/landmarks/abandoned_pump_house.png" id="28_buwyq"]
+[ext_resource type="Texture2D" path="res://assets/props/riverside_footbridge.png" id="29_i8acr"]
+[ext_resource type="Texture2D" path="res://assets/props/fence_broken.png" id="30_e2tke"]
+[ext_resource type="Texture2D" path="res://assets/props/drain_grate.png" id="31_h537o"]
+
+[node name="EcoBasinArt" type="Node2D" unique_id=823328157]
+texture_filter = 1
+script = ExtResource("1_m6bxd")
+
+[node name="Abandoned" type="Node2D" parent="." unique_id=246678931]
+
+[node name="Terrain" type="TileMapLayer" parent="Abandoned" unique_id=1023121260]
+tile_map_data = PackedByteArray("AAAAAAAAAgAAAAAAAAABAAAAAQAAAAAAAAACAAAAAAAAAAAAAAADAAAAAgAAAAAAAAAEAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAGAAAAAgAAAAAAAAAHAAAAAAAAAAAAAAAIAAAAAwAAAAAAAAAJAAAAAQAAAAAAAAAKAAAAAAAAAAAAAAALAAAACAAAAAAAAAAMAAAACAAAAAAAAAANAAAABwAAAAAAAAAOAAAABwAAAAAAAAAPAAAABgAAAAAAAAAQAAAACAAAAAAAAAARAAAACAAAAAAAAAASAAAAAQAAAAAAAAATAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAABAAEAAAAAAAAAAAACAAEAAgAAAAAAAAADAAEAAAAAAAAAAAAEAAEAAAAAAAAAAAAFAAEAAgAAAAAAAAAGAAEAAAAAAAAAAAAHAAEAAwAAAAAAAAAIAAEAAQAAAAAAAAAJAAEAAAAAAAAAAAAKAAEAAwAAAAAAAAALAAEACAAAAAAAAAAMAAEACAAAAAAAAAANAAEABwAAAAAAAAAOAAEABgAAAAAAAAAPAAEABwAAAAAAAAAQAAEACAAAAAAAAAARAAEACAAAAAAAAAASAAEAAAAAAAAAAAATAAEAAgAAAAAAAAAAAAIAAAAAAAAAAAABAAIAAgAAAAAAAAACAAIAAAAAAAAAAAADAAIAAAAAAAAAAAAEAAIAAgAAAAAAAAAFAAIABAAAAAAAAAAGAAIABAAAAAAAAAAHAAIABAAAAAAAAAAIAAIABAAAAAAAAAAJAAIAAwAAAAAAAAAKAAIACAAAAAAAAAALAAIACAAAAAAAAAAMAAIABwAAAAAAAAANAAIABgAAAAAAAAAOAAIABwAAAAAAAAAPAAIACAAAAAAAAAAQAAIACAAAAAAAAAARAAIAAAAAAAAAAAASAAIAAgAAAAAAAAATAAIAAAAAAAAAAAAAAAMAAgAAAAAAAAABAAMAAAAAAAAAAAACAAMAAAAAAAAAAAADAAMAAgAAAAAAAAAEAAMAAAAAAAAAAAAFAAMABAAAAAAAAAAGAAMABAAAAAAAAAAHAAMABAAAAAAAAAAIAAMABAAAAAAAAAAJAAMAAQAAAAAAAAAKAAMACAAAAAAAAAALAAMACAAAAAAAAAAMAAMABgAAAAAAAAANAAMABwAAAAAAAAAOAAMABgAAAAAAAAAPAAMACAAAAAAAAAAQAAMACAAAAAAAAAARAAMAAgAAAAAAAAASAAMAAAAAAAAAAAATAAMAAAAAAAAAAAAAAAQABAAAAAAAAAABAAQABAAAAAAAAAACAAQABQAAAAAAAAADAAQABQAAAAAAAAAEAAQABQAAAAAAAAAFAAQABQAAAAAAAAAGAAQABQAAAAAAAAAHAAQABQAAAAAAAAAIAAQABQAAAAAAAAAJAAQABQAAAAAAAAAKAAQABQAAAAAAAAALAAQABQAAAAAAAAAMAAQABwAAAAAAAAANAAQABgAAAAAAAAAOAAQABgAAAAAAAAAPAAQACAAAAAAAAAAQAAQACAAAAAAAAAARAAQAAAAAAAAAAAASAAQAAAAAAAAAAAATAAQAAgAAAAAAAAAAAAUABAAAAAAAAAABAAUABAAAAAAAAAACAAUABAAAAAAAAAADAAUABAAAAAAAAAAEAAUABAAAAAAAAAAFAAUABAAAAAAAAAAGAAUABAAAAAAAAAAHAAUABAAAAAAAAAAIAAUABAAAAAAAAAAJAAUABAAAAAAAAAAKAAUABAAAAAAAAAALAAUABAAAAAAAAAAMAAUACAAAAAAAAAANAAUABgAAAAAAAAAOAAUABwAAAAAAAAAPAAUABgAAAAAAAAAQAAUACAAAAAAAAAARAAUABAAAAAAAAAASAAUABAAAAAAAAAATAAUABAAAAAAAAAAAAAYAAgAAAAAAAAABAAYAAAAAAAAAAAACAAYAAwAAAAAAAAADAAYAAQAAAAAAAAAEAAYAAAAAAAAAAAAFAAYAAwAAAAAAAAAGAAYAAQAAAAAAAAAHAAYAAAAAAAAAAAAIAAYAAwAAAAAAAAAJAAYAAQAAAAAAAAAKAAYAAAAAAAAAAAALAAYACAAAAAAAAAAMAAYACAAAAAAAAAANAAYABwAAAAAAAAAOAAYABgAAAAAAAAAPAAYABwAAAAAAAAAQAAYACAAAAAAAAAARAAYACAAAAAAAAAASAAYAAAAAAAAAAAATAAYAAwAAAAAAAAAAAAcAAAAAAAAAAAABAAcAAwAAAAAAAAACAAcAAQAAAAAAAAADAAcAAAAAAAAAAAAEAAcAAwAAAAAAAAAFAAcAAQAAAAAAAAAGAAcAAAAAAAAAAAAHAAcAAwAAAAAAAAAIAAcAAQAAAAAAAAAJAAcAAAAAAAAAAAAKAAcAAgAAAAAAAAALAAcAAQAAAAAAAAAMAAcACAAAAAAAAAANAAcACAAAAAAAAAAOAAcABwAAAAAAAAAPAAcABwAAAAAAAAAQAAcABgAAAAAAAAARAAcACAAAAAAAAAASAAcACAAAAAAAAAATAAcAAQAAAAAAAAA=")
+tile_set = ExtResource("2_gvrfc")
+
+[node name="Bank" type="TileMapLayer" parent="Abandoned" unique_id=1982428923]
+z_index = 1
+tile_set = ExtResource("2_gvrfc")
+
+[node name="RecoveryProps" type="Node2D" parent="Abandoned" unique_id=1579468957]
+z_index = 3
+
+[node name="Sprite00" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=829722333]
+position = Vector2(61, 103)
+texture = ExtResource("3_alafw")
+
+[node name="Sprite01" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=1062026228]
+position = Vector2(45, 44)
+texture = ExtResource("4_xe3pm")
+
+[node name="Sprite02" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=688346551]
+position = Vector2(303, 54)
+texture = ExtResource("4_xe3pm")
+
+[node name="Sprite03" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=679062415]
+position = Vector2(19, 51)
+texture = ExtResource("5_sq6n1")
+
+[node name="Sprite04" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=206432996]
+position = Vector2(171, 48)
+texture = ExtResource("6_1g584")
+
+[node name="Sprite05" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=1056669808]
+position = Vector2(148, 53)
+texture = ExtResource("7_m00ge")
+
+[node name="Sprite06" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=1065864872]
+position = Vector2(185, 112)
+texture = ExtResource("8_dkg4b")
+
+[node name="Sprite07" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=1361032964]
+position = Vector2(89, 73)
+texture = ExtResource("9_eudn7")
+
+[node name="Sprite08" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=1578866021]
+position = Vector2(122, 107)
+texture = ExtResource("10_4bna1")
+
+[node name="Sprite09" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=1861446222]
+position = Vector2(227, 42)
+texture = ExtResource("11_n75oi")
+
+[node name="Sprite10" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=823942501]
+position = Vector2(218, 110)
+texture = ExtResource("12_b27sh")
+
+[node name="Sprite11" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=724856904]
+position = Vector2(282, 99)
+texture = ExtResource("13_fjmkf")
+
+[node name="Sprite12" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=131988914]
+position = Vector2(156, 92)
+texture = ExtResource("14_676b2")
+
+[node name="Sprite13" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=213968199]
+position = Vector2(38, 56)
+texture = ExtResource("15_hrfaj")
+
+[node name="Sprite14" type="Sprite2D" parent="Abandoned/RecoveryProps" unique_id=2114453709]
+position = Vector2(270, 39)
+texture = ExtResource("16_f556s")
+
+[node name="Cleared" type="Node2D" parent="." unique_id=2091059907]
+visible = false
+
+[node name="Terrain" type="TileMapLayer" parent="Cleared" unique_id=2083012658]
+tile_map_data = PackedByteArray("AAAAAAAAAgAAAAAAAAABAAAAAQAAAAAAAAACAAAAAAAAAAAAAAADAAAAAgAAAAAAAAAEAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAGAAAAAgAAAAAAAAAHAAAAAAAAAAAAAAAIAAAAAwAAAAAAAAAJAAAAAQAAAAAAAAAKAAAAAAAAAAAAAAALAAAACAAAAAAAAAAMAAAACAAAAAAAAAANAAAABwAAAAAAAAAOAAAABwAAAAAAAAAPAAAABgAAAAAAAAAQAAAACAAAAAAAAAARAAAACAAAAAAAAAASAAAAAQAAAAAAAAATAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAABAAEAAAAAAAAAAAACAAEAAgAAAAAAAAADAAEAAAAAAAAAAAAEAAEAAAAAAAAAAAAFAAEAAgAAAAAAAAAGAAEAAAAAAAAAAAAHAAEAAwAAAAAAAAAIAAEAAQAAAAAAAAAJAAEAAAAAAAAAAAAKAAEAAwAAAAAAAAALAAEACAAAAAAAAAAMAAEACAAAAAAAAAANAAEABwAAAAAAAAAOAAEABgAAAAAAAAAPAAEABwAAAAAAAAAQAAEACAAAAAAAAAARAAEACAAAAAAAAAASAAEAAAAAAAAAAAATAAEAAgAAAAAAAAAAAAIAAAAAAAAAAAABAAIAAgAAAAAAAAACAAIAAAAAAAAAAAADAAIAAAAAAAAAAAAEAAIAAgAAAAAAAAAFAAIACAAAAAAAAAAGAAIACAAAAAAAAAAHAAIACAAAAAAAAAAIAAIACAAAAAAAAAAJAAIAAwAAAAAAAAAKAAIACAAAAAAAAAALAAIACAAAAAAAAAAMAAIABwAAAAAAAAANAAIABgAAAAAAAAAOAAIABwAAAAAAAAAPAAIACAAAAAAAAAAQAAIACAAAAAAAAAARAAIAAAAAAAAAAAASAAIAAgAAAAAAAAATAAIAAAAAAAAAAAAAAAMAAgAAAAAAAAABAAMAAAAAAAAAAAACAAMAAAAAAAAAAAADAAMAAgAAAAAAAAAEAAMAAAAAAAAAAAAFAAMACAAAAAAAAAAGAAMACAAAAAAAAAAHAAMACAAAAAAAAAAIAAMACAAAAAAAAAAJAAMAAQAAAAAAAAAKAAMACAAAAAAAAAALAAMACAAAAAAAAAAMAAMABgAAAAAAAAANAAMABwAAAAAAAAAOAAMABgAAAAAAAAAPAAMACAAAAAAAAAAQAAMACAAAAAAAAAARAAMAAgAAAAAAAAASAAMAAAAAAAAAAAATAAMAAAAAAAAAAAAAAAQABAAAAAAAAAABAAQABAAAAAAAAAACAAQABQAAAAAAAAADAAQABQAAAAAAAAAEAAQABQAAAAAAAAAFAAQABQAAAAAAAAAGAAQABQAAAAAAAAAHAAQABQAAAAAAAAAIAAQABQAAAAAAAAAJAAQABQAAAAAAAAAKAAQABQAAAAAAAAALAAQABQAAAAAAAAAMAAQABwAAAAAAAAANAAQABgAAAAAAAAAOAAQABgAAAAAAAAAPAAQACAAAAAAAAAAQAAQACAAAAAAAAAARAAQAAAAAAAAAAAASAAQAAAAAAAAAAAATAAQAAgAAAAAAAAAAAAUABAAAAAAAAAABAAUABAAAAAAAAAACAAUABAAAAAAAAAADAAUABAAAAAAAAAAEAAUABAAAAAAAAAAFAAUABAAAAAAAAAAGAAUABAAAAAAAAAAHAAUABAAAAAAAAAAIAAUABAAAAAAAAAAJAAUABAAAAAAAAAAKAAUABAAAAAAAAAALAAUABAAAAAAAAAAMAAUACAAAAAAAAAANAAUABgAAAAAAAAAOAAUABwAAAAAAAAAPAAUABgAAAAAAAAAQAAUACAAAAAAAAAARAAUABAAAAAAAAAASAAUABAAAAAAAAAATAAUABAAAAAAAAAAAAAYAAgAAAAAAAAABAAYAAAAAAAAAAAACAAYAAwAAAAAAAAADAAYAAQAAAAAAAAAEAAYAAAAAAAAAAAAFAAYAAwAAAAAAAAAGAAYAAQAAAAAAAAAHAAYAAAAAAAAAAAAIAAYAAwAAAAAAAAAJAAYAAQAAAAAAAAAKAAYAAAAAAAAAAAALAAYACAAAAAAAAAAMAAYACAAAAAAAAAANAAYABwAAAAAAAAAOAAYABgAAAAAAAAAPAAYABwAAAAAAAAAQAAYACAAAAAAAAAARAAYACAAAAAAAAAASAAYAAAAAAAAAAAATAAYAAwAAAAAAAAAAAAcAAAAAAAAAAAABAAcAAwAAAAAAAAACAAcAAQAAAAAAAAADAAcAAAAAAAAAAAAEAAcAAwAAAAAAAAAFAAcAAQAAAAAAAAAGAAcAAAAAAAAAAAAHAAcAAwAAAAAAAAAIAAcAAQAAAAAAAAAJAAcAAAAAAAAAAAAKAAcAAgAAAAAAAAALAAcAAQAAAAAAAAAMAAcACAAAAAAAAAANAAcACAAAAAAAAAAOAAcABwAAAAAAAAAPAAcABwAAAAAAAAAQAAcABgAAAAAAAAARAAcACAAAAAAAAAASAAcACAAAAAAAAAATAAcAAQAAAAAAAAA=")
+tile_set = ExtResource("2_gvrfc")
+
+[node name="Bank" type="TileMapLayer" parent="Cleared" unique_id=1820371526]
+z_index = 1
+tile_set = ExtResource("2_gvrfc")
+
+[node name="RecoveryProps" type="Node2D" parent="Cleared" unique_id=767665275]
+z_index = 3
+
+[node name="Sprite00" type="Sprite2D" parent="Cleared/RecoveryProps" unique_id=1170923371]
+position = Vector2(45, 44)
+texture = ExtResource("4_xe3pm")
+
+[node name="Sprite01" type="Sprite2D" parent="Cleared/RecoveryProps" unique_id=1263674620]
+position = Vector2(303, 54)
+texture = ExtResource("4_xe3pm")
+
+[node name="Sprite02" type="Sprite2D" parent="Cleared/RecoveryProps" unique_id=594875745]
+position = Vector2(19, 51)
+texture = ExtResource("5_sq6n1")
+
+[node name="Sprite03" type="Sprite2D" parent="Cleared/RecoveryProps" unique_id=1027947990]
+position = Vector2(171, 48)
+texture = ExtResource("6_1g584")
+
+[node name="Sprite04" type="Sprite2D" parent="Cleared/RecoveryProps" unique_id=1530202562]
+position = Vector2(65, 87)
+texture = ExtResource("17_dt45f")
+
+[node name="Sprite05" type="Sprite2D" parent="Cleared/RecoveryProps" unique_id=1090053712]
+position = Vector2(122, 101)
+texture = ExtResource("7_m00ge")
+
+[node name="Sprite06" type="Sprite2D" parent="Cleared/RecoveryProps" unique_id=1682952611]
+position = Vector2(193, 72)
+texture = ExtResource("18_oooh2")
+
+[node name="Sprite07" type="Sprite2D" parent="Cleared/RecoveryProps" unique_id=1155885076]
+position = Vector2(243, 90)
+texture = ExtResource("19_8yaa4")
+
+[node name="Planting" type="Node2D" parent="." unique_id=1192364793]
+visible = false
+
+[node name="Terrain" type="TileMapLayer" parent="Planting" unique_id=1497527996]
+tile_map_data = PackedByteArray("AAAAAAAAAgAAAAAAAAABAAAAAQAAAAAAAAACAAAAAAAAAAAAAAADAAAAAgAAAAAAAAAEAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAAGAAAAAgAAAAAAAAAHAAAAAAAAAAAAAAAIAAAACAAAAAAAAAAJAAAACQAAAAAAAAAKAAAACAAAAAAAAAALAAAACAAAAAAAAAAMAAAADAAAAAAAAAANAAAACwAAAAAAAAAOAAAACwAAAAAAAAAPAAAACwAAAAAAAAAQAAAADAAAAAAAAAARAAAACQAAAAAAAAASAAAACAAAAAAAAAATAAAACAAAAAAAAAAAAAEAAQAAAAAAAAABAAEAAAAAAAAAAAACAAEAAgAAAAAAAAADAAEAAAAAAAAAAAAEAAEAAAAAAAAAAAAFAAEAAgAAAAAAAAAGAAEAAAAAAAAAAAAHAAEAAwAAAAAAAAAIAAEACQAAAAAAAAAJAAEACAAAAAAAAAAKAAEACAAAAAAAAAALAAEACQAAAAAAAAAMAAEADAAAAAAAAAANAAEACwAAAAAAAAAOAAEACwAAAAAAAAAPAAEACwAAAAAAAAAQAAEADAAAAAAAAAARAAEACAAAAAAAAAASAAEACAAAAAAAAAATAAEACQAAAAAAAAAAAAIAAAAAAAAAAAABAAIAAgAAAAAAAAACAAIAAAAAAAAAAAADAAIAAAAAAAAAAAAEAAIAAgAAAAAAAAAFAAIACAAAAAAAAAAGAAIACAAAAAAAAAAHAAIACAAAAAAAAAAIAAIACAAAAAAAAAAJAAIACAAAAAAAAAAKAAIACQAAAAAAAAALAAIADAAAAAAAAAAMAAIACwAAAAAAAAANAAIACwAAAAAAAAAOAAIACwAAAAAAAAAPAAIADAAAAAAAAAAQAAIACAAAAAAAAAARAAIACAAAAAAAAAASAAIACQAAAAAAAAATAAIACAAAAAAAAAAAAAMAAgAAAAAAAAABAAMAAAAAAAAAAAACAAMAAAAAAAAAAAADAAMAAgAAAAAAAAAEAAMAAAAAAAAAAAAFAAMACAAAAAAAAAAGAAMACAAAAAAAAAAHAAMACAAAAAAAAAAIAAMACAAAAAAAAAAJAAMACQAAAAAAAAAKAAMACAAAAAAAAAALAAMADAAAAAAAAAAMAAMACwAAAAAAAAANAAMACwAAAAAAAAAOAAMACwAAAAAAAAAPAAMADAAAAAAAAAAQAAMACAAAAAAAAAARAAMACQAAAAAAAAASAAMACAAAAAAAAAATAAMACAAAAAAAAAAAAAQABAAAAAAAAAABAAQABAAAAAAAAAACAAQABQAAAAAAAAADAAQABQAAAAAAAAAEAAQABQAAAAAAAAAFAAQABQAAAAAAAAAGAAQABQAAAAAAAAAHAAQABQAAAAAAAAAIAAQABQAAAAAAAAAJAAQABQAAAAAAAAAKAAQABQAAAAAAAAALAAQABQAAAAAAAAAMAAQACwAAAAAAAAANAAQACwAAAAAAAAAOAAQACwAAAAAAAAAPAAQADAAAAAAAAAAQAAQACQAAAAAAAAARAAQACAAAAAAAAAASAAQACAAAAAAAAAATAAQACQAAAAAAAAAAAAUABAAAAAAAAAABAAUABAAAAAAAAAACAAUABAAAAAAAAAADAAUABAAAAAAAAAAEAAUABAAAAAAAAAAFAAUABAAAAAAAAAAGAAUABAAAAAAAAAAHAAUABAAAAAAAAAAIAAUABAAAAAAAAAAJAAUABAAAAAAAAAAKAAUABAAAAAAAAAALAAUABAAAAAAAAAAMAAUADAAAAAAAAAANAAUACwAAAAAAAAAOAAUACwAAAAAAAAAPAAUACwAAAAAAAAAQAAUADAAAAAAAAAARAAUABAAAAAAAAAASAAUABAAAAAAAAAATAAUABAAAAAAAAAAAAAYACQAAAAAAAAABAAYACAAAAAAAAAACAAYACAAAAAAAAAADAAYACQAAAAAAAAAEAAYACAAAAAAAAAAFAAYACAAAAAAAAAAGAAYACQAAAAAAAAAHAAYACAAAAAAAAAAIAAYACAAAAAAAAAAJAAYACAAAAAAAAAAKAAYACAAAAAAAAAALAAYACQAAAAAAAAAMAAYADAAAAAAAAAANAAYACwAAAAAAAAAOAAYACwAAAAAAAAAPAAYACwAAAAAAAAAQAAYADAAAAAAAAAARAAYACQAAAAAAAAASAAYACAAAAAAAAAATAAYACAAAAAAAAAAAAAcACAAAAAAAAAABAAcACAAAAAAAAAACAAcACQAAAAAAAAADAAcACAAAAAAAAAAEAAcACAAAAAAAAAAFAAcACQAAAAAAAAAGAAcACAAAAAAAAAAHAAcACAAAAAAAAAAIAAcACAAAAAAAAAAJAAcACAAAAAAAAAAKAAcACQAAAAAAAAALAAcACAAAAAAAAAAMAAcACAAAAAAAAAANAAcADAAAAAAAAAAOAAcACwAAAAAAAAAPAAcACwAAAAAAAAAQAAcACwAAAAAAAAARAAcADAAAAAAAAAASAAcACAAAAAAAAAATAAcACQAAAAAAAAA=")
+tile_set = ExtResource("2_gvrfc")
+
+[node name="Bank" type="TileMapLayer" parent="Planting" unique_id=282360211]
+z_index = 1
+tile_map_data = PackedByteArray("AAANAAAADQAAAAAAAEAPAAAADQAAAAAAAFANAAEADQAAAAAAAEAPAAEADQAAAAAAAFAMAAIADQAAAAAAAEAOAAIADQAAAAAAAFAMAAMADQAAAAAAAEAOAAMADQAAAAAAAFAMAAQADQAAAAAAAEAOAAQADQAAAAAAAFANAAUADQAAAAAAAEAPAAUADQAAAAAAAFANAAYADQAAAAAAAEAPAAYADQAAAAAAAFAOAAcADQAAAAAAAEAQAAcADQAAAAAAAFA=")
+tile_set = ExtResource("2_gvrfc")
+
+[node name="RecoveryProps" type="Node2D" parent="Planting" unique_id=678166203]
+z_index = 3
+
+[node name="Sprite00" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=136475076]
+position = Vector2(44, 50)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite01" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=1900423218]
+position = Vector2(65, 111)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite02" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=1816060828]
+position = Vector2(153, 35)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite03" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=296318460]
+position = Vector2(176, 53)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite04" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=223673737]
+position = Vector2(284, 105)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite05" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=1809659698]
+position = Vector2(299, 54)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite06" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=88085028]
+position = Vector2(203, 35)
+texture = ExtResource("21_1i6ax")
+
+[node name="Sprite07" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=1616597763]
+position = Vector2(250, 49)
+texture = ExtResource("21_1i6ax")
+
+[node name="Sprite08" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=1562202018]
+position = Vector2(251, 114)
+texture = ExtResource("21_1i6ax")
+
+[node name="Sprite09" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=1261696493]
+position = Vector2(143, 106)
+texture = ExtResource("22_p8mdp")
+
+[node name="Sprite10" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=671381324]
+position = Vector2(178, 118)
+texture = ExtResource("22_p8mdp")
+
+[node name="Sprite11" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=1559946814]
+position = Vector2(276, 55)
+texture = ExtResource("22_p8mdp")
+
+[node name="Sprite12" type="Sprite2D" parent="Planting/RecoveryProps" unique_id=983257783]
+position = Vector2(141, 82)
+texture = ExtResource("17_dt45f")
+
+[node name="Recovered" type="Node2D" parent="." unique_id=1508816822]
+visible = false
+
+[node name="Terrain" type="TileMapLayer" parent="Recovered" unique_id=1708902834]
+tile_map_data = PackedByteArray("AAAAAAAAAgAAAAAAAAABAAAAAQAAAAAAAAACAAAAAAAAAAAAAAADAAAACgAAAAAAAAAEAAAACQAAAAAAAAAFAAAACQAAAAAAAAAGAAAACgAAAAAAAAAHAAAACQAAAAAAAAAIAAAACQAAAAAAAAAJAAAACgAAAAAAAAAKAAAACQAAAAAAAAALAAAACQAAAAAAAAAMAAAADAAAAAAAAAANAAAACwAAAAAAAAAOAAAACwAAAAAAAAAPAAAACwAAAAAAAAAQAAAADAAAAAAAAAARAAAACgAAAAAAAAASAAAACQAAAAAAAAATAAAACQAAAAAAAAAAAAEAAQAAAAAAAAABAAEAAAAAAAAAAAACAAEAAgAAAAAAAAADAAEACQAAAAAAAAAEAAEACQAAAAAAAAAFAAEACgAAAAAAAAAGAAEACQAAAAAAAAAHAAEACQAAAAAAAAAIAAEACgAAAAAAAAAJAAEACQAAAAAAAAAKAAEACQAAAAAAAAALAAEACgAAAAAAAAAMAAEADAAAAAAAAAANAAEACwAAAAAAAAAOAAEACwAAAAAAAAAPAAEACwAAAAAAAAAQAAEADAAAAAAAAAARAAEACQAAAAAAAAASAAEACQAAAAAAAAATAAEACgAAAAAAAAAAAAIAAAAAAAAAAAABAAIAAgAAAAAAAAACAAIAAAAAAAAAAAADAAIACQAAAAAAAAAEAAIACgAAAAAAAAAFAAIACAAAAAAAAAAGAAIACAAAAAAAAAAHAAIACAAAAAAAAAAIAAIACAAAAAAAAAAJAAIACQAAAAAAAAAKAAIACgAAAAAAAAALAAIADAAAAAAAAAAMAAIACwAAAAAAAAANAAIACwAAAAAAAAAOAAIACwAAAAAAAAAPAAIADAAAAAAAAAAQAAIACQAAAAAAAAARAAIACQAAAAAAAAASAAIACgAAAAAAAAATAAIACQAAAAAAAAAAAAMACgAAAAAAAAABAAMACQAAAAAAAAACAAMACQAAAAAAAAADAAMACgAAAAAAAAAEAAMACQAAAAAAAAAFAAMACAAAAAAAAAAGAAMACAAAAAAAAAAHAAMACAAAAAAAAAAIAAMACAAAAAAAAAAJAAMACgAAAAAAAAAKAAMACQAAAAAAAAALAAMADAAAAAAAAAAMAAMACwAAAAAAAAANAAMACwAAAAAAAAAOAAMACwAAAAAAAAAPAAMADAAAAAAAAAAQAAMACQAAAAAAAAARAAMACgAAAAAAAAASAAMACQAAAAAAAAATAAMACQAAAAAAAAAAAAQABAAAAAAAAAABAAQABAAAAAAAAAACAAQABQAAAAAAAAADAAQABQAAAAAAAAAEAAQABQAAAAAAAAAFAAQABQAAAAAAAAAGAAQABQAAAAAAAAAHAAQABQAAAAAAAAAIAAQABQAAAAAAAAAJAAQABQAAAAAAAAAKAAQABQAAAAAAAAALAAQABQAAAAAAAAAMAAQACwAAAAAAAAANAAQACwAAAAAAAAAOAAQACwAAAAAAAAAPAAQADAAAAAAAAAAQAAQACgAAAAAAAAARAAQACQAAAAAAAAASAAQACQAAAAAAAAATAAQACgAAAAAAAAAAAAUABAAAAAAAAAABAAUABAAAAAAAAAACAAUABAAAAAAAAAADAAUABAAAAAAAAAAEAAUABAAAAAAAAAAFAAUABAAAAAAAAAAGAAUABAAAAAAAAAAHAAUABAAAAAAAAAAIAAUABAAAAAAAAAAJAAUABAAAAAAAAAAKAAUABAAAAAAAAAALAAUABAAAAAAAAAAMAAUADAAAAAAAAAANAAUACwAAAAAAAAAOAAUACwAAAAAAAAAPAAUACwAAAAAAAAAQAAUADAAAAAAAAAARAAUABAAAAAAAAAASAAUABAAAAAAAAAATAAUABAAAAAAAAAAAAAYACgAAAAAAAAABAAYACQAAAAAAAAACAAYACQAAAAAAAAADAAYACgAAAAAAAAAEAAYACQAAAAAAAAAFAAYACQAAAAAAAAAGAAYACgAAAAAAAAAHAAYACQAAAAAAAAAIAAYACQAAAAAAAAAJAAYACQAAAAAAAAAKAAYACQAAAAAAAAALAAYACgAAAAAAAAAMAAYADAAAAAAAAAANAAYACwAAAAAAAAAOAAYACwAAAAAAAAAPAAYACwAAAAAAAAAQAAYADAAAAAAAAAARAAYACgAAAAAAAAASAAYACQAAAAAAAAATAAYACQAAAAAAAAAAAAcACQAAAAAAAAABAAcACQAAAAAAAAACAAcACgAAAAAAAAADAAcACQAAAAAAAAAEAAcACQAAAAAAAAAFAAcACgAAAAAAAAAGAAcACQAAAAAAAAAHAAcACQAAAAAAAAAIAAcACQAAAAAAAAAJAAcACQAAAAAAAAAKAAcACgAAAAAAAAALAAcACQAAAAAAAAAMAAcACQAAAAAAAAANAAcADAAAAAAAAAAOAAcACwAAAAAAAAAPAAcACwAAAAAAAAAQAAcACwAAAAAAAAARAAcADAAAAAAAAAASAAcACQAAAAAAAAATAAcACgAAAAAAAAA=")
+tile_set = ExtResource("2_gvrfc")
+
+[node name="Bank" type="TileMapLayer" parent="Recovered" unique_id=1266998870]
+z_index = 1
+tile_map_data = PackedByteArray("AAANAAAADQAAAAAAAEAPAAAADQAAAAAAAFANAAEADQAAAAAAAEAPAAEADQAAAAAAAFAMAAIADQAAAAAAAEAOAAIADQAAAAAAAFAMAAMADQAAAAAAAEAOAAMADQAAAAAAAFAMAAQADQAAAAAAAEAOAAQADQAAAAAAAFANAAUADQAAAAAAAEAPAAUADQAAAAAAAFANAAYADQAAAAAAAEAPAAYADQAAAAAAAFAOAAcADQAAAAAAAEAQAAcADQAAAAAAAFA=")
+tile_set = ExtResource("2_gvrfc")
+
+[node name="RecoveryProps" type="Node2D" parent="Recovered" unique_id=1027944840]
+z_index = 3
+
+[node name="Sprite00" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=313569358]
+position = Vector2(28, 48)
+texture = ExtResource("23_3g8x7")
+
+[node name="Sprite01" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1280632057]
+position = Vector2(62, 48)
+texture = ExtResource("23_3g8x7")
+
+[node name="Sprite02" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=833780212]
+position = Vector2(45, 111)
+texture = ExtResource("23_3g8x7")
+
+[node name="Sprite03" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1051190466]
+position = Vector2(148, 37)
+texture = ExtResource("23_3g8x7")
+
+[node name="Sprite04" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=319784962]
+position = Vector2(184, 48)
+texture = ExtResource("23_3g8x7")
+
+[node name="Sprite05" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1501144151]
+position = Vector2(288, 36)
+texture = ExtResource("23_3g8x7")
+
+[node name="Sprite06" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1585418032]
+position = Vector2(285, 100)
+texture = ExtResource("23_3g8x7")
+
+[node name="Sprite07" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=953029688]
+position = Vector2(83, 119)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite08" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=732920641]
+position = Vector2(127, 109)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite09" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1939200301]
+position = Vector2(174, 107)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite10" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=317429601]
+position = Vector2(304, 118)
+texture = ExtResource("20_df17j")
+
+[node name="Sprite11" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1014083423]
+position = Vector2(202, 40)
+texture = ExtResource("21_1i6ax")
+
+[node name="Sprite12" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1873689732]
+position = Vector2(243, 44)
+texture = ExtResource("21_1i6ax")
+
+[node name="Sprite13" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=2125573515]
+position = Vector2(204, 106)
+texture = ExtResource("21_1i6ax")
+
+[node name="Sprite14" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=2037938796]
+position = Vector2(263, 118)
+texture = ExtResource("21_1i6ax")
+
+[node name="Sprite15" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=912698089]
+position = Vector2(252, 78)
+texture = ExtResource("21_1i6ax")
+
+[node name="Sprite16" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=2059102167]
+position = Vector2(95, 105)
+texture = ExtResource("22_p8mdp")
+
+[node name="Sprite17" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=527116732]
+position = Vector2(155, 108)
+texture = ExtResource("22_p8mdp")
+
+[node name="Sprite18" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1552092775]
+position = Vector2(183, 62)
+texture = ExtResource("22_p8mdp")
+
+[node name="Sprite19" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=4756801]
+position = Vector2(272, 60)
+texture = ExtResource("22_p8mdp")
+
+[node name="Sprite20" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1056817798]
+position = Vector2(304, 107)
+texture = ExtResource("22_p8mdp")
+
+[node name="Sprite21" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1808718119]
+position = Vector2(72, 51)
+texture = ExtResource("22_p8mdp")
+
+[node name="Sprite22" type="Sprite2D" parent="Recovered/RecoveryProps" unique_id=1975207779]
+position = Vector2(139, 112)
+texture = ExtResource("24_sqvjc")
+
+[node name="Life" type="Node2D" parent="Recovered" unique_id=1539834075]
+z_index = 4
+
+[node name="Sprite00" type="Sprite2D" parent="Recovered/Life" unique_id=611582067]
+position = Vector2(224, 36)
+texture = ExtResource("25_00gwf")
+hframes = 3
+
+[node name="Sprite01" type="Sprite2D" parent="Recovered/Life" unique_id=1815375089]
+position = Vector2(239, 107)
+texture = ExtResource("25_00gwf")
+hframes = 3
+
+[node name="Sprite02" type="Sprite2D" parent="Recovered/Life" unique_id=1311382893]
+position = Vector2(256, 100)
+texture = ExtResource("26_q7tuf")
+hframes = 3
+
+[node name="Sprite03" type="Sprite2D" parent="Recovered/Life" unique_id=1652143503]
+position = Vector2(196, 59)
+texture = ExtResource("26_q7tuf")
+hframes = 3
+
+[node name="Sprite04" type="Sprite2D" parent="Recovered/Life" unique_id=2146227850]
+position = Vector2(77, 106)
+texture = ExtResource("27_hruku")
+hframes = 3
+
+[node name="Sprite05" type="Sprite2D" parent="Recovered/Life" unique_id=852466063]
+position = Vector2(159, 48)
+texture = ExtResource("27_hruku")
+hframes = 3
+
+[node name="SharedLandmarks" type="Node2D" parent="." unique_id=1852742418]
+z_index = 2
+
+[node name="Sprite00" type="Sprite2D" parent="SharedLandmarks" unique_id=481275689]
+position = Vector2(115, 50)
+texture = ExtResource("28_buwyq")
+
+[node name="Sprite01" type="Sprite2D" parent="SharedLandmarks" unique_id=275259144]
+position = Vector2(224, 81)
+texture = ExtResource("29_i8acr")
+
+[node name="Sprite02" type="Sprite2D" parent="SharedLandmarks" unique_id=1056821146]
+position = Vector2(76, 61)
+texture = ExtResource("30_e2tke")
+
+[node name="Sprite03" type="Sprite2D" parent="SharedLandmarks" unique_id=1411100272]
+position = Vector2(104, 88)
+texture = ExtResource("31_h537o")
+
+[node name="Sprite04" type="Sprite2D" parent="SharedLandmarks" unique_id=1277531193]
+position = Vector2(293, 45)
+texture = ExtResource("19_8yaa4")

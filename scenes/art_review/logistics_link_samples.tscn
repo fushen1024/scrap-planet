@@ -1,0 +1,501 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/industry/material_sorter.png" id="1_oyi5a"]
+[ext_resource type="Texture2D" path="res://assets/industry/logistics_storehouse.png" id="2_ejfrc"]
+[ext_resource type="Texture2D" path="res://assets/logistics/link_preview.png" id="3_lcc53"]
+[ext_resource type="Texture2D" path="res://assets/logistics/link_ready.png" id="4_f4hac"]
+[ext_resource type="Texture2D" path="res://assets/logistics/link_blocked.png" id="5_02r5p"]
+[ext_resource type="Texture2D" path="res://assets/logistics/shipment_crate.png" id="6_ivykf"]
+[ext_resource type="Texture2D" path="res://assets/trade/star_coin.png" id="7_noa8t"]
+[ext_resource type="Texture2D" path="res://assets/logistics/placement_clear.png" id="8_7cxv4"]
+[ext_resource type="Texture2D" path="res://assets/logistics/placement_blocked.png" id="9_y5prq"]
+
+[sub_resource type="SystemFont" id="SystemFont_8wlhb"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[sub_resource type="Animation" id="Animation_efhmq"]
+resource_name = "Transport link states"
+length = 6.4
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("PlannedRoute:visible")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.7),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ActiveRoute:visible")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 1.7),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [false, true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Shipment:visible")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 1.85),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [false, true]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Shipment:position")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 1.85, 3.05, 4.1, 6.35),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(70, 65), Vector2(70, 65), Vector2(134, 65), Vector2(134, 97), Vector2(134, 97)]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("BlockedEndpoint:visible")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 4.1),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [false, true]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("LinkState:text")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 1.7, 4.1),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": ["待确认链路", "货物在途", "接收仓满，货物等待"]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_4qjmy"]
+_data = {
+&"preview": SubResource("Animation_efhmq")
+}
+
+[node name="LogisticsLinkSamples" type="ColorRect" unique_id=1472674713]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="LinkYard" type="ColorRect" parent="." unique_id=2049413122]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 209.0
+offset_bottom = 163.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="LinkYardTop" type="ColorRect" parent="." unique_id=1514269703]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 209.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="LinkState" type="Label" parent="." unique_id=256025186]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 11.0
+offset_right = 196.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 11
+text = "待确认链路"
+
+[node name="Source" type="TextureRect" parent="." unique_id=1258494337]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 32.0
+offset_right = 73.0
+offset_bottom = 81.0
+mouse_filter = 2
+texture = ExtResource("1_oyi5a")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Destination" type="TextureRect" parent="." unique_id=1640941263]
+layout_mode = 0
+offset_left = 137.0
+offset_top = 69.0
+offset_right = 202.0
+offset_bottom = 118.0
+mouse_filter = 2
+texture = ExtResource("2_ejfrc")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Road" type="ColorRect" parent="." unique_id=518541506]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 143.0
+offset_right = 208.0
+offset_bottom = 151.0
+mouse_filter = 2
+color = Color(0.2901961, 0.3372549, 0.3764706, 1)
+
+[node name="Stripe12" type="ColorRect" parent="." unique_id=2121570118]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 146.0
+offset_right = 20.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe29" type="ColorRect" parent="." unique_id=324435400]
+layout_mode = 0
+offset_left = 29.0
+offset_top = 146.0
+offset_right = 37.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe46" type="ColorRect" parent="." unique_id=648254023]
+layout_mode = 0
+offset_left = 46.0
+offset_top = 146.0
+offset_right = 54.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe63" type="ColorRect" parent="." unique_id=653265922]
+layout_mode = 0
+offset_left = 63.0
+offset_top = 146.0
+offset_right = 71.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe80" type="ColorRect" parent="." unique_id=408967348]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 146.0
+offset_right = 88.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe97" type="ColorRect" parent="." unique_id=1787918693]
+layout_mode = 0
+offset_left = 97.0
+offset_top = 146.0
+offset_right = 105.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe114" type="ColorRect" parent="." unique_id=814951396]
+layout_mode = 0
+offset_left = 114.0
+offset_top = 146.0
+offset_right = 122.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe131" type="ColorRect" parent="." unique_id=1551857858]
+layout_mode = 0
+offset_left = 131.0
+offset_top = 146.0
+offset_right = 139.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe148" type="ColorRect" parent="." unique_id=1990576897]
+layout_mode = 0
+offset_left = 148.0
+offset_top = 146.0
+offset_right = 156.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe165" type="ColorRect" parent="." unique_id=280444332]
+layout_mode = 0
+offset_left = 165.0
+offset_top = 146.0
+offset_right = 173.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe182" type="ColorRect" parent="." unique_id=1812444672]
+layout_mode = 0
+offset_left = 182.0
+offset_top = 146.0
+offset_right = 190.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe199" type="ColorRect" parent="." unique_id=192990237]
+layout_mode = 0
+offset_left = 199.0
+offset_top = 146.0
+offset_right = 207.0
+offset_bottom = 147.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="PlannedRoute" type="Node2D" parent="." unique_id=527448748]
+
+[node name="Run0" type="Sprite2D" parent="PlannedRoute" unique_id=2096421893]
+position = Vector2(78, 65)
+texture = ExtResource("3_lcc53")
+
+[node name="Run1" type="Sprite2D" parent="PlannedRoute" unique_id=1561800327]
+position = Vector2(94, 65)
+texture = ExtResource("3_lcc53")
+
+[node name="Run2" type="Sprite2D" parent="PlannedRoute" unique_id=782625035]
+position = Vector2(110, 65)
+texture = ExtResource("3_lcc53")
+
+[node name="Run3" type="Sprite2D" parent="PlannedRoute" unique_id=605471785]
+position = Vector2(126, 65)
+texture = ExtResource("3_lcc53")
+
+[node name="Turn0" type="Sprite2D" parent="PlannedRoute" unique_id=1229189274]
+position = Vector2(134, 73)
+rotation = 1.5707964
+texture = ExtResource("3_lcc53")
+
+[node name="Turn1" type="Sprite2D" parent="PlannedRoute" unique_id=31170215]
+position = Vector2(134, 89)
+rotation = 1.5707964
+texture = ExtResource("3_lcc53")
+
+[node name="ActiveRoute" type="Node2D" parent="." unique_id=781989066]
+visible = false
+
+[node name="Run0" type="Sprite2D" parent="ActiveRoute" unique_id=481210873]
+position = Vector2(78, 65)
+texture = ExtResource("4_f4hac")
+
+[node name="Run1" type="Sprite2D" parent="ActiveRoute" unique_id=1172670528]
+position = Vector2(94, 65)
+texture = ExtResource("4_f4hac")
+
+[node name="Run2" type="Sprite2D" parent="ActiveRoute" unique_id=216461073]
+position = Vector2(110, 65)
+texture = ExtResource("4_f4hac")
+
+[node name="Run3" type="Sprite2D" parent="ActiveRoute" unique_id=874908395]
+position = Vector2(126, 65)
+texture = ExtResource("4_f4hac")
+
+[node name="Turn0" type="Sprite2D" parent="ActiveRoute" unique_id=23669565]
+position = Vector2(134, 73)
+rotation = 1.5707964
+texture = ExtResource("4_f4hac")
+
+[node name="Turn1" type="Sprite2D" parent="ActiveRoute" unique_id=1716775735]
+position = Vector2(134, 89)
+rotation = 1.5707964
+texture = ExtResource("4_f4hac")
+
+[node name="BlockedEndpoint" type="Sprite2D" parent="." unique_id=1181400888]
+visible = false
+position = Vector2(138, 104)
+texture = ExtResource("5_02r5p")
+
+[node name="Shipment" type="Sprite2D" parent="." unique_id=1134057740]
+visible = false
+position = Vector2(70, 65)
+texture = ExtResource("6_ivykf")
+
+[node name="SourceLabel" type="Label" parent="." unique_id=1458473653]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 87.0
+offset_right = 83.0
+offset_bottom = 110.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "处理场"
+
+[node name="DestinationLabel" type="Label" parent="." unique_id=325091233]
+layout_mode = 0
+offset_left = 150.0
+offset_top = 117.0
+offset_right = 201.0
+offset_bottom = 140.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "接收仓"
+
+[node name="LinkConsole" type="ColorRect" parent="." unique_id=224677568]
+layout_mode = 0
+offset_left = 215.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 163.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="LinkConsoleTop" type="ColorRect" parent="." unique_id=1196142096]
+layout_mode = 0
+offset_left = 215.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="CostTitle" type="Label" parent="." unique_id=572021299]
+layout_mode = 0
+offset_left = 223.0
+offset_top = 11.0
+offset_right = 307.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 11
+text = "路线费用"
+
+[node name="CostBox" type="ColorRect" parent="." unique_id=937602290]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 32.0
+offset_right = 307.0
+offset_bottom = 71.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Length" type="Label" parent="." unique_id=48386402]
+layout_mode = 0
+offset_left = 228.0
+offset_top = 35.0
+offset_right = 301.0
+offset_bottom = 58.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 10
+text = "6 格 × 3"
+
+[node name="Coin" type="TextureRect" parent="." unique_id=1959736889]
+layout_mode = 0
+offset_left = 230.0
+offset_top = 52.0
+offset_right = 243.0
+offset_bottom = 65.0
+mouse_filter = 2
+texture = ExtResource("7_noa8t")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Cost" type="Label" parent="." unique_id=1825933712]
+layout_mode = 0
+offset_left = 248.0
+offset_top = 49.0
+offset_right = 299.0
+offset_bottom = 72.0
+theme_override_colors/font_color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 12
+text = "18"
+
+[node name="PlacementTitle" type="Label" parent="." unique_id=1882317176]
+layout_mode = 0
+offset_left = 223.0
+offset_top = 79.0
+offset_right = 308.0
+offset_bottom = 102.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 11
+text = "建筑摆放"
+
+[node name="PlacementMatte" type="ColorRect" parent="." unique_id=51607442]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 98.0
+offset_right = 307.0
+offset_bottom = 149.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="LegalPlacement" type="TextureRect" parent="." unique_id=287921203]
+layout_mode = 0
+offset_left = 229.0
+offset_top = 104.0
+offset_right = 253.0
+offset_bottom = 128.0
+mouse_filter = 2
+texture = ExtResource("8_7cxv4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="InvalidPlacement" type="TextureRect" parent="." unique_id=2039599652]
+layout_mode = 0
+offset_left = 272.0
+offset_top = 104.0
+offset_right = 296.0
+offset_bottom = 128.0
+mouse_filter = 2
+texture = ExtResource("9_y5prq")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LegalText" type="Label" parent="." unique_id=1162364505]
+layout_mode = 0
+offset_left = 223.0
+offset_top = 130.0
+offset_right = 271.0
+offset_bottom = 153.0
+theme_override_colors/font_color = Color(0.5764706, 0.85490197, 0.7647059, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 8
+text = "可放置"
+horizontal_alignment = 1
+
+[node name="InvalidText" type="Label" parent="." unique_id=1401746099]
+layout_mode = 0
+offset_left = 264.0
+offset_top = 130.0
+offset_right = 312.0
+offset_bottom = 153.0
+theme_override_colors/font_color = Color(0.8745098, 0.6039216, 0.45490196, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 8
+text = "已占用"
+horizontal_alignment = 1
+
+[node name="PreviewAnimation" type="AnimationPlayer" parent="." unique_id=146359654]
+libraries/ = SubResource("AnimationLibrary_4qjmy")
+autoplay = &"preview"

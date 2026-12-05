@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/release_mode_hud_sample.tscn" id="res_2"]
+
+[node name="HudModes" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="ModeFrame" type="SubViewportContainer" parent="."]
+offset_left = 8
+offset_top = 7
+offset_right = 312
+offset_bottom = 131
+texture_filter = 1
+stretch = true
+mouse_filter = 0
+
+[node name="PreviewScreen" type="SubViewport" parent="ModeFrame"]
+size = Vector2i(304, 124)
+
+[node name="Hud" parent="ModeFrame/PreviewScreen" instance=ExtResource("res_2")]
+
+[node name="Mode0" type="Button" parent="."]
+offset_left = 8
+offset_top = 138
+offset_right = 106
+offset_bottom = 159
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "探索"
+
+[node name="Mode1" type="Button" parent="."]
+offset_left = 110
+offset_top = 138
+offset_right = 208
+offset_bottom = 159
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "建设"
+
+[node name="Mode2" type="Button" parent="."]
+offset_left = 212
+offset_top = 138
+offset_right = 310
+offset_bottom = 159
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "管理"

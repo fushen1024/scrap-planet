@@ -1,0 +1,299 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/asset_preview.tscn" id="1_q72i5"]
+[ext_resource type="Texture2D" path="res://assets/props/fence_panel.png" id="2_63vhk"]
+[ext_resource type="Texture2D" path="res://assets/props/fence_broken.png" id="3_w7u5q"]
+[ext_resource type="Texture2D" path="res://assets/props/weathered_crates.png" id="4_ncoet"]
+[ext_resource type="Texture2D" path="res://assets/props/drain_grate.png" id="5_e465f"]
+[ext_resource type="Texture2D" path="res://assets/props/yard_bollard.png" id="6_gnjvf"]
+[ext_resource type="SpriteFrames" path="res://assets/effects/collection_flash.tres" id="7_civr2"]
+[ext_resource type="PackedScene" path="res://ui/collection_hud.tscn" id="8_ucyut"]
+[ext_resource type="Texture2D" path="res://assets/robot/collector_south.png" id="9_mrw1a"]
+[ext_resource type="Texture2D" path="res://assets/robot/collector_east.png" id="10_lqhna"]
+[ext_resource type="Texture2D" path="res://assets/robot/collector_north.png" id="11_241bn"]
+[ext_resource type="Texture2D" path="res://assets/robot/collector_west.png" id="12_6cra5"]
+[ext_resource type="Texture2D" path="res://assets/ui/unload_button.png" id="13_xtj53"]
+[ext_resource type="Texture2D" path="res://assets/ui/unload_button_ready.png" id="14_nnsbo"]
+[ext_resource type="Texture2D" path="res://assets/ui/unload_button_done.png" id="15_xs3fq"]
+[ext_resource type="Texture2D" path="res://assets/industry/station_status.png" id="16_0qwtf"]
+[ext_resource type="Texture2D" path="res://assets/effects/unload_transfer.png" id="17_87i63"]
+[ext_resource type="SpriteFrames" path="res://assets/effects/unload_burst.tres" id="18_ja66x"]
+
+[sub_resource type="Animation" id="Animation_xfb70"]
+resource_name = "Collect and unload"
+length = 6.4
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Yard/Entities/CircuitBoard:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.92, 1.05, 1.15, 1.24, 6.23, 6.24, 6.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(173, 116), Vector2(173, 116), Vector2(167, 117), Vector2(158, 112), Vector2(151, 104), Vector2(151, 104), Vector2(173, 116), Vector2(173, 116)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Yard/Entities/CircuitBoard:visible")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 1.24, 6.25),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [true, false, true]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("IntakeFlash:visible")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 1.16, 1.59),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("IntakeFlash:frame")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 1.16, 1.22, 1.28, 1.34, 1.4, 1.46, 1.52),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 0, 1, 2, 3, 4, 5, 6]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Yard/Entities/Collector:position")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 1.72, 2.85, 2.92, 3.14, 4.92, 5.1, 6.24, 6.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(147, 107), Vector2(147, 107), Vector2(230, 107), Vector2(230, 107), Vector2(230, 99), Vector2(230, 99), Vector2(230, 107), Vector2(147, 107), Vector2(147, 107)]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Yard/Entities/Collector:texture")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 1.72, 2.89, 4.92, 5.1, 6.24),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [ExtResource("9_mrw1a"), ExtResource("10_lqhna"), ExtResource("11_241bn"), ExtResource("9_mrw1a"), ExtResource("12_6cra5"), ExtResource("9_mrw1a")]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Hud/Overlay/Joystick/Thumb:position")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 1.7, 1.76, 2.84, 2.93, 3.08, 3.14, 4.91, 4.97, 5.14, 6.17, 6.24),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(10, 10), Vector2(10, 10), Vector2(14, 10), Vector2(14, 10), Vector2(10, 6), Vector2(10, 6), Vector2(10, 10), Vector2(10, 10), Vector2(10, 14), Vector2(6, 10), Vector2(6, 10), Vector2(10, 10)]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Hud/Overlay/Cargo/Value:text")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 1.29, 4.1, 6.25),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": ["3 / 8", "4 / 8", "0 / 8", "3 / 8"]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Hud/Overlay/Cargo/Fill:value")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 1.29, 4.1, 6.25),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [3.0, 4.0, 0.0, 3.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Hud/Overlay/Unload:texture")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 3.14, 4.1, 4.91),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [ExtResource("13_xtj53"), ExtResource("14_nnsbo"), ExtResource("15_xs3fq"), ExtResource("13_xtj53")]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Hud/Overlay/Unload:self_modulate")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 3.14, 4.91),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [Color(0.72, 0.72, 0.72, 1), Color(1, 1, 1, 1), Color(0.72, 0.72, 0.72, 1)]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("StationStatus:frame")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 3.14, 3.79, 4.1, 4.91),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 1, 2, 3, 0]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("UnloadTransfer:position")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 3.74, 3.92, 4.07),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(230, 92), Vector2(230, 92), Vector2(230, 85), Vector2(230, 78)]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("UnloadTransfer:visible")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0, 3.74, 4.08),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("UnloadTransfer:frame")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = {
+"times": PackedFloat32Array(0, 3.74, 3.82, 3.9, 3.98),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 0, 1, 2, 3]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("UnloadBurst:visible")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = {
+"times": PackedFloat32Array(0, 4.05, 4.49),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [false, true, false]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath("UnloadBurst:frame")
+tracks/16/interp = 1
+tracks/16/loop_wrap = true
+tracks/16/keys = {
+"times": PackedFloat32Array(0, 4.05, 4.12, 4.19, 4.26, 4.33, 4.4),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 1,
+"values": [0, 0, 1, 2, 3, 4, 5]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_g1i8y"]
+_data = {
+&"collect": SubResource("Animation_xfb70")
+}
+
+[node name="CollectionArtPreview" type="Node2D" unique_id=133715318]
+texture_filter = 1
+
+[node name="Yard" type="Node2D" parent="." unique_id=224174271 instance=ExtResource("1_q72i5")]
+texture_filter = 1
+
+[node name="Props" type="Node2D" parent="." unique_id=635509446]
+
+[node name="Fence" type="Sprite2D" parent="Props" unique_id=448849057]
+position = Vector2(124, 23)
+texture = ExtResource("2_63vhk")
+
+[node name="BrokenFence" type="Sprite2D" parent="Props" unique_id=267239857]
+position = Vector2(152, 23)
+texture = ExtResource("3_w7u5q")
+
+[node name="FenceEnd" type="Sprite2D" parent="Props" unique_id=302826314]
+position = Vector2(180, 23)
+texture = ExtResource("2_63vhk")
+
+[node name="WeatheredCrates" type="Sprite2D" parent="Props" unique_id=995135021]
+position = Vector2(277, 65)
+texture = ExtResource("4_ncoet")
+
+[node name="DrainGrate" type="Sprite2D" parent="Props" unique_id=584976092]
+position = Vector2(87, 40)
+texture = ExtResource("5_e465f")
+
+[node name="NorthBollard" type="Sprite2D" parent="Props" unique_id=1444203630]
+position = Vector2(265, 96)
+texture = ExtResource("6_gnjvf")
+
+[node name="SouthBollard" type="Sprite2D" parent="Props" unique_id=1480318189]
+position = Vector2(265, 127)
+texture = ExtResource("6_gnjvf")
+
+[node name="IntakeFlash" type="AnimatedSprite2D" parent="." unique_id=2016770321]
+visible = false
+position = Vector2(149, 102)
+sprite_frames = ExtResource("7_civr2")
+animation = &"collect"
+
+[node name="Hud" type="CanvasLayer" parent="." unique_id=1285945183 instance=ExtResource("8_ucyut")]
+
+[node name="PreviewAnimation" type="AnimationPlayer" parent="." unique_id=1278666693]
+libraries/ = SubResource("AnimationLibrary_g1i8y")
+autoplay = &"collect"
+
+[node name="StationStatus" type="Sprite2D" parent="." unique_id=1863846752]
+position = Vector2(249, 67)
+texture = ExtResource("16_0qwtf")
+hframes = 4
+
+[node name="UnloadTransfer" type="Sprite2D" parent="." unique_id=1099532050]
+visible = false
+position = Vector2(230, 92)
+texture = ExtResource("17_87i63")
+hframes = 4
+
+[node name="UnloadBurst" type="AnimatedSprite2D" parent="." unique_id=707555524]
+visible = false
+position = Vector2(230, 78)
+sprite_frames = ExtResource("18_ja66x")
+animation = &"unload"

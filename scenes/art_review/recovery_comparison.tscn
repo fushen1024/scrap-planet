@@ -1,0 +1,77 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/art_review/phase_one_map.tscn" id="1_j0f8i"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/recovery_overlay.tscn" id="2_le6sg"]
+
+[sub_resource type="SystemFont" id="SystemFont_cvkp1"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[node name="RecoveryComparison" type="ColorRect" unique_id=560114433]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="BeforeLabel" type="Label" parent="." unique_id=1714302340]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 3.0
+offset_right = 152.0
+offset_bottom = 26.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 11
+text = "清理前"
+
+[node name="AfterLabel" type="Label" parent="." unique_id=1195112624]
+layout_mode = 0
+offset_left = 167.0
+offset_top = 3.0
+offset_right = 312.0
+offset_bottom = 26.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_cvkp1")
+theme_override_font_sizes/font_size = 11
+text = "恢复示意"
+
+[node name="Before" type="SubViewportContainer" parent="." unique_id=737510201]
+texture_filter = 1
+layout_mode = 0
+offset_left = 4.0
+offset_top = 22.0
+offset_right = 158.0
+offset_bottom = 165.0
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="Before" unique_id=1515039557]
+gui_disable_input = true
+size = Vector2i(154, 143)
+
+[node name="PhaseOneMap" type="Node2D" parent="Before/Artwork" unique_id=1571937321 instance=ExtResource("1_j0f8i")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="Before/Artwork" unique_id=1261413669]
+position = Vector2(424, 486)
+
+[node name="After" type="SubViewportContainer" parent="." unique_id=1121278262]
+texture_filter = 1
+layout_mode = 0
+offset_left = 162.0
+offset_top = 22.0
+offset_right = 316.0
+offset_bottom = 165.0
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="After" unique_id=1511041831]
+gui_disable_input = true
+canvas_cull_mask = 1
+size = Vector2i(154, 143)
+
+[node name="PhaseOneMap" type="Node2D" parent="After/Artwork" unique_id=1810055593 instance=ExtResource("1_j0f8i")]
+texture_filter = 1
+
+[node name="RecoveryOverlay" type="Node2D" parent="After/Artwork" unique_id=15223517 instance=ExtResource("2_le6sg")]
+
+[node name="ArtCamera" type="Camera2D" parent="After/Artwork" unique_id=1130729555]
+position = Vector2(424, 486)

@@ -1,0 +1,334 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/automation/field_collector_south.png" id="1_u2wjp"]
+[ext_resource type="Texture2D" path="res://assets/automation/return_dock.png" id="2_2pvtq"]
+[ext_resource type="Texture2D" path="res://assets/industry/assembly_press.png" id="3_pfju2"]
+[ext_resource type="Texture2D" path="res://assets/industry/logistics_storehouse.png" id="4_ppvfl"]
+[ext_resource type="Texture2D" path="res://assets/ui/automation_blueprint.png" id="5_xlbg2"]
+[ext_resource type="Texture2D" path="res://assets/logistics/placement_clear.png" id="6_i511d"]
+[ext_resource type="Texture2D" path="res://assets/logistics/placement_blocked.png" id="7_hystf"]
+[ext_resource type="Texture2D" path="res://assets/logistics/link_preview.png" id="8_osk5p"]
+[ext_resource type="Texture2D" path="res://assets/logistics/link_ready.png" id="9_jwtnh"]
+[ext_resource type="Texture2D" path="res://assets/logistics/link_blocked.png" id="10_kkawg"]
+[ext_resource type="Texture2D" path="res://assets/logistics/shipment_crate.png" id="11_8rviy"]
+
+[sub_resource type="SystemFont" id="SystemFont_8wlhb"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[node name="PhaseThreeAssetSamples" type="ColorRect" unique_id=481260058]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="EquipmentBoard" type="ColorRect" parent="." unique_id=812849759]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 90.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="EquipmentBoardTop" type="ColorRect" parent="." unique_id=1978022356]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="EquipmentTitle" type="Label" parent="." unique_id=1542856942]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = 278.0
+offset_bottom = 33.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 11
+text = "自动化设施与设备"
+
+[node name="Facility0" type="TextureRect" parent="." unique_id=1427556696]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 28.0
+offset_right = 81.0
+offset_bottom = 72.0
+mouse_filter = 2
+texture = ExtResource("1_u2wjp")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FacilityName0" type="Label" parent="." unique_id=2005085243]
+layout_mode = 0
+offset_left = 11.0
+offset_top = 74.0
+offset_right = 91.0
+offset_bottom = 97.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "自动采集机"
+horizontal_alignment = 1
+
+[node name="Facility1" type="TextureRect" parent="." unique_id=936760413]
+layout_mode = 0
+offset_left = 92.0
+offset_top = 28.0
+offset_right = 157.0
+offset_bottom = 72.0
+mouse_filter = 2
+texture = ExtResource("2_2pvtq")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FacilityName1" type="Label" parent="." unique_id=544929164]
+layout_mode = 0
+offset_left = 87.0
+offset_top = 74.0
+offset_right = 161.0
+offset_bottom = 97.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "返航泊位"
+horizontal_alignment = 1
+
+[node name="Facility2" type="TextureRect" parent="." unique_id=507406698]
+layout_mode = 0
+offset_left = 168.0
+offset_top = 28.0
+offset_right = 233.0
+offset_bottom = 72.0
+mouse_filter = 2
+texture = ExtResource("3_pfju2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FacilityName2" type="Label" parent="." unique_id=1870793313]
+layout_mode = 0
+offset_left = 163.0
+offset_top = 74.0
+offset_right = 237.0
+offset_bottom = 97.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "装配台"
+horizontal_alignment = 1
+
+[node name="Facility3" type="TextureRect" parent="." unique_id=895274106]
+layout_mode = 0
+offset_left = 244.0
+offset_top = 28.0
+offset_right = 309.0
+offset_bottom = 72.0
+mouse_filter = 2
+texture = ExtResource("4_ppvfl")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FacilityName3" type="Label" parent="." unique_id=1052787578]
+layout_mode = 0
+offset_left = 239.0
+offset_top = 74.0
+offset_right = 313.0
+offset_bottom = 97.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "仓储站"
+horizontal_alignment = 1
+
+[node name="IndicatorBoard" type="ColorRect" parent="." unique_id=584328872]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 96.0
+offset_right = 314.0
+offset_bottom = 163.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="IndicatorBoardTop" type="ColorRect" parent="." unique_id=1517536548]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 96.0
+offset_right = 314.0
+offset_bottom = 97.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="IndicatorTitle" type="Label" parent="." unique_id=1636496738]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 99.0
+offset_right = 269.0
+offset_bottom = 122.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 11
+text = "图纸、选址与链路"
+
+[node name="Indicator0" type="TextureRect" parent="." unique_id=962918014]
+layout_mode = 0
+offset_left = 19.0
+offset_top = 118.0
+offset_right = 41.0
+offset_bottom = 141.0
+mouse_filter = 2
+texture = ExtResource("5_xlbg2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IndicatorName0" type="Label" parent="." unique_id=1065046986]
+layout_mode = 0
+offset_left = 9.0
+offset_top = 145.0
+offset_right = 52.0
+offset_bottom = 168.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 8
+text = "图纸"
+horizontal_alignment = 1
+
+[node name="Indicator1" type="TextureRect" parent="." unique_id=1644429951]
+layout_mode = 0
+offset_left = 63.0
+offset_top = 118.0
+offset_right = 85.0
+offset_bottom = 141.0
+mouse_filter = 2
+texture = ExtResource("6_i511d")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IndicatorName1" type="Label" parent="." unique_id=82254718]
+layout_mode = 0
+offset_left = 53.0
+offset_top = 145.0
+offset_right = 101.0
+offset_bottom = 168.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 8
+text = "可放置"
+horizontal_alignment = 1
+
+[node name="Indicator2" type="TextureRect" parent="." unique_id=809718380]
+layout_mode = 0
+offset_left = 107.0
+offset_top = 118.0
+offset_right = 129.0
+offset_bottom = 141.0
+mouse_filter = 2
+texture = ExtResource("7_hystf")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IndicatorName2" type="Label" parent="." unique_id=1283475859]
+layout_mode = 0
+offset_left = 97.0
+offset_top = 145.0
+offset_right = 145.0
+offset_bottom = 168.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 8
+text = "被占用"
+horizontal_alignment = 1
+
+[node name="Indicator3" type="TextureRect" parent="." unique_id=182163063]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 118.0
+offset_right = 173.0
+offset_bottom = 141.0
+mouse_filter = 2
+texture = ExtResource("8_osk5p")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IndicatorName3" type="Label" parent="." unique_id=1389768869]
+layout_mode = 0
+offset_left = 141.0
+offset_top = 145.0
+offset_right = 184.0
+offset_bottom = 168.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 8
+text = "预览"
+horizontal_alignment = 1
+
+[node name="Indicator4" type="TextureRect" parent="." unique_id=1957483824]
+layout_mode = 0
+offset_left = 195.0
+offset_top = 118.0
+offset_right = 217.0
+offset_bottom = 141.0
+mouse_filter = 2
+texture = ExtResource("9_jwtnh")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IndicatorName4" type="Label" parent="." unique_id=869907388]
+layout_mode = 0
+offset_left = 185.0
+offset_top = 145.0
+offset_right = 228.0
+offset_bottom = 168.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 8
+text = "连通"
+horizontal_alignment = 1
+
+[node name="Indicator5" type="TextureRect" parent="." unique_id=1289489927]
+layout_mode = 0
+offset_left = 239.0
+offset_top = 118.0
+offset_right = 261.0
+offset_bottom = 141.0
+mouse_filter = 2
+texture = ExtResource("10_kkawg")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IndicatorName5" type="Label" parent="." unique_id=468360325]
+layout_mode = 0
+offset_left = 229.0
+offset_top = 145.0
+offset_right = 272.0
+offset_bottom = 168.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 8
+text = "堵塞"
+horizontal_alignment = 1
+
+[node name="Indicator6" type="TextureRect" parent="." unique_id=333336702]
+layout_mode = 0
+offset_left = 283.0
+offset_top = 118.0
+offset_right = 305.0
+offset_bottom = 141.0
+mouse_filter = 2
+texture = ExtResource("11_8rviy")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="IndicatorName6" type="Label" parent="." unique_id=109555074]
+layout_mode = 0
+offset_left = 273.0
+offset_top = 145.0
+offset_right = 316.0
+offset_bottom = 168.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 8
+text = "货箱"
+horizontal_alignment = 1

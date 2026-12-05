@@ -1,0 +1,253 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/art_review/frontier_world_samples.tscn" id="1_0xl1s"]
+
+[sub_resource type="SystemFont" id="SystemFont_fll31"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[node name="FrontierRegionCards" type="ColorRect" unique_id=542008482]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="GrasslandPanel" type="ColorRect" parent="." unique_id=1892242182]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 4.0
+offset_right = 107.0
+offset_bottom = 83.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="GrasslandName" type="Label" parent="." unique_id=980437299]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 5.0
+offset_right = 102.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 10
+text = "草原"
+
+[node name="Grassland" type="SubViewportContainer" parent="." unique_id=652797036]
+texture_filter = 1
+layout_mode = 0
+offset_left = 7.0
+offset_top = 21.0
+offset_right = 105.0
+offset_bottom = 81.0
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="Grassland" unique_id=2074678229]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(98, 60)
+
+[node name="FrontierWorldSamples" type="Node2D" parent="Grassland/Artwork" unique_id=1223562101 instance=ExtResource("1_0xl1s")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="Grassland/Artwork" unique_id=355320149]
+position = Vector2(111, 132)
+
+[node name="ForestPanel" type="ColorRect" parent="." unique_id=1669178499]
+layout_mode = 0
+offset_left = 109.0
+offset_top = 4.0
+offset_right = 211.0
+offset_bottom = 83.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="ForestName" type="Label" parent="." unique_id=772397528]
+layout_mode = 0
+offset_left = 114.0
+offset_top = 5.0
+offset_right = 206.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 10
+text = "森林"
+
+[node name="Forest" type="SubViewportContainer" parent="." unique_id=1289984222]
+texture_filter = 1
+layout_mode = 0
+offset_left = 111.0
+offset_top = 21.0
+offset_right = 209.0
+offset_bottom = 81.0
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="Forest" unique_id=1806918306]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(98, 60)
+
+[node name="FrontierWorldSamples" type="Node2D" parent="Forest/Artwork" unique_id=1300060485 instance=ExtResource("1_0xl1s")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="Forest/Artwork" unique_id=1674558823]
+position = Vector2(147, 351)
+
+[node name="DesertPanel" type="ColorRect" parent="." unique_id=2063685785]
+layout_mode = 0
+offset_left = 213.0
+offset_top = 4.0
+offset_right = 315.0
+offset_bottom = 83.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="DesertName" type="Label" parent="." unique_id=1902536951]
+layout_mode = 0
+offset_left = 218.0
+offset_top = 5.0
+offset_right = 310.0
+offset_bottom = 28.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 10
+text = "荒漠"
+
+[node name="Desert" type="SubViewportContainer" parent="." unique_id=2019790992]
+texture_filter = 1
+layout_mode = 0
+offset_left = 215.0
+offset_top = 21.0
+offset_right = 313.0
+offset_bottom = 81.0
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="Desert" unique_id=2003167459]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(98, 60)
+
+[node name="FrontierWorldSamples" type="Node2D" parent="Desert/Artwork" unique_id=1338808339 instance=ExtResource("1_0xl1s")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="Desert/Artwork" unique_id=893633874]
+position = Vector2(354, 138)
+
+[node name="RuinsPanel" type="ColorRect" parent="." unique_id=1662370152]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 86.0
+offset_right = 107.0
+offset_bottom = 165.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="RuinsName" type="Label" parent="." unique_id=213686921]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 87.0
+offset_right = 102.0
+offset_bottom = 110.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 10
+text = "工业废墟"
+
+[node name="Ruins" type="SubViewportContainer" parent="." unique_id=596643379]
+texture_filter = 1
+layout_mode = 0
+offset_left = 7.0
+offset_top = 103.0
+offset_right = 105.0
+offset_bottom = 163.0
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="Ruins" unique_id=1611116468]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(98, 60)
+
+[node name="FrontierWorldSamples" type="Node2D" parent="Ruins/Artwork" unique_id=1011068989 instance=ExtResource("1_0xl1s")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="Ruins/Artwork" unique_id=174606297]
+position = Vector2(348, 348)
+
+[node name="FreshwaterPanel" type="ColorRect" parent="." unique_id=2121455706]
+layout_mode = 0
+offset_left = 109.0
+offset_top = 86.0
+offset_right = 211.0
+offset_bottom = 165.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="FreshwaterName" type="Label" parent="." unique_id=1450815157]
+layout_mode = 0
+offset_left = 114.0
+offset_top = 87.0
+offset_right = 206.0
+offset_bottom = 110.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 10
+text = "湖泊河流"
+
+[node name="Freshwater" type="SubViewportContainer" parent="." unique_id=57482002]
+texture_filter = 1
+layout_mode = 0
+offset_left = 111.0
+offset_top = 103.0
+offset_right = 209.0
+offset_bottom = 163.0
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="Freshwater" unique_id=669699715]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(98, 60)
+
+[node name="FrontierWorldSamples" type="Node2D" parent="Freshwater/Artwork" unique_id=930700478 instance=ExtResource("1_0xl1s")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="Freshwater/Artwork" unique_id=1571201433]
+position = Vector2(542, 344)
+
+[node name="CoastPanel" type="ColorRect" parent="." unique_id=890706144]
+layout_mode = 0
+offset_left = 213.0
+offset_top = 86.0
+offset_right = 315.0
+offset_bottom = 165.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="CoastName" type="Label" parent="." unique_id=1002449902]
+layout_mode = 0
+offset_left = 218.0
+offset_top = 87.0
+offset_right = 310.0
+offset_bottom = 110.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 10
+text = "近海"
+
+[node name="Coast" type="SubViewportContainer" parent="." unique_id=740690866]
+texture_filter = 1
+layout_mode = 0
+offset_left = 215.0
+offset_top = 103.0
+offset_right = 313.0
+offset_bottom = 163.0
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="Coast" unique_id=715650167]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(98, 60)
+
+[node name="FrontierWorldSamples" type="Node2D" parent="Coast/Artwork" unique_id=60793170 instance=ExtResource("1_0xl1s")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="Coast/Artwork" unique_id=558469544]
+position = Vector2(883, 345)

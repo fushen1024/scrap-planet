@@ -1,0 +1,59 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="Theme"]
+[ext_resource type="Script" path="res://scenes/art_review/ecology_loop_art_preview.gd" id="Preview"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/ecology_recovery_samples.tscn" id="Tab0"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/ecology_habitat_samples.tscn" id="Tab1"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/ecology_circular_samples.tscn" id="Tab2"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/ecology_global_samples.tscn" id="Tab3"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/ecology_history_samples.tscn" id="Tab4"]
+
+[node name="PhaseSixArtReview" type="ColorRect"]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078, 0.21176, 0.25882, 1.00000)
+script = ExtResource("Preview")
+
+[node name="ArtTabs" type="TabContainer" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("Theme")
+current_tab = 0
+clip_tabs = false
+tab_0/title = "区域恢复"
+tab_1/title = "物种与繁殖"
+tab_2/title = "再生与改造"
+tab_3/title = "全球生态"
+tab_4/title = "历史回顾"
+
+[node name="Recovery" parent="ArtTabs" instance=ExtResource("Tab0")]
+visible = true
+layout_mode = 2
+metadata/_tab_index = 0
+metadata/_tab_name = "区域恢复"
+
+[node name="Habitat" parent="ArtTabs" instance=ExtResource("Tab1")]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 1
+metadata/_tab_name = "物种与繁殖"
+
+[node name="CircularProduction" parent="ArtTabs" instance=ExtResource("Tab2")]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 2
+metadata/_tab_name = "再生与改造"
+
+[node name="GlobalEcology" parent="ArtTabs" instance=ExtResource("Tab3")]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 3
+metadata/_tab_name = "全球生态"
+
+[node name="History" parent="ArtTabs" instance=ExtResource("Tab4")]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 4
+metadata/_tab_name = "历史回顾"

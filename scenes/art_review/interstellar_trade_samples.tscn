@@ -1,0 +1,360 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_plain.png" id="res_2"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_gravel.png" id="res_3"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_cracked.png" id="res_4"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_worn.png" id="res_5"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_dry_grass.png" id="res_6"]
+[ext_resource type="Texture2D" path="res://assets/trade/merchant_landing_pad.png" id="res_7"]
+[ext_resource type="Texture2D" path="res://assets/trade/salvage_freighter.png" id="res_8"]
+[ext_resource type="Texture2D" path="res://assets/props/weathered_crates.png" id="res_9"]
+[ext_resource type="Texture2D" path="res://assets/trade/salvage_union_badge.png" id="res_10"]
+[ext_resource type="Texture2D" path="res://assets/materials/precision_rotor.png" id="res_11"]
+[ext_resource type="Texture2D" path="res://assets/trade/star_coin.png" id="res_12"]
+[ext_resource type="Texture2D" path="res://assets/trade/salvage_union_merchant.png" id="res_13"]
+[ext_resource type="Texture2D" path="res://assets/trade/salvage_union_portrait.png" id="res_14"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/market_purchase_panel.tscn" id="res_15"]
+
+[node name="InterstellarTrade" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="PortPanel" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 33
+offset_right = 182
+offset_bottom = 161
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="PortPanelEdge" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 33
+offset_right = 182
+offset_bottom = 34
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="TradingPanel" type="ColorRect" parent="."]
+offset_left = 188
+offset_top = 7
+offset_right = 312
+offset_bottom = 161
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="TradingPanelEdge" type="ColorRect" parent="."]
+offset_left = 188
+offset_top = 7
+offset_right = 312
+offset_bottom = 8
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="Freighter" type="Button" parent="."]
+offset_left = 8
+offset_top = 7
+offset_right = 92
+offset_bottom = 26
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "货运同盟"
+
+[node name="Growers" type="Button" parent="."]
+offset_left = 98
+offset_top = 7
+offset_right = 182
+offset_bottom = 26
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "园艺商会"
+
+[node name="DockStage" type="Control" parent="."]
+offset_left = 14
+offset_top = 39
+offset_right = 176
+offset_bottom = 124
+mouse_filter = 2
+clip_contents = true
+
+[node name="LandingGround" type="TextureRect" parent="DockStage"]
+offset_left = 0
+offset_top = 0
+offset_right = 162
+offset_bottom = 85
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="LandingVariation0" type="TextureRect" parent="DockStage"]
+offset_left = 22
+offset_top = 19
+offset_right = 38
+offset_bottom = 35
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LandingVariation1" type="TextureRect" parent="DockStage"]
+offset_left = 130
+offset_top = 26
+offset_right = 146
+offset_bottom = 42
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LandingVariation2" type="TextureRect" parent="DockStage"]
+offset_left = 137
+offset_top = 65
+offset_right = 153
+offset_bottom = 81
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LandingVariation3" type="TextureRect" parent="DockStage"]
+offset_left = 7
+offset_top = 47
+offset_right = 23
+offset_bottom = 63
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="LandingPad" type="TextureRect" parent="DockStage"]
+offset_left = 33
+offset_top = 34
+offset_right = 129
+offset_bottom = 85
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DockedShip" type="TextureRect" parent="DockStage"]
+offset_left = 40
+offset_top = 30
+offset_right = 122
+offset_bottom = 72
+mouse_filter = 2
+texture = ExtResource("res_8")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DockMerchant" type="TextureRect" parent="DockStage"]
+offset_left = 133
+offset_top = 48
+offset_right = 157
+offset_bottom = 80
+mouse_filter = 2
+texture = ExtResource("res_13")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TrafficCrates" type="TextureRect" parent="DockStage"]
+offset_left = 5
+offset_top = 59
+offset_right = 24
+offset_bottom = 77
+mouse_filter = 2
+texture = ExtResource("res_9")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MerchantBadge" type="TextureRect" parent="."]
+offset_left = 17
+offset_top = 42
+offset_right = 33
+offset_bottom = 58
+mouse_filter = 2
+texture = ExtResource("res_10")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PortStatePlate" type="ColorRect" parent="."]
+offset_left = 113
+offset_top = 44
+offset_right = 171
+offset_bottom = 59
+mouse_filter = 2
+color = Color(0.14902, 0.20392, 0.23922, 0.90980)
+
+[node name="DockState" type="Label" parent="."]
+offset_left = 114
+offset_top = 44
+offset_right = 170
+offset_bottom = 59
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "靠港中"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Departure" type="Button" parent="."]
+offset_left = 14
+offset_top = 133
+offset_right = 66
+offset_bottom = 153
+mouse_default_cursor_shape = 2
+toggle_mode = false
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "演示离港"
+
+[node name="TradeTitle" type="Label" parent="."]
+offset_left = 195
+offset_top = 11
+offset_right = 300
+offset_bottom = 28
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "报价与订单"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="OfferPortrait" type="TextureRect" parent="."]
+offset_left = 281
+offset_top = 8
+offset_right = 305
+offset_bottom = 31
+mouse_filter = 2
+texture = ExtResource("res_14")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OfferWell" type="ColorRect" parent="."]
+offset_left = 194
+offset_top = 31
+offset_right = 306
+offset_bottom = 80
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="OfferPart" type="Label" parent="."]
+offset_left = 198
+offset_top = 33
+offset_right = 272
+offset_bottom = 48
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "精密转子"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="OfferIcon" type="TextureRect" parent="."]
+offset_left = 281
+offset_top = 34
+offset_right = 300
+offset_bottom = 53
+mouse_filter = 2
+texture = ExtResource("res_11")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OfferCoin" type="TextureRect" parent="."]
+offset_left = 198
+offset_top = 54
+offset_right = 210
+offset_bottom = 66
+mouse_filter = 2
+texture = ExtResource("res_12")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OfferPrice" type="Label" parent="."]
+offset_left = 215
+offset_top = 52
+offset_right = 295
+offset_bottom = 69
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+text = "24 / 件"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="OrderStatus" type="Label" parent="."]
+offset_left = 195
+offset_top = 82
+offset_right = 307
+offset_bottom = 97
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "订单交付  3 / 5"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="SaleRule" type="Label" parent="."]
+offset_left = 195
+offset_top = 100
+offset_right = 306
+offset_bottom = 114
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "最低价 20  ·  保留量 6"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="AutoSaleStatus" type="Label" parent="."]
+offset_left = 195
+offset_top = 116
+offset_right = 306
+offset_bottom = 130
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "自动销售  待匹配"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Demand" type="Button" parent="."]
+offset_left = 194
+offset_top = 137
+offset_right = 306
+offset_bottom = 154
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "演示需求回落"
+
+[node name="SeedShelf" type="Button" parent="."]
+visible = false
+offset_left = 69
+offset_top = 133
+offset_right = 121
+offset_bottom = 153
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 9
+text = "种子货架"
+
+[node name="TradeArt" type="Button" parent="."]
+offset_left = 124
+offset_top = 133
+offset_right = 176
+offset_bottom = 153
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 9
+text = "贸易美术"
+
+[node name="MarketPurchase" parent="." instance=ExtResource("res_15")]
+visible = false

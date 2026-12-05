@@ -1,0 +1,83 @@
+[gd_resource type="Theme" format=3]
+
+[sub_resource type="SystemFont" id="Font_reviews"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+bg_color = Color(0.16078, 0.21176, 0.25882, 1.00000)
+
+[sub_resource type="StyleBoxFlat" id="tab"]
+bg_color = Color(0.16078, 0.21176, 0.25882, 1.00000)
+content_margin_left = 7.0
+content_margin_right = 7.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+border_width_bottom = 1
+border_color = Color(0.16078, 0.21176, 0.25882, 1.00000)
+
+[sub_resource type="StyleBoxFlat" id="tab_hover"]
+bg_color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+content_margin_left = 7.0
+content_margin_right = 7.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+border_width_bottom = 1
+border_color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[sub_resource type="StyleBoxFlat" id="tab_selected"]
+bg_color = Color(0.28627, 0.36863, 0.43922, 1.00000)
+content_margin_left = 7.0
+content_margin_right = 7.0
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+border_width_bottom = 1
+border_color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+
+[sub_resource type="StyleBoxFlat" id="button"]
+bg_color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+content_margin_left = 3.0
+content_margin_right = 3.0
+border_width_bottom = 1
+border_color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[sub_resource type="StyleBoxFlat" id="button_hover"]
+bg_color = Color(0.26275, 0.36078, 0.40784, 1.00000)
+content_margin_left = 3.0
+content_margin_right = 3.0
+border_width_bottom = 1
+border_color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+
+[sub_resource type="StyleBoxFlat" id="button_pressed"]
+bg_color = Color(0.25882, 0.36471, 0.43922, 1.00000)
+content_margin_left = 3.0
+content_margin_right = 3.0
+border_width_bottom = 1
+border_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+
+[sub_resource type="StyleBoxFlat" id="focus"]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+
+[resource]
+default_font = SubResource("Font_reviews")
+default_font_size = 10
+Label/colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+Button/colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+Button/colors/font_hover_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+Button/colors/font_pressed_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+Button/colors/font_focus_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+TabContainer/colors/font_hovered_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+TabContainer/colors/font_selected_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+TabContainer/colors/font_unselected_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+Button/styles/normal = SubResource("button")
+Button/styles/hover = SubResource("button_hover")
+Button/styles/pressed = SubResource("button_pressed")
+Button/styles/focus = SubResource("focus")
+TabContainer/styles/panel = SubResource("panel")
+TabContainer/styles/tab_unselected = SubResource("tab")
+TabContainer/styles/tab_hovered = SubResource("tab_hover")
+TabContainer/styles/tab_selected = SubResource("tab_selected")

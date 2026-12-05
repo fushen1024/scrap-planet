@@ -1,0 +1,408 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/industry/market_terminal.png" id="1_l4il7"]
+[ext_resource type="Texture2D" path="res://assets/trade/star_coin.png" id="2_23vbo"]
+[ext_resource type="Texture2D" path="res://assets/modules/cargo_module.png" id="3_n38j1"]
+[ext_resource type="Texture2D" path="res://assets/materials/iron.png" id="4_l0sqd"]
+[ext_resource type="Texture2D" path="res://assets/ui/market_open_normal.png" id="5_market"]
+[ext_resource type="Texture2D" path="res://assets/ui/market_open_focus.png" id="6_focus"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/market_purchase_panel.tscn" id="7_purchase"]
+[ext_resource type="Script" path="res://scenes/art_review/market_entrance_preview.gd" id="8_entrance"]
+
+[sub_resource type="SystemFont" id="SystemFont_lnqkk"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[node name="MarketVisualSamples" type="ColorRect" unique_id=345451230]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="Yard" type="ColorRect" parent="." unique_id=2112187398]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 109.0
+offset_bottom = 163.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="YardTop" type="ColorRect" parent="." unique_id=618339088]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 109.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.36862746, 0.45882353, 0.52156866, 1)
+
+[node name="YardCaption" type="Label" parent="." unique_id=913855951]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 12.0
+offset_right = 101.0
+offset_bottom = 35.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 11
+text = "星际商城"
+
+[node name="YardRoad" type="ColorRect" parent="." unique_id=1455471061]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 92.0
+offset_right = 108.0
+offset_bottom = 99.0
+mouse_filter = 2
+color = Color(0.2901961, 0.3372549, 0.3764706, 1)
+
+[node name="YardCurb" type="ColorRect" parent="." unique_id=342584577]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 91.0
+offset_right = 108.0
+offset_bottom = 92.0
+mouse_filter = 2
+color = Color(0.69411767, 0.5882353, 0.37254903, 1)
+
+[node name="RoadStripe12" type="ColorRect" parent="." unique_id=1884540023]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 95.0
+offset_right = 20.0
+offset_bottom = 96.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="RoadStripe29" type="ColorRect" parent="." unique_id=472772506]
+layout_mode = 0
+offset_left = 29.0
+offset_top = 95.0
+offset_right = 37.0
+offset_bottom = 96.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="RoadStripe46" type="ColorRect" parent="." unique_id=426993215]
+layout_mode = 0
+offset_left = 46.0
+offset_top = 95.0
+offset_right = 54.0
+offset_bottom = 96.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="RoadStripe63" type="ColorRect" parent="." unique_id=1944114389]
+layout_mode = 0
+offset_left = 63.0
+offset_top = 95.0
+offset_right = 71.0
+offset_bottom = 96.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="RoadStripe80" type="ColorRect" parent="." unique_id=1103166334]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 95.0
+offset_right = 88.0
+offset_bottom = 96.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="RoadStripe97" type="ColorRect" parent="." unique_id=1622958602]
+layout_mode = 0
+offset_left = 97.0
+offset_top = 95.0
+offset_right = 105.0
+offset_bottom = 96.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Building" type="TextureRect" parent="." unique_id=784477538]
+layout_mode = 0
+offset_left = 22.0
+offset_top = 27.0
+offset_right = 94.0
+offset_bottom = 91.0
+mouse_filter = 2
+texture = ExtResource("1_l4il7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WalletLabel" type="Label" parent="." unique_id=1682962393]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 109.0
+offset_right = 102.0
+offset_bottom = 132.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 10
+text = "星际币余额"
+
+[node name="WalletCoin" type="TextureRect" parent="." unique_id=1713671389]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 131.0
+offset_right = 34.0
+offset_bottom = 149.0
+mouse_filter = 2
+texture = ExtResource("2_23vbo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WalletTotal" type="Label" parent="." unique_id=1422459760]
+layout_mode = 0
+offset_left = 42.0
+offset_top = 129.0
+offset_right = 103.0
+offset_bottom = 152.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 15
+text = "120"
+
+[node name="Console" type="ColorRect" parent="." unique_id=1217707182]
+layout_mode = 0
+offset_left = 115.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 163.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="ConsoleTop" type="ColorRect" parent="." unique_id=1033080620]
+layout_mode = 0
+offset_left = 115.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.36862746, 0.45882353, 0.52156866, 1)
+
+[node name="BuyRow" type="ColorRect" parent="." unique_id=1384352591]
+layout_mode = 0
+offset_left = 123.0
+offset_top = 17.0
+offset_right = 306.0
+offset_bottom = 56.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Action" type="Label" parent="BuyRow" unique_id=435138147]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 6.0
+offset_right = 43.0
+offset_bottom = 29.0
+theme_override_colors/font_color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 10
+text = "购买"
+
+[node name="Item" type="TextureRect" parent="BuyRow" unique_id=1606935520]
+layout_mode = 0
+offset_left = 45.0
+offset_top = 9.0
+offset_right = 67.0
+offset_bottom = 31.0
+mouse_filter = 2
+texture = ExtResource("3_n38j1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="BuyRow" unique_id=673374399]
+layout_mode = 0
+offset_left = 74.0
+offset_top = 11.0
+offset_right = 139.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 10
+text = "货舱模块"
+
+[node name="Coin" type="TextureRect" parent="BuyRow" unique_id=754609290]
+layout_mode = 0
+offset_left = 136.0
+offset_top = 12.0
+offset_right = 148.0
+offset_bottom = 24.0
+mouse_filter = 2
+texture = ExtResource("2_23vbo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Price" type="Label" parent="BuyRow" unique_id=2146619150]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 11.0
+offset_right = 177.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 10
+text = "−90"
+horizontal_alignment = 2
+
+[node name="SellRow" type="ColorRect" parent="." unique_id=1617278988]
+layout_mode = 0
+offset_left = 123.0
+offset_top = 61.0
+offset_right = 306.0
+offset_bottom = 100.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Action" type="Label" parent="SellRow" unique_id=1389616687]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 6.0
+offset_right = 43.0
+offset_bottom = 29.0
+theme_override_colors/font_color = Color(0.5764706, 0.85490197, 0.7647059, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 10
+text = "出售"
+
+[node name="Item" type="TextureRect" parent="SellRow" unique_id=636090287]
+layout_mode = 0
+offset_left = 45.0
+offset_top = 9.0
+offset_right = 67.0
+offset_bottom = 31.0
+mouse_filter = 2
+texture = ExtResource("4_l0sqd")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="SellRow" unique_id=254876019]
+layout_mode = 0
+offset_left = 74.0
+offset_top = 11.0
+offset_right = 139.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 10
+text = "铁 × 4"
+
+[node name="Coin" type="TextureRect" parent="SellRow" unique_id=1451623984]
+layout_mode = 0
+offset_left = 136.0
+offset_top = 12.0
+offset_right = 148.0
+offset_bottom = 24.0
+mouse_filter = 2
+texture = ExtResource("2_23vbo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Price" type="Label" parent="SellRow" unique_id=1901452596]
+layout_mode = 0
+offset_left = 151.0
+offset_top = 11.0
+offset_right = 177.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.5764706, 0.85490197, 0.7647059, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 10
+text = "+16"
+horizontal_alignment = 2
+
+[node name="Upgrade" type="ColorRect" parent="." unique_id=670906376]
+layout_mode = 0
+offset_left = 123.0
+offset_top = 111.0
+offset_right = 306.0
+offset_bottom = 155.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="UpgradeName" type="Label" parent="." unique_id=1307718938]
+layout_mode = 0
+offset_left = 131.0
+offset_top = 116.0
+offset_right = 227.0
+offset_bottom = 139.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 11
+text = "容量升级"
+
+[node name="UpgradeCapacity" type="Label" parent="." unique_id=706731532]
+layout_mode = 0
+offset_left = 132.0
+offset_top = 133.0
+offset_right = 208.0
+offset_bottom = 156.0
+theme_override_colors/font_color = Color(0.5764706, 0.85490197, 0.7647059, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 11
+text = "8 → 12"
+
+[node name="UpgradeBalance" type="Label" parent="." unique_id=1575413493]
+layout_mode = 0
+offset_left = 220.0
+offset_top = 117.0
+offset_right = 298.0
+offset_bottom = 140.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "购买后余额"
+horizontal_alignment = 2
+
+[node name="BalanceCoin" type="TextureRect" parent="." unique_id=370104924]
+layout_mode = 0
+offset_left = 259.0
+offset_top = 135.0
+offset_right = 270.0
+offset_bottom = 146.0
+mouse_filter = 2
+texture = ExtResource("2_23vbo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NewBalance" type="Label" parent="." unique_id=111300018]
+layout_mode = 0
+offset_left = 274.0
+offset_top = 132.0
+offset_right = 297.0
+offset_bottom = 155.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 10
+text = "30"
+
+[node name="OpenMarket" type="TextureButton" parent="."]
+offset_left = 76.0
+offset_top = 124.0
+offset_right = 103.0
+offset_bottom = 151.0
+mouse_default_cursor_shape = 2
+tooltip_text = "打开星际商城"
+texture_normal = ExtResource("5_market")
+texture_hover = ExtResource("6_focus")
+texture_pressed = ExtResource("6_focus")
+ignore_texture_size = true
+stretch_mode = 5
+script = ExtResource("8_entrance")
+
+[node name="OpenMarketLabel" type="Label" parent="."]
+offset_left = 72.0
+offset_top = 150.0
+offset_right = 108.0
+offset_bottom = 162.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.16078, 0.21176, 0.25882, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 8
+text = "打开商城"
+horizontal_alignment = 1
+
+[node name="MarketPurchase" parent="." instance=ExtResource("7_purchase")]
+visible = false
+horizontal_alignment = 2

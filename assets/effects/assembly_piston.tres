@@ -1,0 +1,40 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/effects/assembly_piston.png" id="1_ws20n"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_vqo64"]
+atlas = ExtResource("1_ws20n")
+region = Rect2(0, 0, 24, 14)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_iiosw"]
+atlas = ExtResource("1_ws20n")
+region = Rect2(24, 0, 24, 14)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_dctyk"]
+atlas = ExtResource("1_ws20n")
+region = Rect2(48, 0, 24, 14)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_1bl5r"]
+atlas = ExtResource("1_ws20n")
+region = Rect2(72, 0, 24, 14)
+
+[resource]
+resource_name = "Assembly Piston"
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_vqo64")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_iiosw")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_dctyk")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_1bl5r")
+}],
+"loop": 1,
+"name": &"assemble",
+"speed": 5.0
+}]

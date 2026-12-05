@@ -1,0 +1,362 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/art_review/phase_one_map.tscn" id="1_f1uxa"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/robot_and_waste_samples.tscn" id="2_j4cd2"]
+[ext_resource type="Texture2D" path="res://assets/landmarks/abandoned_pump_house.png" id="2_km3lf"]
+[ext_resource type="PackedScene" path="res://scenes/collection_art_preview.tscn" id="3_c035d"]
+[ext_resource type="Texture2D" path="res://assets/landmarks/abandoned_hoist.png" id="3_x3s3k"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/hud_state_samples.tscn" id="4_6c5n0"]
+[ext_resource type="Texture2D" path="res://assets/landmarks/wrecked_hauler.png" id="4_jnwe5"]
+[ext_resource type="Texture2D" path="res://assets/landmarks/abandoned_watch_shelter.png" id="5_7qiee"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/recovery_comparison.tscn" id="5_km3lf"]
+
+[sub_resource type="SystemFont" id="SystemFont_cvkp1"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_x3s3k"]
+bg_color = Color(0.15686275, 0.21960784, 0.2784314, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jnwe5"]
+content_margin_left = 6.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 3.0
+bg_color = Color(0.24313726, 0.32156864, 0.38039216, 1)
+border_width_bottom = 1
+border_color = Color(0.4117647, 0.49803922, 0.54901963, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_7qiee"]
+content_margin_left = 6.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 3.0
+bg_color = Color(0.28627452, 0.36862746, 0.4392157, 1)
+border_width_bottom = 1
+border_color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ukuww"]
+content_margin_left = 6.0
+content_margin_top = 3.0
+content_margin_right = 6.0
+content_margin_bottom = 3.0
+bg_color = Color(0.15686275, 0.21960784, 0.2784314, 1)
+border_width_bottom = 1
+border_color = Color(0.15686275, 0.21960784, 0.2784314, 1)
+
+[sub_resource type="Theme" id="Theme_pqy2r"]
+TabContainer/colors/font_hovered_color = Color(1, 1, 1, 1)
+TabContainer/colors/font_selected_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+TabContainer/colors/font_unselected_color = Color(0.654902, 0.7019608, 0.7058824, 1)
+TabContainer/font_sizes/font_size = 10
+TabContainer/fonts/font = SubResource("SystemFont_cvkp1")
+TabContainer/styles/panel = SubResource("StyleBoxFlat_x3s3k")
+TabContainer/styles/tab_hovered = SubResource("StyleBoxFlat_jnwe5")
+TabContainer/styles/tab_selected = SubResource("StyleBoxFlat_7qiee")
+TabContainer/styles/tab_unselected = SubResource("StyleBoxFlat_ukuww")
+
+[sub_resource type="SystemFont" id="SystemFont_km3lf"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[node name="PhaseOneArtReview" type="ColorRect" unique_id=1917573495]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="ArtTabs" type="TabContainer" parent="." unique_id=1611139076]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = SubResource("Theme_pqy2r")
+current_tab = 0
+clip_tabs = false
+tab_0/title = "场地"
+tab_1/title = "全图"
+tab_2/title = "机器人与废品"
+tab_3/title = "收集与卸载"
+tab_4/title = "界面状态"
+tab_5/title = "清理前后"
+
+[node name="Yard" type="SubViewportContainer" parent="ArtTabs" unique_id=479608216]
+visible = false
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+stretch = true
+metadata/_tab_index = 0
+metadata/_tab_name = "场地"
+
+[node name="Artwork" type="SubViewport" parent="ArtTabs/Yard" unique_id=2065194091]
+handle_input_locally = false
+gui_disable_input = true
+size = Vector2i(320, 174)
+render_target_update_mode = 0
+
+[node name="PhaseOneMap" type="Node2D" parent="ArtTabs/Yard/Artwork" unique_id=1571937321 instance=ExtResource("1_f1uxa")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="ArtTabs/Yard/Artwork" unique_id=1130913812]
+position = Vector2(524, 507)
+
+[node name="Overview" type="SubViewportContainer" parent="ArtTabs" unique_id=340953363]
+visible = false
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+stretch = true
+metadata/_tab_index = 1
+metadata/_tab_name = "全图"
+
+[node name="Artwork" type="SubViewport" parent="ArtTabs/Overview" unique_id=354492967]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(320, 174)
+
+[node name="PhaseOneMap" type="Node2D" parent="ArtTabs/Overview/Artwork" unique_id=955641153 instance=ExtResource("1_f1uxa")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="ArtTabs/Overview/Artwork" unique_id=1080513343]
+position = Vector2(512, 512)
+zoom = Vector2(0.157, 0.157)
+
+[node name="LandmarkDetails" type="CanvasLayer" parent="ArtTabs/Overview/Artwork" unique_id=1369531746]
+
+[node name="AbandonedPumpHouse" type="ColorRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails" unique_id=791771055]
+offset_left = 4.0
+offset_top = 6.0
+offset_right = 72.0
+offset_bottom = 76.0
+mouse_filter = 2
+color = Color(0.25490198, 0.32941177, 0.39215687, 1)
+
+[node name="Matte" type="ColorRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails/AbandonedPumpHouse" unique_id=1332883783]
+clip_contents = true
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 66.0
+offset_bottom = 52.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="Landmark" type="TextureRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails/AbandonedPumpHouse/Matte" unique_id=2117846234]
+texture_filter = 1
+layout_mode = 0
+offset_left = 5.0
+offset_right = 59.0
+offset_bottom = 50.0
+mouse_filter = 2
+texture = ExtResource("2_km3lf")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="ArtTabs/Overview/Artwork/LandmarkDetails/AbandonedPumpHouse" unique_id=906305854]
+layout_mode = 0
+offset_top = 52.0
+offset_right = 68.0
+offset_bottom = 75.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_km3lf")
+theme_override_font_sizes/font_size = 9
+text = "抽水站"
+horizontal_alignment = 1
+
+[node name="AbandonedHoist" type="ColorRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails" unique_id=1003025360]
+offset_left = 248.0
+offset_top = 6.0
+offset_right = 316.0
+offset_bottom = 76.0
+mouse_filter = 2
+color = Color(0.25490198, 0.32941177, 0.39215687, 1)
+
+[node name="Matte" type="ColorRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails/AbandonedHoist" unique_id=1375005721]
+clip_contents = true
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 66.0
+offset_bottom = 52.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="Landmark" type="TextureRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails/AbandonedHoist/Matte" unique_id=125896329]
+texture_filter = 1
+layout_mode = 0
+offset_left = 5.0
+offset_right = 59.0
+offset_bottom = 50.0
+mouse_filter = 2
+texture = ExtResource("3_x3s3k")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="ArtTabs/Overview/Artwork/LandmarkDetails/AbandonedHoist" unique_id=184253968]
+layout_mode = 0
+offset_top = 52.0
+offset_right = 68.0
+offset_bottom = 75.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_km3lf")
+theme_override_font_sizes/font_size = 9
+text = "旧吊装区"
+horizontal_alignment = 1
+
+[node name="WreckedHauler" type="ColorRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails" unique_id=1610321670]
+offset_left = 4.0
+offset_top = 89.0
+offset_right = 72.0
+offset_bottom = 159.0
+mouse_filter = 2
+color = Color(0.25490198, 0.32941177, 0.39215687, 1)
+
+[node name="Matte" type="ColorRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails/WreckedHauler" unique_id=46455312]
+clip_contents = true
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 66.0
+offset_bottom = 52.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="Landmark" type="TextureRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails/WreckedHauler/Matte" unique_id=993112675]
+texture_filter = 1
+layout_mode = 0
+offset_left = 5.0
+offset_right = 59.0
+offset_bottom = 50.0
+mouse_filter = 2
+texture = ExtResource("4_jnwe5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="ArtTabs/Overview/Artwork/LandmarkDetails/WreckedHauler" unique_id=1427589490]
+layout_mode = 0
+offset_top = 52.0
+offset_right = 68.0
+offset_bottom = 75.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_km3lf")
+theme_override_font_sizes/font_size = 9
+text = "侧翻货车"
+horizontal_alignment = 1
+
+[node name="AbandonedWatchShelter" type="ColorRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails" unique_id=433876785]
+offset_left = 248.0
+offset_top = 89.0
+offset_right = 316.0
+offset_bottom = 159.0
+mouse_filter = 2
+color = Color(0.25490198, 0.32941177, 0.39215687, 1)
+
+[node name="Matte" type="ColorRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails/AbandonedWatchShelter" unique_id=880279480]
+clip_contents = true
+layout_mode = 0
+offset_left = 2.0
+offset_top = 2.0
+offset_right = 66.0
+offset_bottom = 52.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="Landmark" type="TextureRect" parent="ArtTabs/Overview/Artwork/LandmarkDetails/AbandonedWatchShelter/Matte" unique_id=1933032613]
+texture_filter = 1
+layout_mode = 0
+offset_left = 5.0
+offset_right = 59.0
+offset_bottom = 50.0
+mouse_filter = 2
+texture = ExtResource("5_7qiee")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="ArtTabs/Overview/Artwork/LandmarkDetails/AbandonedWatchShelter" unique_id=1527790140]
+layout_mode = 0
+offset_top = 52.0
+offset_right = 68.0
+offset_bottom = 75.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_km3lf")
+theme_override_font_sizes/font_size = 9
+text = "旧值守棚"
+horizontal_alignment = 1
+
+[node name="CollectorAndWaste" type="SubViewportContainer" parent="ArtTabs" unique_id=217347268]
+visible = false
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+stretch = true
+metadata/_tab_index = 2
+metadata/_tab_name = "机器人与废品"
+
+[node name="Artwork" type="SubViewport" parent="ArtTabs/CollectorAndWaste" unique_id=1993178670]
+gui_disable_input = true
+size = Vector2i(320, 174)
+
+[node name="RobotAndWasteSamples" type="ColorRect" parent="ArtTabs/CollectorAndWaste/Artwork" unique_id=1571048171 instance=ExtResource("2_j4cd2")]
+texture_filter = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.8627451, 0.8, 0.6117647, 1)
+
+[node name="CollectionAndUnload" type="SubViewportContainer" parent="ArtTabs" unique_id=1473436147]
+visible = false
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+stretch = true
+metadata/_tab_index = 3
+metadata/_tab_name = "收集与卸载"
+
+[node name="Artwork" type="SubViewport" parent="ArtTabs/CollectionAndUnload" unique_id=1429975215]
+gui_disable_input = true
+size = Vector2i(320, 174)
+
+[node name="CollectionArtPreview" type="Node2D" parent="ArtTabs/CollectionAndUnload/Artwork" unique_id=133715318 instance=ExtResource("3_c035d")]
+texture_filter = 1
+
+[node name="HudStates" type="SubViewportContainer" parent="ArtTabs" unique_id=1417878483]
+visible = false
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+stretch = true
+metadata/_tab_index = 4
+metadata/_tab_name = "界面状态"
+
+[node name="Artwork" type="SubViewport" parent="ArtTabs/HudStates" unique_id=1555956120]
+gui_disable_input = true
+size = Vector2i(320, 174)
+
+[node name="HudStateSamples" type="ColorRect" parent="ArtTabs/HudStates/Artwork" unique_id=1431359582 instance=ExtResource("4_6c5n0")]
+texture_filter = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.8627451, 0.8, 0.6117647, 1)
+
+[node name="Restoration" type="SubViewportContainer" parent="ArtTabs" unique_id=1671124826]
+visible = false
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+stretch = true
+metadata/_tab_index = 5
+metadata/_tab_name = "清理前后"
+
+[node name="Artwork" type="SubViewport" parent="ArtTabs/Restoration" unique_id=1176855649]
+gui_disable_input = true
+size = Vector2i(320, 174)
+
+[node name="RecoveryComparison" type="ColorRect" parent="ArtTabs/Restoration/Artwork" unique_id=560114433 instance=ExtResource("5_km3lf")]
+texture_filter = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)

@@ -1,0 +1,511 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="Texture2D" path="res://assets/automation/field_collector_east.png" id="res_2"]
+[ext_resource type="Texture2D" path="res://assets/industry/wind_turbine_rotor.png" id="res_3"]
+
+[node name="EquipmentSamples" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="Category0" type="Button" parent="."]
+offset_left = 8
+offset_top = 7
+offset_right = 56
+offset_bottom = 27
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "自动设备"
+
+[node name="Category1" type="Button" parent="."]
+offset_left = 59
+offset_top = 7
+offset_right = 107
+offset_bottom = 27
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "主机模块"
+
+[node name="Category2" type="Button" parent="."]
+offset_left = 110
+offset_top = 7
+offset_right = 158
+offset_bottom = 27
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "地形模块"
+
+[node name="Category3" type="Button" parent="."]
+offset_left = 161
+offset_top = 7
+offset_right = 209
+offset_bottom = 27
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "工业装备"
+
+[node name="Category4" type="Button" parent="."]
+offset_left = 212
+offset_top = 7
+offset_right = 260
+offset_bottom = 27
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "生态装备"
+
+[node name="Category5" type="Button" parent="."]
+offset_left = 263
+offset_top = 7
+offset_right = 311
+offset_bottom = 27
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "贸易货品"
+
+[node name="Item0" type="Button" parent="."]
+offset_left = 8
+offset_top = 35
+offset_right = 51
+offset_bottom = 92
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = ""
+
+[node name="Thumb0" type="TextureRect" parent="."]
+offset_left = 11
+offset_top = 39
+offset_right = 48
+offset_bottom = 73
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemName0" type="Label" parent="."]
+offset_left = 9
+offset_top = 74
+offset_right = 50
+offset_bottom = 90
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Rotor0" type="TextureRect" parent="."]
+visible = false
+offset_left = 11
+offset_top = 38
+offset_right = 32
+offset_bottom = 59
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Item1" type="Button" parent="."]
+offset_left = 54
+offset_top = 35
+offset_right = 97
+offset_bottom = 92
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = ""
+
+[node name="Thumb1" type="TextureRect" parent="."]
+offset_left = 57
+offset_top = 39
+offset_right = 94
+offset_bottom = 73
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemName1" type="Label" parent="."]
+offset_left = 55
+offset_top = 74
+offset_right = 96
+offset_bottom = 90
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Rotor1" type="TextureRect" parent="."]
+visible = false
+offset_left = 57
+offset_top = 38
+offset_right = 78
+offset_bottom = 59
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Item2" type="Button" parent="."]
+offset_left = 100
+offset_top = 35
+offset_right = 143
+offset_bottom = 92
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = ""
+
+[node name="Thumb2" type="TextureRect" parent="."]
+offset_left = 103
+offset_top = 39
+offset_right = 140
+offset_bottom = 73
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemName2" type="Label" parent="."]
+offset_left = 101
+offset_top = 74
+offset_right = 142
+offset_bottom = 90
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Rotor2" type="TextureRect" parent="."]
+visible = false
+offset_left = 103
+offset_top = 38
+offset_right = 124
+offset_bottom = 59
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Item3" type="Button" parent="."]
+offset_left = 146
+offset_top = 35
+offset_right = 189
+offset_bottom = 92
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = ""
+
+[node name="Thumb3" type="TextureRect" parent="."]
+offset_left = 149
+offset_top = 39
+offset_right = 186
+offset_bottom = 73
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemName3" type="Label" parent="."]
+offset_left = 147
+offset_top = 74
+offset_right = 188
+offset_bottom = 90
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Rotor3" type="TextureRect" parent="."]
+visible = false
+offset_left = 149
+offset_top = 38
+offset_right = 170
+offset_bottom = 59
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Item4" type="Button" parent="."]
+offset_left = 8
+offset_top = 97
+offset_right = 51
+offset_bottom = 154
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = ""
+
+[node name="Thumb4" type="TextureRect" parent="."]
+offset_left = 11
+offset_top = 101
+offset_right = 48
+offset_bottom = 135
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemName4" type="Label" parent="."]
+offset_left = 9
+offset_top = 136
+offset_right = 50
+offset_bottom = 152
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Rotor4" type="TextureRect" parent="."]
+visible = false
+offset_left = 11
+offset_top = 100
+offset_right = 32
+offset_bottom = 121
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Item5" type="Button" parent="."]
+offset_left = 54
+offset_top = 97
+offset_right = 97
+offset_bottom = 154
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = ""
+
+[node name="Thumb5" type="TextureRect" parent="."]
+offset_left = 57
+offset_top = 101
+offset_right = 94
+offset_bottom = 135
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemName5" type="Label" parent="."]
+offset_left = 55
+offset_top = 136
+offset_right = 96
+offset_bottom = 152
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Rotor5" type="TextureRect" parent="."]
+visible = false
+offset_left = 57
+offset_top = 100
+offset_right = 78
+offset_bottom = 121
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Item6" type="Button" parent="."]
+offset_left = 100
+offset_top = 97
+offset_right = 143
+offset_bottom = 154
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = ""
+
+[node name="Thumb6" type="TextureRect" parent="."]
+offset_left = 103
+offset_top = 101
+offset_right = 140
+offset_bottom = 135
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemName6" type="Label" parent="."]
+offset_left = 101
+offset_top = 136
+offset_right = 142
+offset_bottom = 152
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Rotor6" type="TextureRect" parent="."]
+visible = false
+offset_left = 103
+offset_top = 100
+offset_right = 124
+offset_bottom = 121
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Item7" type="Button" parent="."]
+offset_left = 146
+offset_top = 97
+offset_right = 189
+offset_bottom = 154
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = ""
+
+[node name="Thumb7" type="TextureRect" parent="."]
+offset_left = 149
+offset_top = 101
+offset_right = 186
+offset_bottom = 135
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ItemName7" type="Label" parent="."]
+offset_left = 147
+offset_top = 136
+offset_right = 188
+offset_bottom = 152
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Rotor7" type="TextureRect" parent="."]
+visible = false
+offset_left = 149
+offset_top = 100
+offset_right = 170
+offset_bottom = 121
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DetailPanel" type="ColorRect" parent="."]
+offset_left = 196
+offset_top = 35
+offset_right = 312
+offset_bottom = 159
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="DetailPanelEdge" type="ColorRect" parent="."]
+offset_left = 196
+offset_top = 35
+offset_right = 312
+offset_bottom = 36
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="DetailBackdrop" type="ColorRect" parent="."]
+offset_left = 201
+offset_top = 40
+offset_right = 307
+offset_bottom = 113
+mouse_filter = 2
+color = Color(0.77647, 0.72549, 0.53725, 1.00000)
+
+[node name="DetailSprite" type="TextureRect" parent="."]
+offset_left = 203
+offset_top = 42
+offset_right = 305
+offset_bottom = 111
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DetailRotor" type="TextureRect" parent="."]
+visible = false
+offset_left = 203
+offset_top = 42
+offset_right = 232
+offset_bottom = 71
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DetailName" type="Label" parent="."]
+offset_left = 200
+offset_top = 114
+offset_right = 308
+offset_bottom = 130
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "自动采集机"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="DetailCue" type="Label" parent="."]
+offset_left = 201
+offset_top = 131
+offset_right = 307
+offset_bottom = 143
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="DetailSize" type="Label" parent="."]
+offset_left = 201
+offset_top = 145
+offset_right = 307
+offset_bottom = 157
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = ""
+vertical_alignment = 1
+horizontal_alignment = 1

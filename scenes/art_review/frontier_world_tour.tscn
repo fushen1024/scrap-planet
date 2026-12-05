@@ -1,0 +1,256 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/art_review/frontier_world_samples.tscn" id="1_4cp36"]
+[ext_resource type="Script" path="res://scenes/art_review/frontier_world_tour.gd" id="2_tour"]
+[ext_resource type="Script" path="res://scenes/art_review/frontier_surface_preview.gd" id="3_surface"]
+[ext_resource type="Shader" path="res://scenes/art_review/frontier_water_preview.gdshader" id="4_water"]
+[ext_resource type="Texture2D" path="res://assets/robot/collector_east.png" id="5_robot"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_water"]
+resource_local_to_scene = true
+shader = ExtResource("4_water")
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_rain"]
+resource_local_to_scene = true
+shader = ExtResource("4_water")
+shader_parameter/weather_overlay = true
+
+[sub_resource type="SystemFont" id="SystemFont_fll31"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_control"]
+bg_color = Color(0.15, 0.22, 0.27, 0.94)
+border_width_bottom = 1
+border_color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hover"]
+bg_color = Color(0.235, 0.32, 0.38, 0.98)
+border_width_bottom = 1
+border_color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_focus"]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+
+[sub_resource type="Theme" id="Theme_controls"]
+Button/colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+Button/colors/font_focus_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+Button/colors/font_hover_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+Button/colors/font_pressed_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+Button/font_sizes/font_size = 10
+Button/fonts/font = SubResource("SystemFont_fll31")
+Button/styles/focus = SubResource("StyleBoxFlat_focus")
+Button/styles/hover = SubResource("StyleBoxFlat_hover")
+Button/styles/normal = SubResource("StyleBoxFlat_control")
+Button/styles/pressed = SubResource("StyleBoxFlat_hover")
+
+[sub_resource type="Animation" id="Animation_83sup"]
+resource_name = "Across the frontier"
+length = 9.6
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Panorama/Artwork/ArtCamera:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 1.15, 3.4, 5.8, 8, 9.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(221, 137), Vector2(221, 137), Vector2(420, 158), Vector2(590, 220), Vector2(864, 198), Vector2(864, 198)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("LocationBadge/Location:text")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 2.35, 4.7, 7.28),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": ["草原边地", "风沙地带", "淡水水道", "近海岸线"]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Panorama/Artwork/SurfacePreview/TerrainRobot:position")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 1.1, 2.15, 3.5, 4.55, 5.65, 6.25, 7.15, 8.05, 8.8, 9.6),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(185, 160), Vector2(205, 161), Vector2(270, 166), Vector2(437, 184), Vector2(525, 220), Vector2(566, 255), Vector2(627, 255), Vector2(768, 238), Vector2(885, 212), Vector2(928, 214), Vector2(957, 220)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_fp7s4"]
+_data = {
+&"preview": SubResource("Animation_83sup")
+}
+
+[node name="FrontierWorldTour" type="ColorRect" unique_id=2090920351]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+script = ExtResource("2_tour")
+
+[node name="Panorama" type="SubViewportContainer" parent="." unique_id=1997015519]
+texture_filter = 1
+layout_mode = 0
+offset_right = 320.0
+offset_bottom = 168.0
+
+[node name="Artwork" type="SubViewport" parent="Panorama" unique_id=831219365]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(320, 168)
+
+[node name="FrontierWorldSamples" type="Node2D" parent="Panorama/Artwork" unique_id=1223562101 instance=ExtResource("1_4cp36")]
+texture_filter = 1
+
+[node name="SurfacePreview" type="Node2D" parent="Panorama/Artwork"]
+texture_filter = 1
+script = ExtResource("3_surface")
+
+[node name="Water" type="ColorRect" parent="Panorama/Artwork/SurfacePreview"]
+z_index = 1
+material = SubResource("ShaderMaterial_water")
+offset_right = 1024.0
+offset_bottom = 512.0
+mouse_filter = 2
+
+[node name="TerrainTrail" type="Node2D" parent="Panorama/Artwork/SurfacePreview"]
+z_index = 2
+
+[node name="TerrainRobot" type="Sprite2D" parent="Panorama/Artwork/SurfacePreview"]
+z_index = 3
+position = Vector2(185, 160)
+texture = ExtResource("5_robot")
+offset = Vector2(0, -8)
+
+[node name="Rain" type="ColorRect" parent="Panorama/Artwork/SurfacePreview"]
+visible = false
+z_index = 4
+material = SubResource("ShaderMaterial_rain")
+offset_right = 1024.0
+offset_bottom = 512.0
+mouse_filter = 2
+
+[node name="ArtCamera" type="Camera2D" parent="Panorama/Artwork" unique_id=1768326556]
+position = Vector2(221, 137)
+limit_left = 0
+limit_top = 0
+limit_right = 1024
+limit_bottom = 512
+
+[node name="LocationBadge" type="ColorRect" parent="." unique_id=1833093001]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 7.0
+offset_right = 94.0
+offset_bottom = 27.0
+mouse_filter = 2
+color = Color(0.15, 0.22, 0.27, 0.94)
+
+[node name="BadgeEdge" type="ColorRect" parent="LocationBadge" unique_id=770711086]
+layout_mode = 0
+offset_right = 2.0
+offset_bottom = 20.0
+mouse_filter = 2
+color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+
+[node name="Location" type="Label" parent="LocationBadge" unique_id=6924064]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 2.0
+offset_right = 84.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 11
+text = "草原边地"
+
+[node name="PlaybackButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 178.0
+offset_top = 7.0
+offset_right = 243.0
+offset_bottom = 27.0
+mouse_default_cursor_shape = 2
+theme = SubResource("Theme_controls")
+text = "暂停镜头"
+
+[node name="WeatherButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 106.0
+offset_top = 7.0
+offset_right = 174.0
+offset_bottom = 27.0
+tooltip_text = "切换晴天与雨天"
+mouse_default_cursor_shape = 2
+theme = SubResource("Theme_controls")
+toggle_mode = true
+text = "天气 晴"
+
+[node name="SeamButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 247.0
+offset_top = 7.0
+offset_right = 312.0
+offset_bottom = 27.0
+mouse_default_cursor_shape = 2
+theme = SubResource("Theme_controls")
+text = "区块交界"
+
+[node name="PanHint" type="Label" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 8.0
+offset_top = 142.0
+offset_right = 96.0
+offset_bottom = 160.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+theme_override_styles/normal = SubResource("StyleBoxFlat_control")
+text = "按住地图拖动"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="FormBadge" type="Label" parent="."]
+layout_mode = 0
+offset_left = 204.0
+offset_top = 142.0
+offset_right = 312.0
+offset_bottom = 160.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+theme_override_styles/normal = SubResource("StyleBoxFlat_control")
+text = "机器人 · 陆地履带"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="RobotMotionButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 107.0
+offset_top = 142.0
+offset_right = 196.0
+offset_bottom = 160.0
+mouse_default_cursor_shape = 2
+theme = SubResource("Theme_controls")
+text = "机器人形态动作"
+
+[node name="PreviewAnimation" type="AnimationPlayer" parent="." unique_id=309864885]
+libraries/ = SubResource("AnimationLibrary_fp7s4")
+autoplay = &"preview"

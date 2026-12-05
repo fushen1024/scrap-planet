@@ -1,0 +1,215 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/eco_basin_art.tscn" id="res_2"]
+[ext_resource type="Texture2D" path="res://assets/ground/riparian_grass.png" id="res_3"]
+[ext_resource type="Texture2D" path="res://assets/landmarks/abandoned_pump_house.png" id="res_4"]
+[ext_resource type="Texture2D" path="res://assets/props/flower_strip.png" id="res_5"]
+
+[node name="EndingArchive" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="ArchiveView" type="SubViewportContainer" parent="."]
+offset_left = 0
+offset_top = 0
+offset_right = 320
+offset_bottom = 128
+texture_filter = 1
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="ArchiveView"]
+size = Vector2i(320, 128)
+gui_disable_input = true
+
+[node name="Basin" parent="ArchiveView/Artwork" instance=ExtResource("res_2")]
+
+[node name="ArchivePlate" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 7
+offset_right = 168
+offset_bottom = 28
+mouse_filter = 2
+color = Color(0.14902, 0.21176, 0.25882, 0.92941)
+
+[node name="ArchiveEdge" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 7
+offset_right = 10
+offset_bottom = 28
+mouse_filter = 2
+color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+
+[node name="ArchiveName" type="Label" parent="."]
+offset_left = 15
+offset_top = 9
+offset_right = 165
+offset_bottom = 26
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "档案 · 最初荒地"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="RestorationPlate" type="ColorRect" parent="."]
+offset_left = 208
+offset_top = 7
+offset_right = 312
+offset_bottom = 28
+mouse_filter = 2
+color = Color(0.14902, 0.21176, 0.25882, 0.92941)
+
+[node name="ArchiveState" type="Label" parent="."]
+offset_left = 211
+offset_top = 9
+offset_right = 307
+offset_bottom = 26
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "历史回顾"
+vertical_alignment = 1
+horizontal_alignment = 2
+
+[node name="Easter" type="ColorRect" parent="."]
+offset_left = 0
+offset_top = 0
+offset_right = 320
+offset_bottom = 128
+visible = false
+mouse_filter = 2
+color = Color(0.15294, 0.23529, 0.29020, 1.00000)
+
+[node name="NightMeadow" type="TextureRect" parent="Easter"]
+offset_left = 65
+offset_top = 35
+offset_right = 255
+offset_bottom = 97
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="NightShade" type="ColorRect" parent="Easter"]
+offset_left = 65
+offset_top = 35
+offset_right = 255
+offset_bottom = 97
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26275, 0.56471)
+
+[node name="OldPump" type="TextureRect" parent="Easter"]
+offset_left = 124
+offset_top = 23
+offset_right = 197
+offset_bottom = 88
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NightFlowers" type="TextureRect" parent="Easter"]
+offset_left = 195
+offset_top = 70
+offset_right = 221
+offset_bottom = 87
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BeaconHalo" type="ColorRect" parent="Easter"]
+offset_left = 146
+offset_top = 54
+offset_right = 163
+offset_bottom = 66
+mouse_filter = 2
+color = Color(0.88235, 0.69412, 0.39216, 0.33333)
+
+[node name="Beacon" type="ColorRect" parent="Easter"]
+offset_left = 151
+offset_top = 58
+offset_right = 158
+offset_bottom = 62
+mouse_filter = 2
+color = Color(0.96078, 0.83529, 0.56078, 1.00000)
+
+[node name="EasterTitle" type="Label" parent="Easter"]
+offset_left = 58
+offset_top = 101
+offset_right = 262
+offset_bottom = 121
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "旧泵站的灯重新亮了"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="MapArchive" type="Button" parent="."]
+offset_left = 241
+offset_top = 102
+offset_right = 312
+offset_bottom = 123
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 9
+text = "地图档案"
+
+[node name="Archive0" type="Button" parent="."]
+offset_left = 8
+offset_top = 138
+offset_right = 67
+offset_bottom = 159
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "拾荒开端"
+
+[node name="Archive1" type="Button" parent="."]
+offset_left = 70
+offset_top = 138
+offset_right = 129
+offset_bottom = 159
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "河岸复绿"
+
+[node name="Archive2" type="Button" parent="."]
+offset_left = 132
+offset_top = 138
+offset_right = 191
+offset_bottom = 159
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "重生时刻"
+
+[node name="EasterToggle" type="Button" parent="."]
+offset_left = 196
+offset_top = 138
+offset_right = 251
+offset_bottom = 159
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "彩蛋预览"
+
+[node name="Continue" type="Button" parent="."]
+offset_left = 255
+offset_top = 138
+offset_right = 312
+offset_bottom = 159
+mouse_default_cursor_shape = 2
+toggle_mode = false
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "继续经营"
