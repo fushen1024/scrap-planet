@@ -1,0 +1,59 @@
+[gd_resource type="SpriteFrames" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/effects/unload_burst.png" id="1_w4xxj"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_2kjr7"]
+atlas = ExtResource("1_w4xxj")
+region = Rect2(0, 0, 20, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hgpbn"]
+atlas = ExtResource("1_w4xxj")
+region = Rect2(20, 0, 20, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ohisv"]
+atlas = ExtResource("1_w4xxj")
+region = Rect2(40, 0, 20, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ldtd3"]
+atlas = ExtResource("1_w4xxj")
+region = Rect2(60, 0, 20, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_6iqgq"]
+atlas = ExtResource("1_w4xxj")
+region = Rect2(80, 0, 20, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ctj0c"]
+atlas = ExtResource("1_w4xxj")
+region = Rect2(100, 0, 20, 16)
+
+[resource]
+resource_name = "Unload Burst"
+animations = [{
+"frames": [],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_2kjr7")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_hgpbn")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ohisv")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ldtd3")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_6iqgq")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ctj0c")
+}],
+"loop": 0,
+"name": &"unload",
+"speed": 15.0
+}]

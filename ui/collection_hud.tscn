@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/ui/cargo_panel.png" id="1_4anf1"]
+[ext_resource type="Texture2D" path="res://assets/ui/cargo_fill.png" id="2_e130j"]
+[ext_resource type="Texture2D" path="res://assets/ui/joystick_base.png" id="3_bjufw"]
+[ext_resource type="Texture2D" path="res://assets/ui/joystick_thumb.png" id="4_cvfhn"]
+[ext_resource type="Texture2D" path="res://assets/ui/unload_button.png" id="5_f46xh"]
+
+[node name="CollectionHud" type="CanvasLayer" unique_id=1285945183]
+
+[node name="Overlay" type="Control" parent="." unique_id=667890281]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Cargo" type="TextureRect" parent="Overlay" unique_id=983480721]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 7.0
+offset_right = 8.0
+offset_bottom = 7.0
+mouse_filter = 2
+texture = ExtResource("1_4anf1")
+
+[node name="Value" type="Label" parent="Overlay/Cargo" unique_id=1153056867]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 2.0
+offset_right = 79.0
+offset_bottom = 25.0
+theme_override_colors/font_color = Color(0.9372549, 0.8745098, 0.72156864, 1)
+theme_override_font_sizes/font_size = 10
+text = "0 / 8"
+horizontal_alignment = 2
+
+[node name="Fill" type="TextureProgressBar" parent="Overlay/Cargo" unique_id=309431802]
+layout_mode = 0
+offset_left = 25.0
+offset_top = 16.0
+offset_right = 25.0
+offset_bottom = 16.0
+mouse_filter = 2
+max_value = 8.0
+texture_progress = ExtResource("2_e130j")
+
+[node name="Joystick" type="TextureRect" parent="Overlay" unique_id=539292612]
+layout_mode = 0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -46.0
+offset_right = 46.0
+offset_bottom = -10.0
+mouse_filter = 2
+texture = ExtResource("3_bjufw")
+
+[node name="Thumb" type="TextureRect" parent="Overlay/Joystick" unique_id=982350645]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 10.0
+offset_bottom = 10.0
+mouse_filter = 2
+texture = ExtResource("4_cvfhn")
+
+[node name="Unload" type="TextureRect" parent="Overlay" unique_id=1201977672]
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -40.0
+offset_top = -38.0
+offset_right = -10.0
+offset_bottom = -10.0
+mouse_filter = 2
+texture = ExtResource("5_f46xh")

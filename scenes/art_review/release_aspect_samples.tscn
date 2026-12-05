@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/release_mode_hud_sample.tscn" id="res_2"]
+[ext_resource type="Texture2D" path="res://assets/ui/mode_safe_inset.png" id="res_3"]
+
+[node name="ScreenAspect" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="AspectFrame" type="SubViewportContainer" parent="."]
+offset_left = 32
+offset_top = 2
+offset_right = 288
+offset_bottom = 146
+texture_filter = 1
+stretch = true
+mouse_filter = 0
+
+[node name="PreviewScreen" type="SubViewport" parent="AspectFrame"]
+size = Vector2i(256, 144)
+
+[node name="Hud" parent="AspectFrame/PreviewScreen" instance=ExtResource("res_2")]
+
+[node name="StandardAspect" type="Button" parent="."]
+offset_left = 8
+offset_top = 150
+offset_right = 77
+offset_bottom = 166
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "16:9"
+
+[node name="WideAspect" type="Button" parent="."]
+offset_left = 82
+offset_top = 150
+offset_right = 151
+offset_bottom = 166
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "20:9"
+
+[node name="SafeToggle" type="Button" parent="."]
+offset_left = 229
+offset_top = 150
+offset_right = 312
+offset_bottom = 166
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "安全边距"
+
+[node name="SafeIcon" type="TextureRect" parent="."]
+offset_left = 163
+offset_top = 151
+offset_right = 177
+offset_bottom = 165
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Ratio" type="Label" parent="."]
+offset_left = 180
+offset_top = 150
+offset_right = 228
+offset_bottom = 166
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "256 × 144"
+vertical_alignment = 1
+horizontal_alignment = 0

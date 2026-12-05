@@ -1,0 +1,297 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="Texture2D" path="res://assets/ground/riparian_grass.png" id="res_2"]
+[ext_resource type="Texture2D" path="res://assets/ground/riparian_soil.png" id="res_3"]
+[ext_resource type="Texture2D" path="res://assets/ground/riparian_grass_bloom.png" id="res_4"]
+[ext_resource type="Texture2D" path="res://assets/industry/riparian_harvester.png" id="res_5"]
+[ext_resource type="Texture2D" path="res://assets/industry/renewable_refiner.png" id="res_6"]
+[ext_resource type="Texture2D" path="res://assets/materials/bio_resin.png" id="res_7"]
+[ext_resource type="Texture2D" path="res://assets/materials/plant_fiber.png" id="res_8"]
+[ext_resource type="Texture2D" path="res://assets/effects/eco_exhaust.png" id="res_9"]
+
+[node name="CircularProduction" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="FlowPanel" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 7
+offset_right = 312
+offset_bottom = 89
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="FlowPanelEdge" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 7
+offset_right = 312
+offset_bottom = 8
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="FlowTitle" type="Label" parent="."]
+offset_left = 14
+offset_top = 10
+offset_right = 126
+offset_bottom = 26
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "再生生产"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="NoWaste" type="Label" parent="."]
+offset_left = 226
+offset_top = 10
+offset_right = 306
+offset_bottom = 26
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "原生垃圾  0"
+vertical_alignment = 1
+horizontal_alignment = 2
+
+[node name="HarvestFloor" type="TextureRect" parent="."]
+offset_left = 15
+offset_top = 29
+offset_right = 104
+offset_bottom = 74
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="RefineryFloor" type="TextureRect" parent="."]
+offset_left = 112
+offset_top = 29
+offset_right = 208
+offset_bottom = 74
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="OutputFloor" type="TextureRect" parent="."]
+offset_left = 216
+offset_top = 29
+offset_right = 305
+offset_bottom = 74
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Harvester" type="TextureRect" parent="."]
+offset_left = 32
+offset_top = 37
+offset_right = 78
+offset_bottom = 69
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RenewableStation" type="TextureRect" parent="."]
+offset_left = 131
+offset_top = 32
+offset_right = 192
+offset_bottom = 75
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OutputResin" type="TextureRect" parent="."]
+offset_left = 266
+offset_top = 40
+offset_right = 286
+offset_bottom = 60
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HarvestLabel" type="Label" parent="."]
+offset_left = 15
+offset_top = 74
+offset_right = 104
+offset_bottom = 86
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "植纤采收"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="StationLabel" type="Label" parent="."]
+offset_left = 112
+offset_top = 74
+offset_right = 208
+offset_bottom = 86
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "再生加工站"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="ResinLabel" type="Label" parent="."]
+offset_left = 216
+offset_top = 74
+offset_right = 305
+offset_bottom = 86
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "生物树脂"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Transfer1" type="Label" parent="."]
+offset_left = 97
+offset_top = 47
+offset_right = 122
+offset_bottom = 63
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "→"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Transfer2" type="Label" parent="."]
+offset_left = 204
+offset_top = 47
+offset_right = 229
+offset_bottom = 63
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "→"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="FiberPacket" type="Sprite2D" parent="."]
+position = Vector2(84, 57)
+texture = ExtResource("res_8")
+
+[node name="ResinPacket" type="Sprite2D" parent="."]
+position = Vector2(216, 57)
+texture = ExtResource("res_7")
+
+[node name="Exhaust" type="Sprite2D" parent="."]
+position = Vector2(177, 35)
+hframes = 4
+texture = ExtResource("res_9")
+
+[node name="RetrofitOptions" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 96
+offset_right = 161
+offset_bottom = 161
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="RetrofitOptionsEdge" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 96
+offset_right = 161
+offset_bottom = 97
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="RetrofitTitle" type="Label" parent="."]
+offset_left = 15
+offset_top = 100
+offset_right = 147
+offset_bottom = 116
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "环保改造"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="OldPlant" type="Button" parent="."]
+offset_left = 15
+offset_top = 123
+offset_right = 81
+offset_bottom = 146
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "改造前"
+
+[node name="NewPlant" type="Button" parent="."]
+offset_left = 88
+offset_top = 123
+offset_right = 154
+offset_bottom = 146
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "改造后"
+
+[node name="Impact" type="ColorRect" parent="."]
+offset_left = 167
+offset_top = 96
+offset_right = 312
+offset_bottom = 161
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="ImpactEdge" type="ColorRect" parent="."]
+offset_left = 167
+offset_top = 96
+offset_right = 312
+offset_bottom = 97
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="Load" type="Label" parent="."]
+offset_left = 175
+offset_top = 100
+offset_right = 304
+offset_bottom = 119
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.92157, 0.60784, 0.47059, 1.00000)
+text = "工业负荷  24"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="LoadRail" type="ColorRect" parent="."]
+offset_left = 175
+offset_top = 125
+offset_right = 304
+offset_bottom = 130
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="LoadFill" type="ColorRect" parent="."]
+offset_left = 175
+offset_top = 125
+offset_right = 249
+offset_bottom = 130
+mouse_filter = 2
+color = Color(0.92157, 0.60784, 0.47059, 1.00000)
+
+[node name="OutputStatus" type="Label" parent="."]
+offset_left = 175
+offset_top = 137
+offset_right = 304
+offset_bottom = 152
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "再生原料持续供给"
+vertical_alignment = 1
+horizontal_alignment = 0

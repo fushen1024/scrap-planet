@@ -1,0 +1,450 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="Texture2D" path="res://assets/ui/capability_salvage.png" id="res_2"]
+[ext_resource type="Texture2D" path="res://assets/ui/capability_mechanics.png" id="res_3"]
+[ext_resource type="Texture2D" path="res://assets/ui/capability_industry.png" id="res_4"]
+[ext_resource type="Texture2D" path="res://assets/ui/capability_ecology.png" id="res_5"]
+[ext_resource type="Texture2D" path="res://assets/ui/capability_rebirth.png" id="res_6"]
+[ext_resource type="Texture2D" path="res://assets/ui/achievement_earned.png" id="res_7"]
+[ext_resource type="Texture2D" path="res://assets/ui/achievement_locked.png" id="res_8"]
+
+[node name="Capabilities" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="StageCard0" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 9
+offset_right = 67
+offset_bottom = 69
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="StageCard0Edge" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 9
+offset_right = 67
+offset_bottom = 10
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="StageIcon0" type="TextureRect" parent="."]
+offset_left = 23
+offset_top = 14
+offset_right = 52
+offset_bottom = 43
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Capability0" type="Button" parent="."]
+offset_left = 12
+offset_top = 47
+offset_right = 63
+offset_bottom = 65
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "拾荒"
+
+[node name="StageCard1" type="ColorRect" parent="."]
+offset_left = 69
+offset_top = 9
+offset_right = 128
+offset_bottom = 69
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="StageCard1Edge" type="ColorRect" parent="."]
+offset_left = 69
+offset_top = 9
+offset_right = 128
+offset_bottom = 10
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="StageIcon1" type="TextureRect" parent="."]
+offset_left = 84
+offset_top = 14
+offset_right = 113
+offset_bottom = 43
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Capability1" type="Button" parent="."]
+offset_left = 73
+offset_top = 47
+offset_right = 124
+offset_bottom = 65
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "机械"
+
+[node name="StageCard2" type="ColorRect" parent="."]
+offset_left = 130
+offset_top = 9
+offset_right = 189
+offset_bottom = 69
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="StageCard2Edge" type="ColorRect" parent="."]
+offset_left = 130
+offset_top = 9
+offset_right = 189
+offset_bottom = 10
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="StageIcon2" type="TextureRect" parent="."]
+offset_left = 145
+offset_top = 14
+offset_right = 174
+offset_bottom = 43
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Capability2" type="Button" parent="."]
+offset_left = 134
+offset_top = 47
+offset_right = 185
+offset_bottom = 65
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "工业"
+
+[node name="StageCard3" type="ColorRect" parent="."]
+offset_left = 191
+offset_top = 9
+offset_right = 250
+offset_bottom = 69
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="StageCard3Edge" type="ColorRect" parent="."]
+offset_left = 191
+offset_top = 9
+offset_right = 250
+offset_bottom = 10
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="StageIcon3" type="TextureRect" parent="."]
+offset_left = 206
+offset_top = 14
+offset_right = 235
+offset_bottom = 43
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Capability3" type="Button" parent="."]
+offset_left = 195
+offset_top = 47
+offset_right = 246
+offset_bottom = 65
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "生态"
+
+[node name="StageCard4" type="ColorRect" parent="."]
+offset_left = 252
+offset_top = 9
+offset_right = 311
+offset_bottom = 69
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="StageCard4Edge" type="ColorRect" parent="."]
+offset_left = 252
+offset_top = 9
+offset_right = 311
+offset_bottom = 10
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="StageIcon4" type="TextureRect" parent="."]
+offset_left = 267
+offset_top = 14
+offset_right = 296
+offset_bottom = 43
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Capability4" type="Button" parent="."]
+offset_left = 256
+offset_top = 47
+offset_right = 307
+offset_bottom = 65
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "重生"
+
+[node name="CapabilityPanel" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 77
+offset_right = 151
+offset_bottom = 161
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="CapabilityPanelEdge" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 77
+offset_right = 151
+offset_bottom = 78
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="AchievementPanel" type="ColorRect" parent="."]
+offset_left = 157
+offset_top = 77
+offset_right = 312
+offset_bottom = 161
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="AchievementPanelEdge" type="ColorRect" parent="."]
+offset_left = 157
+offset_top = 77
+offset_right = 312
+offset_bottom = 78
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="CapabilityTitle" type="Label" parent="."]
+offset_left = 15
+offset_top = 81
+offset_right = 144
+offset_bottom = 100
+mouse_filter = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "拾荒"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="CapabilityLine1" type="Label" parent="."]
+offset_left = 15
+offset_top = 104
+offset_right = 144
+offset_bottom = 120
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "近距离收集与卸载"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="CapabilityLine2" type="Label" parent="."]
+offset_left = 15
+offset_top = 122
+offset_right = 144
+offset_bottom = 138
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "在废弃场地建立起点"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="ShowAchievement" type="Button" parent="."]
+offset_left = 15
+offset_top = 140
+offset_right = 144
+offset_bottom = 156
+mouse_default_cursor_shape = 2
+toggle_mode = false
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "演示成就提示"
+
+[node name="AchievementTitle" type="Label" parent="."]
+offset_left = 164
+offset_top = 81
+offset_right = 304
+offset_bottom = 98
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "成就"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="AchievementWell0" type="ColorRect" parent="."]
+offset_left = 164
+offset_top = 100
+offset_right = 305
+offset_bottom = 116
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="AchievementIcon0" type="TextureRect" parent="."]
+offset_left = 166
+offset_top = 101
+offset_right = 180
+offset_bottom = 115
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AchievementName0" type="Label" parent="."]
+offset_left = 185
+offset_top = 100
+offset_right = 251
+offset_bottom = 116
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "第一袋废品"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="AchievementStatus0" type="Label" parent="."]
+offset_left = 251
+offset_top = 100
+offset_right = 301
+offset_bottom = 116
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "已达成"
+vertical_alignment = 1
+horizontal_alignment = 2
+
+[node name="AchievementWell1" type="ColorRect" parent="."]
+offset_left = 164
+offset_top = 118
+offset_right = 305
+offset_bottom = 134
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="AchievementIcon1" type="TextureRect" parent="."]
+offset_left = 166
+offset_top = 119
+offset_right = 180
+offset_bottom = 133
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AchievementName1" type="Label" parent="."]
+offset_left = 185
+offset_top = 118
+offset_right = 251
+offset_bottom = 134
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "河岸复绿"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="AchievementStatus1" type="Label" parent="."]
+offset_left = 251
+offset_top = 118
+offset_right = 301
+offset_bottom = 134
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "已达成"
+vertical_alignment = 1
+horizontal_alignment = 2
+
+[node name="AchievementWell2" type="ColorRect" parent="."]
+offset_left = 164
+offset_top = 136
+offset_right = 305
+offset_bottom = 152
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="AchievementIcon2" type="TextureRect" parent="."]
+offset_left = 166
+offset_top = 137
+offset_right = 180
+offset_bottom = 151
+mouse_filter = 2
+texture = ExtResource("res_8")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AchievementName2" type="Label" parent="."]
+offset_left = 185
+offset_top = 136
+offset_right = 251
+offset_bottom = 152
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "星球重生"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="AchievementStatus2" type="Label" parent="."]
+offset_left = 251
+offset_top = 136
+offset_right = 301
+offset_bottom = 152
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "待达成"
+vertical_alignment = 1
+horizontal_alignment = 2
+
+[node name="Toast" type="ColorRect" parent="."]
+offset_left = 153
+offset_top = 4
+offset_right = 310
+offset_bottom = 37
+visible = false
+mouse_filter = 2
+color = Color(0.14902, 0.20392, 0.23922, 0.96078)
+
+[node name="ToastBadge" type="TextureRect" parent="Toast"]
+offset_left = 7
+offset_top = 7
+offset_right = 26
+offset_bottom = 26
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ToastText" type="Label" parent="Toast"]
+offset_left = 31
+offset_top = 7
+offset_right = 154
+offset_bottom = 26
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "成就达成 · 河岸复绿"
+vertical_alignment = 1
+horizontal_alignment = 0

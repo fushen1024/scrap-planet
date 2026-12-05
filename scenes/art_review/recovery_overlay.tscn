@@ -1,0 +1,56 @@
+[gd_scene format=4]
+
+[ext_resource type="TileSet" path="res://assets/ground/outpost_ground.tres" id="1_0amgi"]
+[ext_resource type="Texture2D" path="res://assets/props/meadow_reeds.png" id="2_1oco5"]
+[ext_resource type="Texture2D" path="res://assets/props/meadow_flowers.png" id="3_ym7kr"]
+
+[node name="RecoveryOverlay" type="Node2D" unique_id=15223517]
+
+[node name="RecoveredGround" type="TileMapLayer" parent="." unique_id=353777236]
+z_index = 1
+tile_map_data = PackedByteArray("AAAYABkADAAAAAAAAAAZABkADAAAAAAAAAAYABoADAAAAAAAABAZABoADAAAAAAAABAYABsADAAAAAAAAAAZABsADAAAAAAAAAAYABwADAAAAAAAABAZABwADAAAAAAAABAYAB0ADAAAAAAAAAAZAB0ADAAAAAAAAAAYAB4ADAAAAAAAABAZAB4ADAAAAAAAABAYAB8ADAAAAAAAAAAZAB8ADAAAAAAAAAAYACAADAAAAAAAABAZACAADAAAAAAAABAYACEADAAAAAAAAAAZACEADAAAAAAAAAAYACIADAAAAAAAABAZACIADAAAAAAAABAUABwAFgAAAAAAADAVABwAFQAAAAAAACAWABwAFQAAAAAAACAXABwAFQAAAAAAACAUAB0AFQAAAAAAAFAVAB0AFAAAAAAAABAWAB0AFAAAAAAAABAXAB0AFAAAAAAAABAUAB4AFQAAAAAAAFAVAB4AFAAAAAAAAAAWAB4AFAAAAAAAAAAXAB4AFAAAAAAAAAAUAB8AFQAAAAAAAFAVAB8AFAAAAAAAABAWAB8AFAAAAAAAABAXAB8AFAAAAAAAABAUACAAFgAAAAAAABAVACAAFQAAAAAAAAAWACAAFQAAAAAAAAAXACAAFQAAAAAAAAAaABsAFQAAAAAAADAbABsAFQAAAAAAADAcABsAFgAAAAAAACAaABwAFAAAAAAAAAAbABwAFAAAAAAAAAAcABwAFQAAAAAAAEAaAB0AFAAAAAAAABAbAB0AFAAAAAAAABAcAB0AFQAAAAAAAEAaAB4AFAAAAAAAAAAbAB4AFAAAAAAAAAAcAB4AFQAAAAAAAEAaAB8AFAAAAAAAABAbAB8AFAAAAAAAABAcAB8AFQAAAAAAAEAaACAAFAAAAAAAAAAbACAAFAAAAAAAAAAcACAAFQAAAAAAAEAaACEAFAAAAAAAABAbACEAFAAAAAAAABAcACEAFQAAAAAAAEAaACIAFQAAAAAAABAbACIAFQAAAAAAABAcACIAFgAAAAAAAAA=")
+tile_set = ExtResource("1_0amgi")
+
+[node name="Plants" type="Node2D" parent="." unique_id=1402015406]
+z_index = 3
+y_sort_enabled = true
+
+[node name="Reeds00" type="Sprite2D" parent="Plants" unique_id=2147193126]
+position = Vector2(387, 453)
+texture = ExtResource("2_1oco5")
+
+[node name="Reeds01" type="Sprite2D" parent="Plants" unique_id=568532652]
+position = Vector2(414, 468)
+texture = ExtResource("2_1oco5")
+
+[node name="Reeds02" type="Sprite2D" parent="Plants" unique_id=1796507121]
+position = Vector2(386, 500)
+texture = ExtResource("2_1oco5")
+
+[node name="Reeds03" type="Sprite2D" parent="Plants" unique_id=583519633]
+position = Vector2(413, 528)
+texture = ExtResource("2_1oco5")
+
+[node name="Reeds04" type="Sprite2D" parent="Plants" unique_id=87776261]
+position = Vector2(386, 538)
+texture = ExtResource("2_1oco5")
+
+[node name="Flowers05" type="Sprite2D" parent="Plants" unique_id=1302697631]
+position = Vector2(354, 464)
+texture = ExtResource("3_ym7kr")
+
+[node name="Flowers06" type="Sprite2D" parent="Plants" unique_id=1239131182]
+position = Vector2(435, 452)
+texture = ExtResource("3_ym7kr")
+
+[node name="Flowers07" type="Sprite2D" parent="Plants" unique_id=1329500226]
+position = Vector2(447, 507)
+texture = ExtResource("3_ym7kr")
+
+[node name="Flowers08" type="Sprite2D" parent="Plants" unique_id=259652591]
+position = Vector2(355, 511)
+texture = ExtResource("3_ym7kr")
+
+[node name="Flowers09" type="Sprite2D" parent="Plants" unique_id=1061096721]
+position = Vector2(458, 530)
+texture = ExtResource("3_ym7kr")

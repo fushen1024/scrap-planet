@@ -1,0 +1,642 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="Texture2D" path="res://assets/industry/alloy_foundry.png" id="res_2"]
+[ext_resource type="Texture2D" path="res://assets/materials/alloy_blank.png" id="res_3"]
+[ext_resource type="Texture2D" path="res://assets/industry/precision_parts_press.png" id="res_4"]
+[ext_resource type="Texture2D" path="res://assets/materials/precision_rotor.png" id="res_5"]
+[ext_resource type="Texture2D" path="res://assets/industry/industrial_fabricator.png" id="res_6"]
+[ext_resource type="Texture2D" path="res://assets/materials/factory_kit.png" id="res_7"]
+[ext_resource type="Texture2D" path="res://assets/ui/quality_badges.png" id="res_8"]
+[ext_resource type="Script" path="res://scenes/art_review/industrial_production_preview.gd" id="res_9"]
+
+[sub_resource type="AtlasTexture" id="Badge_0"]
+atlas = ExtResource("res_8")
+region = Rect2(0, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="Badge_1"]
+atlas = ExtResource("res_8")
+region = Rect2(12, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="Badge_2"]
+atlas = ExtResource("res_8")
+region = Rect2(24, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="Badge_3"]
+atlas = ExtResource("res_8")
+region = Rect2(36, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="Badge_4"]
+atlas = ExtResource("res_8")
+region = Rect2(48, 0, 12, 12)
+
+[node name="IndustrialChain" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="Title" type="Label" parent="."]
+offset_left = 8
+offset_top = 5
+offset_right = 120
+offset_bottom = 23
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "工业制造链"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="BuildLevel" type="Label" parent="."]
+offset_left = 107
+offset_top = 5
+offset_right = 212
+offset_bottom = 23
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "自造建筑  ·  等级 II"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="DemoProduction" type="Button" parent="."]
+offset_left = 223
+offset_top = 3
+offset_right = 312
+offset_bottom = 22
+mouse_default_cursor_shape = 2
+theme_override_font_sizes/font_size = 9
+text = "演示生产"
+
+[node name="NamePlate0" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 24
+offset_right = 98
+offset_bottom = 38
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="Yard0" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 38
+offset_right = 98
+offset_bottom = 87
+mouse_filter = 2
+color = Color(0.85882, 0.77255, 0.53333, 1.00000)
+
+[node name="Foot0" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 87
+offset_right = 98
+offset_bottom = 101
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="Machine0" type="TextureRect" parent="."]
+offset_left = 25
+offset_top = 41
+offset_right = 81
+offset_bottom = 86
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Output0" type="TextureRect" parent="."]
+offset_left = 13
+offset_top = 87
+offset_right = 27
+offset_bottom = 101
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MachineName0" type="Label" parent="."]
+offset_left = 14
+offset_top = 24
+offset_right = 66
+offset_bottom = 38
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "冶炼炉"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Stage0" type="Label" parent="."]
+offset_left = 68
+offset_top = 24
+offset_right = 93
+offset_bottom = 38
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1)
+text = "待机"
+vertical_alignment = 1
+horizontal_alignment = 2
+
+[node name="PartName0" type="Label" parent="."]
+offset_left = 30
+offset_top = 87
+offset_right = 96
+offset_bottom = 101
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "合金坯"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Arrow0" type="Label" parent="."]
+offset_left = 99
+offset_top = 52
+offset_right = 115
+offset_bottom = 69
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+text = "→"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="NamePlate1" type="ColorRect" parent="."]
+offset_left = 115
+offset_top = 24
+offset_right = 205
+offset_bottom = 38
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="Yard1" type="ColorRect" parent="."]
+offset_left = 115
+offset_top = 38
+offset_right = 205
+offset_bottom = 87
+mouse_filter = 2
+color = Color(0.85882, 0.77255, 0.53333, 1.00000)
+
+[node name="Foot1" type="ColorRect" parent="."]
+offset_left = 115
+offset_top = 87
+offset_right = 205
+offset_bottom = 101
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="Machine1" type="TextureRect" parent="."]
+offset_left = 133
+offset_top = 44
+offset_right = 187
+offset_bottom = 86
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Output1" type="TextureRect" parent="."]
+offset_left = 120
+offset_top = 87
+offset_right = 134
+offset_bottom = 101
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MachineName1" type="Label" parent="."]
+offset_left = 121
+offset_top = 24
+offset_right = 173
+offset_bottom = 38
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "精密压装机"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Stage1" type="Label" parent="."]
+offset_left = 175
+offset_top = 24
+offset_right = 200
+offset_bottom = 38
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1)
+text = "待机"
+vertical_alignment = 1
+horizontal_alignment = 2
+
+[node name="PartName1" type="Label" parent="."]
+offset_left = 137
+offset_top = 87
+offset_right = 203
+offset_bottom = 101
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "精密转子"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Arrow1" type="Label" parent="."]
+offset_left = 206
+offset_top = 52
+offset_right = 222
+offset_bottom = 69
+mouse_filter = 2
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+text = "→"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="NamePlate2" type="ColorRect" parent="."]
+offset_left = 222
+offset_top = 24
+offset_right = 312
+offset_bottom = 38
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="Yard2" type="ColorRect" parent="."]
+offset_left = 222
+offset_top = 38
+offset_right = 312
+offset_bottom = 87
+mouse_filter = 2
+color = Color(0.85882, 0.77255, 0.53333, 1.00000)
+
+[node name="Foot2" type="ColorRect" parent="."]
+offset_left = 222
+offset_top = 87
+offset_right = 312
+offset_bottom = 101
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="Machine2" type="TextureRect" parent="."]
+offset_left = 233
+offset_top = 39
+offset_right = 300
+offset_bottom = 86
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Output2" type="TextureRect" parent="."]
+offset_left = 227
+offset_top = 87
+offset_right = 241
+offset_bottom = 101
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MachineName2" type="Label" parent="."]
+offset_left = 228
+offset_top = 24
+offset_right = 280
+offset_bottom = 38
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "工业制造台"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Stage2" type="Label" parent="."]
+offset_left = 282
+offset_top = 24
+offset_right = 307
+offset_bottom = 38
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1)
+text = "待机"
+vertical_alignment = 1
+horizontal_alignment = 2
+
+[node name="PartName2" type="Label" parent="."]
+offset_left = 244
+offset_top = 87
+offset_right = 310
+offset_bottom = 101
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "制造台套件"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="QualityPanel" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 103
+offset_right = 312
+offset_bottom = 161
+mouse_filter = 2
+color = Color(0.20000, 0.28627, 0.33725, 1.00000)
+
+[node name="QualityPanelEdge" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 103
+offset_right = 312
+offset_bottom = 104
+mouse_filter = 2
+color = Color(0.38824, 0.47451, 0.53333, 1.00000)
+
+[node name="QualityTitle" type="Label" parent="."]
+offset_left = 14
+offset_top = 106
+offset_right = 105
+offset_bottom = 119
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "品质分布示例"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Standard" type="Button" parent="."]
+offset_left = 14
+offset_top = 122
+offset_right = 96
+offset_bottom = 137
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = true
+theme_override_font_sizes/font_size = 9
+text = "标准零件"
+
+[node name="Better" type="Button" parent="."]
+offset_left = 14
+offset_top = 141
+offset_right = 96
+offset_bottom = 156
+mouse_default_cursor_shape = 2
+toggle_mode = true
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "高品质零件"
+
+[node name="QualityBadge0" type="TextureRect" parent="."]
+offset_left = 118
+offset_top = 109
+offset_right = 130
+offset_bottom = 121
+mouse_filter = 2
+texture = SubResource("Badge_0")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GradeName0" type="Label" parent="."]
+offset_left = 105
+offset_top = 120
+offset_right = 143
+offset_bottom = 133
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "普通"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="GradeTrack0" type="ColorRect" parent="."]
+offset_left = 107
+offset_top = 135
+offset_right = 141
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="Grade0" type="ColorRect" parent="."]
+offset_left = 107
+offset_top = 135
+offset_right = 140
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.68235, 0.72549, 0.74118, 1.00000)
+
+[node name="Chance0" type="Label" parent="."]
+offset_left = 105
+offset_top = 140
+offset_right = 143
+offset_bottom = 154
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.68235, 0.72549, 0.74118, 1.00000)
+text = "58%"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="QualityBadge1" type="TextureRect" parent="."]
+offset_left = 158
+offset_top = 109
+offset_right = 170
+offset_bottom = 121
+mouse_filter = 2
+texture = SubResource("Badge_1")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GradeName1" type="Label" parent="."]
+offset_left = 145
+offset_top = 120
+offset_right = 183
+offset_bottom = 133
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "优秀"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="GradeTrack1" type="ColorRect" parent="."]
+offset_left = 147
+offset_top = 135
+offset_right = 181
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="Grade1" type="ColorRect" parent="."]
+offset_left = 147
+offset_top = 135
+offset_right = 163
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.53333, 0.76471, 0.63137, 1.00000)
+
+[node name="Chance1" type="Label" parent="."]
+offset_left = 145
+offset_top = 140
+offset_right = 183
+offset_bottom = 154
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.53333, 0.76471, 0.63137, 1.00000)
+text = "28%"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="QualityBadge2" type="TextureRect" parent="."]
+offset_left = 198
+offset_top = 109
+offset_right = 210
+offset_bottom = 121
+mouse_filter = 2
+texture = SubResource("Badge_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GradeName2" type="Label" parent="."]
+offset_left = 185
+offset_top = 120
+offset_right = 223
+offset_bottom = 133
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "稀有"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="GradeTrack2" type="ColorRect" parent="."]
+offset_left = 187
+offset_top = 135
+offset_right = 221
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="Grade2" type="ColorRect" parent="."]
+offset_left = 187
+offset_top = 135
+offset_right = 193
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.50980, 0.70588, 0.85490, 1.00000)
+
+[node name="Chance2" type="Label" parent="."]
+offset_left = 185
+offset_top = 140
+offset_right = 223
+offset_bottom = 154
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.50980, 0.70588, 0.85490, 1.00000)
+text = "10%"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="QualityBadge3" type="TextureRect" parent="."]
+offset_left = 238
+offset_top = 109
+offset_right = 250
+offset_bottom = 121
+mouse_filter = 2
+texture = SubResource("Badge_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GradeName3" type="Label" parent="."]
+offset_left = 225
+offset_top = 120
+offset_right = 263
+offset_bottom = 133
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "史诗"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="GradeTrack3" type="ColorRect" parent="."]
+offset_left = 227
+offset_top = 135
+offset_right = 261
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="Grade3" type="ColorRect" parent="."]
+offset_left = 227
+offset_top = 135
+offset_right = 229
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.74510, 0.60392, 0.78431, 1.00000)
+
+[node name="Chance3" type="Label" parent="."]
+offset_left = 225
+offset_top = 140
+offset_right = 263
+offset_bottom = 154
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.74510, 0.60392, 0.78431, 1.00000)
+text = "3%"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="QualityBadge4" type="TextureRect" parent="."]
+offset_left = 278
+offset_top = 109
+offset_right = 290
+offset_bottom = 121
+mouse_filter = 2
+texture = SubResource("Badge_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GradeName4" type="Label" parent="."]
+offset_left = 265
+offset_top = 120
+offset_right = 303
+offset_bottom = 133
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.70980, 0.76863, 0.77647, 1.00000)
+text = "传说"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="GradeTrack4" type="ColorRect" parent="."]
+offset_left = 267
+offset_top = 135
+offset_right = 301
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.14902, 0.21569, 0.26667, 1.00000)
+
+[node name="Grade4" type="ColorRect" parent="."]
+offset_left = 267
+offset_top = 135
+offset_right = 268
+offset_bottom = 138
+mouse_filter = 2
+color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+
+[node name="Chance4" type="Label" parent="."]
+offset_left = 265
+offset_top = 140
+offset_right = 303
+offset_bottom = 154
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+text = "1%"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="ProductionPreview" type="Node2D" parent="."]
+script = ExtResource("res_9")
+
+[node name="Token" type="Sprite2D" parent="ProductionPreview"]
+visible = false
+texture_filter = 1

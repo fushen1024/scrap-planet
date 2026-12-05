@@ -1,0 +1,358 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/materials/iron.png" id="1_8vtge"]
+[ext_resource type="Texture2D" path="res://assets/materials/copper.png" id="2_tp53m"]
+[ext_resource type="Texture2D" path="res://assets/materials/aluminum.png" id="3_56msg"]
+[ext_resource type="Texture2D" path="res://assets/materials/plastic.png" id="4_2an7v"]
+[ext_resource type="Texture2D" path="res://assets/materials/rubber.png" id="5_2qxio"]
+[ext_resource type="Texture2D" path="res://assets/materials/glass.png" id="6_dwkic"]
+[ext_resource type="Texture2D" path="res://assets/materials/chip.png" id="7_jgcmi"]
+[ext_resource type="Texture2D" path="res://assets/materials/battery_cell.png" id="8_r8mtw"]
+[ext_resource type="Texture2D" path="res://assets/modules/intake_module.png" id="9_knxan"]
+[ext_resource type="Texture2D" path="res://assets/modules/cargo_module.png" id="10_sprvq"]
+[ext_resource type="Texture2D" path="res://assets/modules/drive_module.png" id="11_xpaer"]
+[ext_resource type="Texture2D" path="res://assets/trade/star_coin.png" id="12_i5qgh"]
+
+[sub_resource type="SystemFont" id="SystemFont_lnqkk"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[node name="PhaseTwoMaterialSamples" type="ColorRect" unique_id=1408568304]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="MaterialBoard" type="ColorRect" parent="." unique_id=1525845301]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 80.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="MaterialBoardTop" type="ColorRect" parent="." unique_id=78125005]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.36862746, 0.45882353, 0.52156866, 1)
+
+[node name="MaterialsTitle" type="Label" parent="." unique_id=125653322]
+layout_mode = 0
+offset_left = 13.0
+offset_top = 10.0
+offset_right = 195.0
+offset_bottom = 33.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 11
+text = "回收材料"
+
+[node name="Material0" type="TextureRect" parent="." unique_id=2051633056]
+layout_mode = 0
+offset_left = 17.0
+offset_top = 30.0
+offset_right = 41.0
+offset_bottom = 54.0
+mouse_filter = 2
+texture = ExtResource("1_8vtge")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName0" type="Label" parent="." unique_id=82947078]
+layout_mode = 0
+offset_left = 11.0
+offset_top = 58.0
+offset_right = 48.0
+offset_bottom = 81.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "铁"
+horizontal_alignment = 1
+
+[node name="Material1" type="TextureRect" parent="." unique_id=1927409232]
+layout_mode = 0
+offset_left = 55.0
+offset_top = 30.0
+offset_right = 79.0
+offset_bottom = 54.0
+mouse_filter = 2
+texture = ExtResource("2_tp53m")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName1" type="Label" parent="." unique_id=1035226362]
+layout_mode = 0
+offset_left = 49.0
+offset_top = 58.0
+offset_right = 86.0
+offset_bottom = 81.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "铜"
+horizontal_alignment = 1
+
+[node name="Material2" type="TextureRect" parent="." unique_id=742649692]
+layout_mode = 0
+offset_left = 93.0
+offset_top = 30.0
+offset_right = 117.0
+offset_bottom = 54.0
+mouse_filter = 2
+texture = ExtResource("3_56msg")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName2" type="Label" parent="." unique_id=343417000]
+layout_mode = 0
+offset_left = 87.0
+offset_top = 58.0
+offset_right = 124.0
+offset_bottom = 81.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "铝"
+horizontal_alignment = 1
+
+[node name="Material3" type="TextureRect" parent="." unique_id=1834008602]
+layout_mode = 0
+offset_left = 131.0
+offset_top = 30.0
+offset_right = 155.0
+offset_bottom = 54.0
+mouse_filter = 2
+texture = ExtResource("4_2an7v")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName3" type="Label" parent="." unique_id=1535607304]
+layout_mode = 0
+offset_left = 125.0
+offset_top = 58.0
+offset_right = 162.0
+offset_bottom = 81.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "塑料"
+horizontal_alignment = 1
+
+[node name="Material4" type="TextureRect" parent="." unique_id=1349545037]
+layout_mode = 0
+offset_left = 169.0
+offset_top = 30.0
+offset_right = 193.0
+offset_bottom = 54.0
+mouse_filter = 2
+texture = ExtResource("5_2qxio")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName4" type="Label" parent="." unique_id=1366690786]
+layout_mode = 0
+offset_left = 163.0
+offset_top = 58.0
+offset_right = 200.0
+offset_bottom = 81.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "橡胶"
+horizontal_alignment = 1
+
+[node name="Material5" type="TextureRect" parent="." unique_id=1905356909]
+layout_mode = 0
+offset_left = 207.0
+offset_top = 30.0
+offset_right = 231.0
+offset_bottom = 54.0
+mouse_filter = 2
+texture = ExtResource("6_dwkic")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName5" type="Label" parent="." unique_id=1567719401]
+layout_mode = 0
+offset_left = 201.0
+offset_top = 58.0
+offset_right = 238.0
+offset_bottom = 81.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "玻璃"
+horizontal_alignment = 1
+
+[node name="Material6" type="TextureRect" parent="." unique_id=216659926]
+layout_mode = 0
+offset_left = 245.0
+offset_top = 30.0
+offset_right = 269.0
+offset_bottom = 54.0
+mouse_filter = 2
+texture = ExtResource("7_jgcmi")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName6" type="Label" parent="." unique_id=526179514]
+layout_mode = 0
+offset_left = 239.0
+offset_top = 58.0
+offset_right = 276.0
+offset_bottom = 81.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "芯片"
+horizontal_alignment = 1
+
+[node name="Material7" type="TextureRect" parent="." unique_id=1223990655]
+layout_mode = 0
+offset_left = 283.0
+offset_top = 30.0
+offset_right = 307.0
+offset_bottom = 54.0
+mouse_filter = 2
+texture = ExtResource("8_r8mtw")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName7" type="Label" parent="." unique_id=1326582099]
+layout_mode = 0
+offset_left = 277.0
+offset_top = 58.0
+offset_right = 314.0
+offset_bottom = 81.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "电池材料"
+horizontal_alignment = 1
+
+[node name="ModuleBoard" type="ColorRect" parent="." unique_id=165862181]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 86.0
+offset_right = 314.0
+offset_bottom = 163.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="ModuleBoardTop" type="ColorRect" parent="." unique_id=1302526031]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 86.0
+offset_right = 314.0
+offset_bottom = 87.0
+mouse_filter = 2
+color = Color(0.36862746, 0.45882353, 0.52156866, 1)
+
+[node name="ModulesTitle" type="Label" parent="." unique_id=1805037370]
+layout_mode = 0
+offset_left = 13.0
+offset_top = 89.0
+offset_right = 206.0
+offset_bottom = 112.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 11
+text = "升级模块与星际币"
+
+[node name="Module0" type="TextureRect" parent="." unique_id=548879945]
+layout_mode = 0
+offset_left = 31.0
+offset_top = 108.0
+offset_right = 63.0
+offset_bottom = 140.0
+mouse_filter = 2
+texture = ExtResource("9_knxan")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ModuleName0" type="Label" parent="." unique_id=827986349]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 141.0
+offset_right = 82.0
+offset_bottom = 164.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "吸附模块"
+horizontal_alignment = 1
+
+[node name="Module1" type="TextureRect" parent="." unique_id=576208062]
+layout_mode = 0
+offset_left = 104.0
+offset_top = 108.0
+offset_right = 136.0
+offset_bottom = 140.0
+mouse_filter = 2
+texture = ExtResource("10_sprvq")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ModuleName1" type="Label" parent="." unique_id=1554040419]
+layout_mode = 0
+offset_left = 85.0
+offset_top = 141.0
+offset_right = 155.0
+offset_bottom = 164.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "货舱模块"
+horizontal_alignment = 1
+
+[node name="Module2" type="TextureRect" parent="." unique_id=135874430]
+layout_mode = 0
+offset_left = 177.0
+offset_top = 108.0
+offset_right = 209.0
+offset_bottom = 140.0
+mouse_filter = 2
+texture = ExtResource("11_xpaer")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ModuleName2" type="Label" parent="." unique_id=1853376271]
+layout_mode = 0
+offset_left = 158.0
+offset_top = 141.0
+offset_right = 228.0
+offset_bottom = 164.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "行走模块"
+horizontal_alignment = 1
+
+[node name="Coin" type="TextureRect" parent="." unique_id=450726910]
+layout_mode = 0
+offset_left = 262.0
+offset_top = 113.0
+offset_right = 286.0
+offset_bottom = 137.0
+mouse_filter = 2
+texture = ExtResource("12_i5qgh")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CoinName" type="Label" parent="." unique_id=1056335548]
+layout_mode = 0
+offset_left = 239.0
+offset_top = 141.0
+offset_right = 309.0
+offset_bottom = 164.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_lnqkk")
+theme_override_font_sizes/font_size = 9
+text = "星际币"
+horizontal_alignment = 1

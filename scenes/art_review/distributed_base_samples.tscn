@@ -1,0 +1,279 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/art_review/frontier_world_samples.tscn" id="1_70pn5"]
+[ext_resource type="Texture2D" path="res://assets/ui/base_local.png" id="2_icn60"]
+[ext_resource type="Texture2D" path="res://assets/ui/base_remote.png" id="3_md2cl"]
+[ext_resource type="Texture2D" path="res://assets/logistics/shipment_crate.png" id="4_hd0v0"]
+
+[sub_resource type="SystemFont" id="SystemFont_fll31"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[sub_resource type="Animation" id="Animation_80wir"]
+resource_name = "Cross-region freight"
+length = 6.0
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Shipment:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3, 2.15, 3.45, 5.25),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(55, 71), Vector2(55, 71), Vector2(96, 71), Vector2(96, 103), Vector2(135, 103)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("TransportState:text")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 5.25),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": ["正在运输", "到仓示意"]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_5wcqd"]
+_data = {
+&"preview": SubResource("Animation_80wir")
+}
+
+[node name="DistributedBaseSamples" type="ColorRect" unique_id=723406516]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="MapBoard" type="ColorRect" parent="." unique_id=1293126152]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 209.0
+offset_bottom = 162.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="MapBoardEdge" type="ColorRect" parent="." unique_id=494455844]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 209.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="MapTitle" type="Label" parent="." unique_id=1930607201]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 11.0
+offset_right = 192.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 11
+text = "跨区货运"
+
+[node name="RouteMap" type="SubViewportContainer" parent="." unique_id=2017661710]
+texture_filter = 1
+layout_mode = 0
+offset_left = 9.0
+offset_top = 31.0
+offset_right = 206.0
+offset_bottom = 157.0
+mouse_filter = 2
+
+[node name="Artwork" type="SubViewport" parent="RouteMap" unique_id=283065469]
+transparent_bg = true
+gui_disable_input = true
+size = Vector2i(197, 126)
+
+[node name="FrontierWorldSamples" type="Node2D" parent="RouteMap/Artwork" unique_id=1223562101 instance=ExtResource("1_70pn5")]
+texture_filter = 1
+
+[node name="ArtCamera" type="Camera2D" parent="RouteMap/Artwork" unique_id=1615937802]
+position = Vector2(512, 256)
+zoom = Vector2(0.188, 0.188)
+
+[node name="Route" type="Line2D" parent="." unique_id=1473086147]
+points = PackedVector2Array(55, 71, 96, 71, 96, 103, 135, 103)
+width = 2.0
+default_color = Color(0.95686275, 0.75686276, 0.42745098, 1)
+
+[node name="LocalMarker" type="TextureRect" parent="." unique_id=2042293713]
+layout_mode = 0
+offset_left = 46.0
+offset_top = 61.0
+offset_right = 64.0
+offset_bottom = 79.0
+mouse_filter = 2
+texture = ExtResource("2_icn60")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="RemoteMarker" type="TextureRect" parent="." unique_id=1576128635]
+layout_mode = 0
+offset_left = 126.0
+offset_top = 94.0
+offset_right = 144.0
+offset_bottom = 112.0
+mouse_filter = 2
+texture = ExtResource("3_md2cl")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Shipment" type="Sprite2D" parent="." unique_id=1763736332]
+position = Vector2(55, 71)
+texture = ExtResource("4_hd0v0")
+
+[node name="BaseStatus" type="ColorRect" parent="." unique_id=709347517]
+layout_mode = 0
+offset_left = 215.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 162.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="BaseStatusEdge" type="ColorRect" parent="." unique_id=1960632371]
+layout_mode = 0
+offset_left = 215.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="StatusTitle" type="Label" parent="." unique_id=1240733856]
+layout_mode = 0
+offset_left = 223.0
+offset_top = 11.0
+offset_right = 308.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 11
+text = "基地状态"
+
+[node name="Local" type="ColorRect" parent="." unique_id=1006545143]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 32.0
+offset_right = 307.0
+offset_bottom = 68.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Marker" type="TextureRect" parent="Local" unique_id=1932128408]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 5.0
+offset_right = 21.0
+offset_bottom = 22.0
+mouse_filter = 2
+texture = ExtResource("2_icn60")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Local" unique_id=2112165185]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 3.0
+offset_right = 88.0
+offset_bottom = 26.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "本地基地"
+
+[node name="Status" type="Label" parent="Local" unique_id=1693201499]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 19.0
+offset_right = 84.0
+offset_bottom = 42.0
+theme_override_colors/font_color = Color(0.5764706, 0.85490197, 0.7647059, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "出库中"
+
+[node name="Remote" type="ColorRect" parent="." unique_id=138141549]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 75.0
+offset_right = 307.0
+offset_bottom = 111.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="Marker" type="TextureRect" parent="Remote" unique_id=787106399]
+layout_mode = 0
+offset_left = 4.0
+offset_top = 5.0
+offset_right = 21.0
+offset_bottom = 22.0
+mouse_filter = 2
+texture = ExtResource("3_md2cl")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Title" type="Label" parent="Remote" unique_id=2119055722]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 3.0
+offset_right = 88.0
+offset_bottom = 26.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "远区基地"
+
+[node name="Status" type="Label" parent="Remote" unique_id=714551461]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 19.0
+offset_right = 88.0
+offset_bottom = 42.0
+theme_override_colors/font_color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "持续作业"
+
+[node name="TransportStatusBox" type="ColorRect" parent="." unique_id=1309025374]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 119.0
+offset_right = 307.0
+offset_bottom = 154.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="TransportTitle" type="Label" parent="." unique_id=1177034056]
+layout_mode = 0
+offset_left = 227.0
+offset_top = 121.0
+offset_right = 300.0
+offset_bottom = 144.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "物流状态"
+
+[node name="TransportState" type="Label" parent="." unique_id=1124076426]
+layout_mode = 0
+offset_left = 227.0
+offset_top = 137.0
+offset_right = 300.0
+offset_bottom = 160.0
+theme_override_colors/font_color = Color(0.5764706, 0.85490197, 0.7647059, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 10
+text = "正在运输"
+
+[node name="PreviewAnimation" type="AnimationPlayer" parent="." unique_id=723702957]
+libraries/ = SubResource("AnimationLibrary_5wcqd")
+autoplay = &"preview"

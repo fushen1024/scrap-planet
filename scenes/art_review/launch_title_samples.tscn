@@ -1,0 +1,86 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="Texture2D" path="res://assets/release/title_landscape.png" id="res_2"]
+[ext_resource type="Shader" path="res://scenes/art_review/title_riverbank_transition.gdshader" id="res_3"]
+[ext_resource type="Texture2D" path="res://assets/release/title_landscape_abandoned.png" id="res_4"]
+[ext_resource type="Texture2D" path="res://assets/release/title_landscape_planting.png" id="res_5"]
+
+[sub_resource type="ShaderMaterial" id="Riverbank"]
+resource_local_to_scene = true
+shader = ExtResource("res_3")
+shader_parameter/abandoned = ExtResource("res_4")
+shader_parameter/planting = ExtResource("res_5")
+shader_parameter/restoration = 2.0
+
+[node name="LaunchTitle" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="TitleTerrain" type="TextureRect" parent="."]
+material = SubResource("Riverbank")
+offset_left = 0
+offset_top = 0
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="GameTitleShadow" type="Label" parent="."]
+offset_left = 17
+offset_top = 32
+offset_right = 194
+offset_bottom = 85
+mouse_filter = 2
+theme_override_font_sizes/font_size = 35
+theme_override_colors/font_color = Color(0.14902, 0.20392, 0.23922, 1.00000)
+text = "废物星球"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="GameTitle" type="Label" parent="."]
+offset_left = 15
+offset_top = 30
+offset_right = 192
+offset_bottom = 83
+mouse_filter = 2
+theme_override_font_sizes/font_size = 35
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "废物星球"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="TitleRule" type="ColorRect" parent="."]
+offset_left = 16
+offset_top = 81
+offset_right = 55
+offset_bottom = 83
+mouse_filter = 2
+color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+
+[node name="StartDemo" type="Button" parent="."]
+offset_left = 16
+offset_top = 96
+offset_right = 128
+offset_bottom = 120
+mouse_default_cursor_shape = 2
+toggle_mode = false
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "开始演示"
+
+[node name="ReplayBoot" type="Button" parent="."]
+offset_left = 16
+offset_top = 126
+offset_right = 128
+offset_bottom = 145
+mouse_default_cursor_shape = 2
+toggle_mode = false
+button_pressed = false
+theme_override_font_sizes/font_size = 9
+text = "播放启动过渡"

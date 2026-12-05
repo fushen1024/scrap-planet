@@ -1,0 +1,103 @@
+[gd_resource type="TileSet" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/ground/sand_plain.png" id="1_54a0p"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_worn.png" id="2_e5i4x"]
+[ext_resource type="Texture2D" path="res://assets/ground/riparian_grass_bloom.png" id="3_6m5ed"]
+[ext_resource type="Texture2D" path="res://assets/ground/water_recovered.png" id="4_ge1mj"]
+[ext_resource type="Texture2D" path="res://assets/ground/marsh_margin.png" id="5_hlw3h"]
+[ext_resource type="Texture2D" path="res://assets/ground/waterline_edge.png" id="6_mncdy"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_cracked.png" id="7_47c1s"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_gravel.png" id="8_07rqb"]
+[ext_resource type="Texture2D" path="res://assets/ground/asphalt_plain.png" id="9_t1pmp"]
+[ext_resource type="Texture2D" path="res://assets/ground/asphalt_mark_horizontal.png" id="10_65jdf"]
+[ext_resource type="Texture2D" path="res://assets/ground/channel_silt.png" id="11_up4oi"]
+[ext_resource type="Texture2D" path="res://assets/ground/channel_scoured.png" id="12_vcx8h"]
+[ext_resource type="Texture2D" path="res://assets/ground/riparian_soil.png" id="13_h5vgm"]
+[ext_resource type="Texture2D" path="res://assets/ground/riparian_grass.png" id="14_a32v3"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_sjwxs"]
+resource_name = "Sand Plain"
+texture = ExtResource("1_54a0p")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_okgt5"]
+resource_name = "Sand Worn"
+texture = ExtResource("2_e5i4x")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_86i2n"]
+resource_name = "Riparian Grass Bloom"
+texture = ExtResource("3_6m5ed")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_rtbrx"]
+resource_name = "Water Recovered"
+texture = ExtResource("4_ge1mj")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_w68em"]
+resource_name = "Marsh Margin"
+texture = ExtResource("5_hlw3h")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_00rft"]
+resource_name = "Waterline Edge"
+texture = ExtResource("6_mncdy")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_yku7m"]
+resource_name = "Sand Cracked"
+texture = ExtResource("7_47c1s")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_buo0h"]
+resource_name = "Sand Gravel"
+texture = ExtResource("8_07rqb")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_6w1hh"]
+resource_name = "Asphalt Plain"
+texture = ExtResource("9_t1pmp")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_exhys"]
+resource_name = "Asphalt Mark Horizontal"
+texture = ExtResource("10_65jdf")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_let2t"]
+resource_name = "Channel Silt"
+texture = ExtResource("11_up4oi")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_2ytsp"]
+resource_name = "Channel Scoured"
+texture = ExtResource("12_vcx8h")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_lyuat"]
+resource_name = "Riparian Soil"
+texture = ExtResource("13_h5vgm")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_3h7tl"]
+resource_name = "Riparian Grass"
+texture = ExtResource("14_a32v3")
+0:0/0 = 0
+
+[resource]
+resource_name = "Riverside Recovery"
+sources/0 = SubResource("TileSetAtlasSource_sjwxs")
+sources/1 = SubResource("TileSetAtlasSource_okgt5")
+sources/2 = SubResource("TileSetAtlasSource_yku7m")
+sources/3 = SubResource("TileSetAtlasSource_buo0h")
+sources/4 = SubResource("TileSetAtlasSource_6w1hh")
+sources/5 = SubResource("TileSetAtlasSource_exhys")
+sources/6 = SubResource("TileSetAtlasSource_let2t")
+sources/7 = SubResource("TileSetAtlasSource_2ytsp")
+sources/8 = SubResource("TileSetAtlasSource_lyuat")
+sources/9 = SubResource("TileSetAtlasSource_3h7tl")
+sources/10 = SubResource("TileSetAtlasSource_86i2n")
+sources/11 = SubResource("TileSetAtlasSource_rtbrx")
+sources/12 = SubResource("TileSetAtlasSource_w68em")
+sources/13 = SubResource("TileSetAtlasSource_00rft")

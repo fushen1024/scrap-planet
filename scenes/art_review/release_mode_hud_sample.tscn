@@ -1,0 +1,289 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="Script" path="res://scenes/art_review/release_mode_hud_preview.gd" id="res_2"]
+[ext_resource type="PackedScene" path="res://scenes/art_review/eco_basin_art.tscn" id="res_3"]
+[ext_resource type="Texture2D" path="res://assets/ui/mode_explore.png" id="res_4"]
+[ext_resource type="Texture2D" path="res://assets/ui/joystick_base.png" id="res_5"]
+[ext_resource type="Texture2D" path="res://assets/ui/joystick_thumb.png" id="res_6"]
+[ext_resource type="Texture2D" path="res://assets/logistics/placement_clear.png" id="res_7"]
+[ext_resource type="Texture2D" path="res://assets/industry/renewable_refiner.png" id="res_8"]
+
+[sub_resource type="ViewportTexture" id="LandscapePixels"]
+resource_local_to_scene = true
+viewport_path = NodePath("Landscape")
+
+[sub_resource type="StyleBoxFlat" id="InsetRule"]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.93, 0.71, 0.40, 0.95)
+
+[node name="ReleaseHud" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+texture_filter = 1
+mouse_filter = 2
+theme = ExtResource("res_1")
+script = ExtResource("res_2")
+
+[node name="Landscape" type="SubViewport" parent="."]
+gui_disable_input = true
+size = Vector2i(320, 128)
+render_target_update_mode = 4
+
+[node name="Basin" parent="Landscape" instance=ExtResource("res_3")]
+
+[node name="Background" type="TextureRect" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 6
+texture = SubResource("LandscapePixels")
+
+[node name="SafeField" type="Control" parent="."]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+offset_left = 8
+offset_top = 7
+offset_right = -8
+offset_bottom = -7
+
+[node name="InsetGuide" type="Panel" parent="SafeField"]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("InsetRule")
+
+[node name="ModePlate" type="ColorRect" parent="SafeField"]
+offset_left = 0
+offset_top = 0
+offset_right = 88
+offset_bottom = 21
+mouse_filter = 2
+color = Color(0.14902, 0.21176, 0.25882, 0.92941)
+
+[node name="ModeIcon" type="TextureRect" parent="SafeField"]
+offset_left = 4
+offset_top = 3
+offset_right = 18
+offset_bottom = 17
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ModeLabel" type="Label" parent="SafeField"]
+offset_left = 22
+offset_top = 2
+offset_right = 85
+offset_bottom = 19
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "探索 · 河岸"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Readout" type="ColorRect" parent="SafeField"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -78
+offset_top = 0
+offset_right = 0
+offset_bottom = 21
+mouse_filter = 2
+color = Color(0.14902, 0.21176, 0.25882, 0.92941)
+
+[node name="Summary" type="Label" parent="SafeField/Readout"]
+offset_left = 3
+offset_top = 2
+offset_right = 75
+offset_bottom = 19
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "货舱  7 / 12"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="Explore" type="Control" parent="SafeField"]
+visible = true
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Build" type="Control" parent="SafeField"]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Manage" type="Control" parent="SafeField"]
+visible = false
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Joystick" type="TextureRect" parent="SafeField/Explore"]
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 1
+offset_top = -40
+offset_right = 39
+offset_bottom = -2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+mouse_filter = 0
+
+[node name="Thumb" type="TextureRect" parent="SafeField/Explore/Joystick"]
+offset_left = 11
+offset_top = 11
+offset_right = 27
+offset_bottom = 27
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Gather" type="Button" parent="SafeField/Explore"]
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -50
+offset_top = -32
+offset_right = 0
+offset_bottom = -3
+mouse_default_cursor_shape = 2
+text = "采集"
+theme_override_font_sizes/font_size = 9
+
+[node name="Placement" type="TextureRect" parent="SafeField/Build"]
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -60
+offset_top = -26
+offset_right = -34
+offset_bottom = 0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+texture = ExtResource("res_7")
+
+[node name="PlacementGhost" type="TextureRect" parent="SafeField/Build"]
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -59
+offset_top = -37
+offset_right = -35
+offset_bottom = -17
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+modulate = Color(0.83137, 0.91373, 0.79216, 0.65882)
+texture = ExtResource("res_8")
+
+[node name="Tray" type="ColorRect" parent="SafeField/Build"]
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -93
+offset_top = -53
+offset_right = 0
+offset_bottom = 0
+mouse_filter = 2
+color = Color(0.14902, 0.21176, 0.25882, 0.92941)
+
+[node name="Tray" type="ColorRect" parent="SafeField/Manage"]
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -107
+offset_top = -53
+offset_right = 0
+offset_bottom = 0
+mouse_filter = 2
+color = Color(0.14902, 0.21176, 0.25882, 0.92941)
+
+[node name="Blueprint" type="TextureRect" parent="SafeField/Build/Tray"]
+offset_left = 5
+offset_top = 12
+offset_right = 33
+offset_bottom = 37
+mouse_filter = 2
+texture = ExtResource("res_8")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BlueprintName" type="Label" parent="SafeField/Build/Tray"]
+offset_left = 35
+offset_top = 10
+offset_right = 91
+offset_bottom = 25
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "再生加工站"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="PlaceState" type="Label" parent="SafeField/Build/Tray"]
+offset_left = 35
+offset_top = 28
+offset_right = 89
+offset_bottom = 44
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "可放置"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="ManageTitle" type="Label" parent="SafeField/Manage/Tray"]
+offset_left = 6
+offset_top = 2
+offset_right = 102
+offset_bottom = 18
+mouse_filter = 2
+theme_override_font_sizes/font_size = 9
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "河岸基地"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Supply" type="Label" parent="SafeField/Manage/Tray"]
+offset_left = 6
+offset_top = 19
+offset_right = 102
+offset_bottom = 33
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.57647, 0.85490, 0.76471, 1.00000)
+text = "供电充足"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="Storage" type="Label" parent="SafeField/Manage/Tray"]
+offset_left = 6
+offset_top = 35
+offset_right = 103
+offset_bottom = 49
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.92941, 0.70588, 0.40392, 1.00000)
+text = "仓储满 · 等待转运"
+vertical_alignment = 1
+horizontal_alignment = 0

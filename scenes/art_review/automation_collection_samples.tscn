@@ -1,0 +1,722 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/automation/return_dock.png" id="1_dpths"]
+[ext_resource type="Texture2D" path="res://assets/props/basalt_rocks.png" id="2_72veu"]
+[ext_resource type="Texture2D" path="res://assets/props/dry_scrub.png" id="3_dbotx"]
+[ext_resource type="Texture2D" path="res://assets/waste/glass_bottle.png" id="4_ki2m4"]
+[ext_resource type="Texture2D" path="res://assets/waste/scrap_metal.png" id="5_b5y3l"]
+[ext_resource type="Texture2D" path="res://assets/automation/joint_salvage.png" id="6_7mwry"]
+[ext_resource type="Texture2D" path="res://assets/automation/field_collector_east.png" id="7_wqvji"]
+[ext_resource type="Texture2D" path="res://assets/automation/field_collector_west.png" id="8_ic7s7"]
+[ext_resource type="Texture2D" path="res://assets/automation/cargo_pack.png" id="9_8asmw"]
+[ext_resource type="Texture2D" path="res://assets/ui/automation_status_icons.png" id="10_ddl7k"]
+[ext_resource type="Texture2D" path="res://assets/automation/field_collector_north.png" id="11_bf4x4"]
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="12_setup"]
+
+[sub_resource type="SystemFont" id="SystemFont_8wlhb"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_p8tu4"]
+atlas = ExtResource("10_ddl7k")
+region = Rect2(0, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8n2dn"]
+atlas = ExtResource("10_ddl7k")
+region = Rect2(12, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_k2863"]
+atlas = ExtResource("10_ddl7k")
+region = Rect2(0, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_tus5o"]
+atlas = ExtResource("10_ddl7k")
+region = Rect2(12, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_lgdl1"]
+atlas = ExtResource("10_ddl7k")
+region = Rect2(0, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5j3it"]
+atlas = ExtResource("10_ddl7k")
+region = Rect2(12, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_okkml"]
+atlas = ExtResource("10_ddl7k")
+region = Rect2(36, 0, 12, 12)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_80sok"]
+atlas = ExtResource("10_ddl7k")
+region = Rect2(0, 0, 12, 12)
+
+[sub_resource type="Animation" id="Animation_2tx4a"]
+resource_name = "Collection and return"
+length = 6.4
+loop_mode = 1
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("DeviceA:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = false
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.6, 1.85, 2.3, 3.35, 4.1, 5.2, 5.38, 6.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(83, 68), Vector2(83, 68), Vector2(144, 66), Vector2(144, 66), Vector2(69, 95), Vector2(69, 95), Vector2(112, 112), Vector2(112, 112), Vector2(95, 111)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("DeviceB:position")
+tracks/1/interp = 1
+tracks/1/loop_wrap = false
+tracks/1/keys = {
+"times": PackedFloat32Array(0, 0.45, 2.2, 4.1, 5.2, 5.38, 6.3),
+"transitions": PackedFloat32Array(1, 1, 1, 1, 1, 1, 1),
+"update": 0,
+"values": [Vector2(181, 121), Vector2(181, 121), Vector2(68, 121), Vector2(68, 121), Vector2(141, 118), Vector2(141, 118), Vector2(124, 117)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("DeviceA:texture")
+tracks/2/interp = 1
+tracks/2/loop_wrap = false
+tracks/2/keys = {
+"times": PackedFloat32Array(0, 2.3, 4.1, 5.38),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [ExtResource("7_wqvji"), ExtResource("8_ic7s7"), ExtResource("7_wqvji"), ExtResource("8_ic7s7")]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("DeviceB:texture")
+tracks/3/interp = 1
+tracks/3/loop_wrap = false
+tracks/3/keys = {
+"times": PackedFloat32Array(0, 2.2, 4.1, 5.38),
+"transitions": PackedFloat32Array(1, 1, 1, 1),
+"update": 1,
+"values": [ExtResource("8_ic7s7"), ExtResource("11_bf4x4"), ExtResource("7_wqvji"), ExtResource("8_ic7s7")]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("ReservedWaste:visible")
+tracks/4/interp = 1
+tracks/4/loop_wrap = false
+tracks/4/keys = {
+"times": PackedFloat32Array(0, 2.2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("ReservationTag:visible")
+tracks/5/interp = 1
+tracks/5/loop_wrap = false
+tracks/5/keys = {
+"times": PackedFloat32Array(0, 2.2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("ReservedTarget:visible")
+tracks/6/interp = 1
+tracks/6/loop_wrap = false
+tracks/6/keys = {
+"times": PackedFloat32Array(0, 2.2),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("DeviceB/Cargo:visible")
+tracks/7/interp = 1
+tracks/7/loop_wrap = false
+tracks/7/keys = {
+"times": PackedFloat32Array(0, 3.6),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [true, false]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("JointTag:visible")
+tracks/8/interp = 1
+tracks/8/loop_wrap = false
+tracks/8/keys = {
+"times": PackedFloat32Array(0, 4.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": [false, true]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("JointTag:position")
+tracks/9/interp = 1
+tracks/9/loop_wrap = false
+tracks/9/keys = {
+"times": PackedFloat32Array(0, 5.38, 6.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(112, 76), Vector2(112, 76), Vector2(95, 75)]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("LargeSalvage:position")
+tracks/10/interp = 1
+tracks/10/loop_wrap = false
+tracks/10/keys = {
+"times": PackedFloat32Array(0, 5.38, 6.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 0,
+"values": [Vector2(127, 114), Vector2(127, 114), Vector2(110, 113)]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("FirstStatus/StateIcon:texture")
+tracks/11/interp = 1
+tracks/11/loop_wrap = false
+tracks/11/keys = {
+"times": PackedFloat32Array(0, 2.3, 4.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [SubResource("AtlasTexture_k2863"), SubResource("AtlasTexture_tus5o"), SubResource("AtlasTexture_lgdl1")]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("SecondStatus/StateIcon:texture")
+tracks/12/interp = 1
+tracks/12/loop_wrap = false
+tracks/12/keys = {
+"times": PackedFloat32Array(0, 2.2, 4.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": [SubResource("AtlasTexture_5j3it"), SubResource("AtlasTexture_okkml"), SubResource("AtlasTexture_80sok")]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("FirstStatus/Detail:text")
+tracks/13/interp = 1
+tracks/13/loop_wrap = false
+tracks/13/keys = {
+"times": PackedFloat32Array(0, 2.3, 4.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": ["已预约", "采集返航", "协作搬运"]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("SecondStatus/Detail:text")
+tracks/14/interp = 1
+tracks/14/loop_wrap = false
+tracks/14/keys = {
+"times": PackedFloat32Array(0, 2.2, 4.3),
+"transitions": PackedFloat32Array(1, 1, 1),
+"update": 1,
+"values": ["满载返航", "等待卸货", "协作搬运"]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("JointStatus:text")
+tracks/15/interp = 1
+tracks/15/loop_wrap = false
+tracks/15/keys = {
+"times": PackedFloat32Array(0, 4.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 1,
+"values": ["等待协作", "A + B 协作"]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_8d6nk"]
+_data = {
+&"preview": SubResource("Animation_2tx4a")
+}
+
+[node name="AutomationCollectionSamples" type="ColorRect" unique_id=1046365643]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="CollectionGround" type="ColorRect" parent="." unique_id=1494602819]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 207.0
+offset_bottom = 163.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="CollectionGroundTop" type="ColorRect" parent="." unique_id=1127804055]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 7.0
+offset_right = 207.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="AreaCaption" type="Label" parent="." unique_id=631851251]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 11.0
+offset_right = 131.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 11
+text = "作业区域"
+
+[node name="AreaFill" type="ColorRect" parent="." unique_id=2123316175]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 31.0
+offset_right = 197.0
+offset_bottom = 132.0
+mouse_filter = 2
+color = Color(0.39, 0.62, 0.53, 0.16)
+
+[node name="AreaCorners" type="Line2D" parent="." unique_id=1148464329]
+points = PackedVector2Array(18, 31, 197, 31, 197, 132, 18, 132, 18, 31)
+width = 1.0
+default_color = Color(0.3019608, 0.53333336, 0.4627451, 1)
+
+[node name="Road" type="ColorRect" parent="." unique_id=664344414]
+layout_mode = 0
+offset_left = 7.0
+offset_top = 149.0
+offset_right = 206.0
+offset_bottom = 157.0
+mouse_filter = 2
+color = Color(0.2901961, 0.3372549, 0.3764706, 1)
+
+[node name="Stripe12" type="ColorRect" parent="." unique_id=1260546175]
+layout_mode = 0
+offset_left = 12.0
+offset_top = 152.0
+offset_right = 20.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe29" type="ColorRect" parent="." unique_id=635873204]
+layout_mode = 0
+offset_left = 29.0
+offset_top = 152.0
+offset_right = 37.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe46" type="ColorRect" parent="." unique_id=473582794]
+layout_mode = 0
+offset_left = 46.0
+offset_top = 152.0
+offset_right = 54.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe63" type="ColorRect" parent="." unique_id=1887480936]
+layout_mode = 0
+offset_left = 63.0
+offset_top = 152.0
+offset_right = 71.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe80" type="ColorRect" parent="." unique_id=1889765753]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 152.0
+offset_right = 88.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe97" type="ColorRect" parent="." unique_id=1779232061]
+layout_mode = 0
+offset_left = 97.0
+offset_top = 152.0
+offset_right = 105.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe114" type="ColorRect" parent="." unique_id=576200011]
+layout_mode = 0
+offset_left = 114.0
+offset_top = 152.0
+offset_right = 122.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe131" type="ColorRect" parent="." unique_id=6550743]
+layout_mode = 0
+offset_left = 131.0
+offset_top = 152.0
+offset_right = 139.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe148" type="ColorRect" parent="." unique_id=243855746]
+layout_mode = 0
+offset_left = 148.0
+offset_top = 152.0
+offset_right = 156.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe165" type="ColorRect" parent="." unique_id=1313818588]
+layout_mode = 0
+offset_left = 165.0
+offset_top = 152.0
+offset_right = 173.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe182" type="ColorRect" parent="." unique_id=976166140]
+layout_mode = 0
+offset_left = 182.0
+offset_top = 152.0
+offset_right = 190.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Stripe199" type="ColorRect" parent="." unique_id=1976369549]
+layout_mode = 0
+offset_left = 199.0
+offset_top = 152.0
+offset_right = 207.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.7921569, 0.7411765, 0.5803922, 1)
+
+[node name="Dock" type="TextureRect" parent="." unique_id=2138095819]
+layout_mode = 0
+offset_left = 19.0
+offset_top = 93.0
+offset_right = 71.0
+offset_bottom = 135.0
+mouse_filter = 2
+texture = ExtResource("1_dpths")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Rock" type="TextureRect" parent="." unique_id=996613510]
+layout_mode = 0
+offset_left = 171.0
+offset_top = 32.0
+offset_right = 194.0
+offset_bottom = 47.0
+mouse_filter = 2
+texture = ExtResource("2_72veu")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Scrub" type="TextureRect" parent="." unique_id=275729865]
+layout_mode = 0
+offset_left = 21.0
+offset_top = 47.0
+offset_right = 37.0
+offset_bottom = 63.0
+mouse_filter = 2
+texture = ExtResource("3_dbotx")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="OtherWaste" type="TextureRect" parent="." unique_id=285376524]
+layout_mode = 0
+offset_left = 176.0
+offset_top = 85.0
+offset_right = 192.0
+offset_bottom = 101.0
+mouse_filter = 2
+texture = ExtResource("4_ki2m4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ReservedWaste" type="Sprite2D" parent="." unique_id=1821095919]
+position = Vector2(153, 64)
+texture = ExtResource("5_b5y3l")
+
+[node name="ReservationTag" type="ColorRect" parent="." unique_id=917590114]
+layout_mode = 0
+offset_left = 139.0
+offset_top = 44.0
+offset_right = 168.0
+offset_bottom = 58.0
+mouse_filter = 2
+color = Color(0.23921569, 0.4392157, 0.40392157, 1)
+
+[node name="Text" type="Label" parent="ReservationTag" unique_id=676222790]
+layout_mode = 0
+offset_right = 29.0
+offset_bottom = 23.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 10
+text = "A"
+horizontal_alignment = 1
+
+[node name="ReservedTarget" type="Line2D" parent="." unique_id=297154479]
+points = PackedVector2Array(142, 54, 164, 54, 164, 74, 142, 74, 142, 54)
+width = 1.0
+default_color = Color(0.3019608, 0.53333336, 0.4627451, 1)
+
+[node name="LargeSalvage" type="Sprite2D" parent="." unique_id=600556237]
+position = Vector2(127, 114)
+texture = ExtResource("6_7mwry")
+
+[node name="JointTag" type="ColorRect" parent="." unique_id=545837245]
+visible = false
+layout_mode = 0
+offset_left = 112.0
+offset_top = 76.0
+offset_right = 142.0
+offset_bottom = 89.0
+mouse_filter = 2
+color = Color(0.5058824, 0.39215687, 0.27450982, 1)
+
+[node name="Text" type="Label" parent="JointTag" unique_id=1315970825]
+layout_mode = 0
+offset_right = 31.0
+offset_bottom = 23.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "A+B"
+horizontal_alignment = 1
+
+[node name="DeviceA" type="Sprite2D" parent="." unique_id=1608259086]
+position = Vector2(83, 68)
+texture = ExtResource("7_wqvji")
+
+[node name="DeviceName" type="ColorRect" parent="DeviceA" unique_id=1817687622]
+offset_left = -6.0
+offset_top = -18.0
+offset_right = 6.0
+offset_bottom = -9.0
+mouse_filter = 2
+color = Color(0.23921569, 0.4392157, 0.40392157, 1)
+
+[node name="Text" type="Label" parent="DeviceA/DeviceName" unique_id=1203849569]
+layout_mode = 0
+offset_top = -1.0
+offset_right = 12.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 7
+text = "A"
+horizontal_alignment = 1
+
+[node name="DeviceB" type="Sprite2D" parent="." unique_id=1406972534]
+position = Vector2(181, 121)
+texture = ExtResource("8_ic7s7")
+
+[node name="Cargo" type="Sprite2D" parent="DeviceB" unique_id=1639937850]
+position = Vector2(0, -5)
+texture = ExtResource("9_8asmw")
+
+[node name="DeviceName" type="ColorRect" parent="DeviceB" unique_id=1256632473]
+offset_left = -6.0
+offset_top = -18.0
+offset_right = 6.0
+offset_bottom = -9.0
+mouse_filter = 2
+color = Color(0.5411765, 0.40392157, 0.2901961, 1)
+
+[node name="Text" type="Label" parent="DeviceB/DeviceName" unique_id=95306802]
+layout_mode = 0
+offset_top = -1.0
+offset_right = 12.0
+offset_bottom = 22.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 7
+text = "B"
+horizontal_alignment = 1
+
+[node name="Devices" type="ColorRect" parent="." unique_id=1725904561]
+layout_mode = 0
+offset_left = 214.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 163.0
+mouse_filter = 2
+color = Color(0.2, 0.2784314, 0.3372549, 1)
+
+[node name="DevicesTop" type="ColorRect" parent="." unique_id=1626671453]
+layout_mode = 0
+offset_left = 214.0
+offset_top = 7.0
+offset_right = 314.0
+offset_bottom = 8.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="DeviceTitle" type="Label" parent="." unique_id=1344158487]
+layout_mode = 0
+offset_left = 222.0
+offset_top = 11.0
+offset_right = 308.0
+offset_bottom = 34.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 10
+text = "区域设备"
+
+[node name="AutomationSetup" type="Button" parent="."]
+offset_left = 263
+offset_top = 11
+offset_right = 309
+offset_bottom = 31
+mouse_default_cursor_shape = 2
+theme = ExtResource("12_setup")
+theme_override_font_sizes/font_size = 8
+text = "制作采集器"
+
+[node name="FirstStatus" type="ColorRect" parent="." unique_id=959787423]
+layout_mode = 0
+offset_left = 221.0
+offset_top = 32.0
+offset_right = 307.0
+offset_bottom = 68.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="StateIcon" type="TextureRect" parent="FirstStatus" unique_id=1301357587]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 6.0
+offset_right = 17.0
+offset_bottom = 18.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_p8tu4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Heading" type="Label" parent="FirstStatus" unique_id=751195792]
+layout_mode = 0
+offset_left = 22.0
+offset_top = 4.0
+offset_right = 82.0
+offset_bottom = 27.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 10
+text = "设备 A"
+
+[node name="Detail" type="Label" parent="FirstStatus" unique_id=1392317731]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 20.0
+offset_right = 81.0
+offset_bottom = 43.0
+theme_override_colors/font_color = Color(0.5764706, 0.85490197, 0.7647059, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "已预约"
+
+[node name="SecondStatus" type="ColorRect" parent="." unique_id=1778008353]
+layout_mode = 0
+offset_left = 221.0
+offset_top = 75.0
+offset_right = 307.0
+offset_bottom = 111.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="StateIcon" type="TextureRect" parent="SecondStatus" unique_id=774077412]
+layout_mode = 0
+offset_left = 5.0
+offset_top = 6.0
+offset_right = 17.0
+offset_bottom = 18.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_8n2dn")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Heading" type="Label" parent="SecondStatus" unique_id=721308558]
+layout_mode = 0
+offset_left = 22.0
+offset_top = 4.0
+offset_right = 82.0
+offset_bottom = 27.0
+theme_override_colors/font_color = Color(0.9490196, 0.89411765, 0.7607843, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 10
+text = "设备 B"
+
+[node name="Detail" type="Label" parent="SecondStatus" unique_id=208576990]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 20.0
+offset_right = 81.0
+offset_bottom = 43.0
+theme_override_colors/font_color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "满载返航"
+
+[node name="JointPanel" type="ColorRect" parent="." unique_id=1359812004]
+layout_mode = 0
+offset_left = 221.0
+offset_top = 123.0
+offset_right = 307.0
+offset_bottom = 153.0
+mouse_filter = 2
+color = Color(0.14901961, 0.21568628, 0.27058825, 1)
+
+[node name="JointCaption" type="Label" parent="." unique_id=1378294245]
+layout_mode = 0
+offset_left = 226.0
+offset_top = 125.0
+offset_right = 303.0
+offset_bottom = 148.0
+theme_override_colors/font_color = Color(0.7137255, 0.76862746, 0.76862746, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "大型废品"
+
+[node name="JointStatus" type="Label" parent="." unique_id=1361378474]
+layout_mode = 0
+offset_left = 226.0
+offset_top = 138.0
+offset_right = 303.0
+offset_bottom = 161.0
+theme_override_colors/font_color = Color(0.92941177, 0.7058824, 0.40392157, 1)
+theme_override_fonts/font = SubResource("SystemFont_8wlhb")
+theme_override_font_sizes/font_size = 9
+text = "等待协作"
+
+[node name="PreviewAnimation" type="AnimationPlayer" parent="." unique_id=469809598]
+libraries/ = SubResource("AnimationLibrary_8d6nk")
+autoplay = &"preview"

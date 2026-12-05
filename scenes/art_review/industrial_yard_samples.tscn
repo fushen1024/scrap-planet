@@ -1,0 +1,903 @@
+[gd_scene format=3]
+
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="res_1"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_plain.png" id="res_2"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_cracked.png" id="res_3"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_worn.png" id="res_4"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_gravel.png" id="res_5"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_dry_grass.png" id="res_6"]
+[ext_resource type="Texture2D" path="res://assets/ground/river_detail.png" id="res_7"]
+[ext_resource type="Texture2D" path="res://assets/ground/waterline_edge.png" id="res_8"]
+[ext_resource type="Texture2D" path="res://assets/ground/asphalt_plain.png" id="res_9"]
+[ext_resource type="Texture2D" path="res://assets/ground/asphalt_mark_horizontal.png" id="res_10"]
+[ext_resource type="Texture2D" path="res://assets/props/fence_broken.png" id="res_11"]
+[ext_resource type="Texture2D" path="res://assets/props/weathered_crates.png" id="res_12"]
+[ext_resource type="Texture2D" path="res://assets/industry/alloy_foundry.png" id="res_13"]
+[ext_resource type="Texture2D" path="res://assets/industry/precision_parts_press.png" id="res_14"]
+[ext_resource type="Texture2D" path="res://assets/industry/industrial_fabricator.png" id="res_15"]
+[ext_resource type="Texture2D" path="res://assets/industry/renewable_refiner.png" id="res_16"]
+[ext_resource type="Texture2D" path="res://assets/industry/biomass_generator.png" id="res_17"]
+[ext_resource type="Texture2D" path="res://assets/industry/solar_array.png" id="res_18"]
+[ext_resource type="Texture2D" path="res://assets/industry/wind_turbine_base.png" id="res_19"]
+[ext_resource type="Texture2D" path="res://assets/industry/wind_turbine_rotor.png" id="res_20"]
+[ext_resource type="Texture2D" path="res://assets/industry/hydro_generator.png" id="res_21"]
+[ext_resource type="Texture2D" path="res://assets/trade/merchant_landing_pad.png" id="res_22"]
+[ext_resource type="Texture2D" path="res://assets/trade/greenhouse_courier.png" id="res_23"]
+[ext_resource type="Texture2D" path="res://assets/robot/collector_east.png" id="res_24"]
+[ext_resource type="Texture2D" path="res://assets/logistics/shipment_crate.png" id="res_25"]
+[ext_resource type="Texture2D" path="res://assets/props/river_reeds.png" id="res_26"]
+
+[node name="IndustrialYard" type="Control"]
+texture_filter = 1
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+theme = ExtResource("res_1")
+
+[node name="Land" type="TextureRect" parent="."]
+offset_left = 0
+offset_top = 0
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+texture = ExtResource("res_2")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Variation0" type="TextureRect" parent="."]
+offset_left = 128
+offset_top = 96
+offset_right = 144
+offset_bottom = 112
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation1" type="TextureRect" parent="."]
+offset_left = 128
+offset_top = 16
+offset_right = 144
+offset_bottom = 32
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation2" type="TextureRect" parent="."]
+offset_left = 160
+offset_top = 0
+offset_right = 176
+offset_bottom = 16
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation3" type="TextureRect" parent="."]
+offset_left = 240
+offset_top = 0
+offset_right = 256
+offset_bottom = 16
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation4" type="TextureRect" parent="."]
+offset_left = 144
+offset_top = 16
+offset_right = 160
+offset_bottom = 32
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation5" type="TextureRect" parent="."]
+offset_left = 16
+offset_top = 144
+offset_right = 32
+offset_bottom = 160
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation6" type="TextureRect" parent="."]
+offset_left = 64
+offset_top = 64
+offset_right = 80
+offset_bottom = 80
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation7" type="TextureRect" parent="."]
+offset_left = 96
+offset_top = 96
+offset_right = 112
+offset_bottom = 112
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation8" type="TextureRect" parent="."]
+offset_left = 304
+offset_top = 96
+offset_right = 320
+offset_bottom = 112
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation9" type="TextureRect" parent="."]
+offset_left = 16
+offset_top = 0
+offset_right = 32
+offset_bottom = 16
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation10" type="TextureRect" parent="."]
+offset_left = 160
+offset_top = 64
+offset_right = 176
+offset_bottom = 80
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation11" type="TextureRect" parent="."]
+offset_left = 160
+offset_top = 16
+offset_right = 176
+offset_bottom = 32
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation12" type="TextureRect" parent="."]
+offset_left = 32
+offset_top = 0
+offset_right = 48
+offset_bottom = 16
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation13" type="TextureRect" parent="."]
+offset_left = 160
+offset_top = 96
+offset_right = 176
+offset_bottom = 112
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation14" type="TextureRect" parent="."]
+offset_left = 288
+offset_top = 0
+offset_right = 304
+offset_bottom = 16
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation15" type="TextureRect" parent="."]
+offset_left = 176
+offset_top = 48
+offset_right = 192
+offset_bottom = 64
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation16" type="TextureRect" parent="."]
+offset_left = 64
+offset_top = 0
+offset_right = 80
+offset_bottom = 16
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation17" type="TextureRect" parent="."]
+offset_left = 240
+offset_top = 144
+offset_right = 256
+offset_bottom = 160
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation18" type="TextureRect" parent="."]
+offset_left = 144
+offset_top = 48
+offset_right = 160
+offset_bottom = 64
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation19" type="TextureRect" parent="."]
+offset_left = 192
+offset_top = 96
+offset_right = 208
+offset_bottom = 112
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation20" type="TextureRect" parent="."]
+offset_left = 288
+offset_top = 112
+offset_right = 304
+offset_bottom = 128
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation21" type="TextureRect" parent="."]
+offset_left = 272
+offset_top = 96
+offset_right = 288
+offset_bottom = 112
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation22" type="TextureRect" parent="."]
+offset_left = 256
+offset_top = 144
+offset_right = 272
+offset_bottom = 160
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation23" type="TextureRect" parent="."]
+offset_left = 304
+offset_top = 128
+offset_right = 320
+offset_bottom = 144
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation24" type="TextureRect" parent="."]
+offset_left = 160
+offset_top = 64
+offset_right = 176
+offset_bottom = 80
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation25" type="TextureRect" parent="."]
+offset_left = 80
+offset_top = 0
+offset_right = 96
+offset_bottom = 16
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation26" type="TextureRect" parent="."]
+offset_left = 16
+offset_top = 96
+offset_right = 32
+offset_bottom = 112
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation27" type="TextureRect" parent="."]
+offset_left = 0
+offset_top = 144
+offset_right = 16
+offset_bottom = 160
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation28" type="TextureRect" parent="."]
+offset_left = 304
+offset_top = 64
+offset_right = 320
+offset_bottom = 80
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation29" type="TextureRect" parent="."]
+offset_left = 224
+offset_top = 48
+offset_right = 240
+offset_bottom = 64
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation30" type="TextureRect" parent="."]
+offset_left = 128
+offset_top = 48
+offset_right = 144
+offset_bottom = 64
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation31" type="TextureRect" parent="."]
+offset_left = 240
+offset_top = 0
+offset_right = 256
+offset_bottom = 16
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation32" type="TextureRect" parent="."]
+offset_left = 0
+offset_top = 144
+offset_right = 16
+offset_bottom = 160
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation33" type="TextureRect" parent="."]
+offset_left = 240
+offset_top = 16
+offset_right = 256
+offset_bottom = 32
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation34" type="TextureRect" parent="."]
+offset_left = 304
+offset_top = 48
+offset_right = 320
+offset_bottom = 64
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation35" type="TextureRect" parent="."]
+offset_left = 32
+offset_top = 16
+offset_right = 48
+offset_bottom = 32
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation36" type="TextureRect" parent="."]
+offset_left = 192
+offset_top = 144
+offset_right = 208
+offset_bottom = 160
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation37" type="TextureRect" parent="."]
+offset_left = 32
+offset_top = 112
+offset_right = 48
+offset_bottom = 128
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation38" type="TextureRect" parent="."]
+offset_left = 128
+offset_top = 96
+offset_right = 144
+offset_bottom = 112
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation39" type="TextureRect" parent="."]
+offset_left = 192
+offset_top = 32
+offset_right = 208
+offset_bottom = 48
+mouse_filter = 2
+texture = ExtResource("res_5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation40" type="TextureRect" parent="."]
+offset_left = 32
+offset_top = 80
+offset_right = 48
+offset_bottom = 96
+mouse_filter = 2
+texture = ExtResource("res_3")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation41" type="TextureRect" parent="."]
+offset_left = 112
+offset_top = 80
+offset_right = 128
+offset_bottom = 96
+mouse_filter = 2
+texture = ExtResource("res_4")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Variation42" type="TextureRect" parent="."]
+offset_left = 224
+offset_top = 144
+offset_right = 240
+offset_bottom = 160
+mouse_filter = 2
+texture = ExtResource("res_6")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WaterUnderlay" type="ColorRect" parent="."]
+offset_left = 265
+offset_top = 0
+offset_right = 320
+offset_bottom = 168
+mouse_filter = 2
+color = Color(0.34510, 0.49804, 0.55294, 1.00000)
+
+[node name="River0" type="TextureRect" parent="."]
+offset_left = 263
+offset_top = 0
+offset_right = 320
+offset_bottom = 32
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Bank0" type="TextureRect" parent="."]
+offset_left = 263
+offset_top = 0
+offset_right = 266
+offset_bottom = 32
+mouse_filter = 2
+texture = ExtResource("res_8")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="River1" type="TextureRect" parent="."]
+offset_left = 257
+offset_top = 32
+offset_right = 320
+offset_bottom = 64
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Bank1" type="TextureRect" parent="."]
+offset_left = 257
+offset_top = 32
+offset_right = 260
+offset_bottom = 64
+mouse_filter = 2
+texture = ExtResource("res_8")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="River2" type="TextureRect" parent="."]
+offset_left = 251
+offset_top = 64
+offset_right = 320
+offset_bottom = 96
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Bank2" type="TextureRect" parent="."]
+offset_left = 251
+offset_top = 64
+offset_right = 254
+offset_bottom = 96
+mouse_filter = 2
+texture = ExtResource("res_8")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="River3" type="TextureRect" parent="."]
+offset_left = 251
+offset_top = 96
+offset_right = 320
+offset_bottom = 128
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Bank3" type="TextureRect" parent="."]
+offset_left = 251
+offset_top = 96
+offset_right = 254
+offset_bottom = 128
+mouse_filter = 2
+texture = ExtResource("res_8")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="River4" type="TextureRect" parent="."]
+offset_left = 257
+offset_top = 128
+offset_right = 320
+offset_bottom = 160
+mouse_filter = 2
+texture = ExtResource("res_7")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Bank4" type="TextureRect" parent="."]
+offset_left = 257
+offset_top = 128
+offset_right = 260
+offset_bottom = 160
+mouse_filter = 2
+texture = ExtResource("res_8")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="MainRoad" type="TextureRect" parent="."]
+offset_left = 0
+offset_top = 79
+offset_right = 248
+offset_bottom = 108
+mouse_filter = 2
+texture = ExtResource("res_9")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="CrossRoad" type="TextureRect" parent="."]
+offset_left = 166
+offset_top = 43
+offset_right = 192
+offset_bottom = 107
+mouse_filter = 2
+texture = ExtResource("res_9")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="DockRoad" type="TextureRect" parent="."]
+offset_left = 72
+offset_top = 94
+offset_right = 93
+offset_bottom = 156
+mouse_filter = 2
+texture = ExtResource("res_9")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="RoadMarkings" type="TextureRect" parent="."]
+offset_left = 0
+offset_top = 87
+offset_right = 169
+offset_bottom = 103
+mouse_filter = 2
+texture = ExtResource("res_10")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="RoadMarkingsEast" type="TextureRect" parent="."]
+offset_left = 190
+offset_top = 87
+offset_right = 248
+offset_bottom = 103
+mouse_filter = 2
+texture = ExtResource("res_10")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="PavedLipNorth" type="ColorRect" parent="."]
+offset_left = 10
+offset_top = 79
+offset_right = 161
+offset_bottom = 80
+mouse_filter = 2
+color = Color(0.65882, 0.65098, 0.55686, 1.00000)
+
+[node name="PavedLipSouth" type="ColorRect" parent="."]
+offset_left = 100
+offset_top = 107
+offset_right = 240
+offset_bottom = 108
+mouse_filter = 2
+color = Color(0.65882, 0.65098, 0.55686, 1.00000)
+
+[node name="FenceWest" type="TextureRect" parent="."]
+offset_left = 8
+offset_top = 52
+offset_right = 28
+offset_bottom = 68
+mouse_filter = 2
+texture = ExtResource("res_11")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CratesSouth" type="TextureRect" parent="."]
+offset_left = 12
+offset_top = 108
+offset_right = 32
+offset_bottom = 126
+mouse_filter = 2
+texture = ExtResource("res_12")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Foundry" type="TextureRect" parent="."]
+offset_left = 26
+offset_top = 30
+offset_right = 82
+offset_bottom = 75
+mouse_filter = 2
+texture = ExtResource("res_13")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PartsPress" type="TextureRect" parent="."]
+offset_left = 78
+offset_top = 33
+offset_right = 132
+offset_bottom = 75
+mouse_filter = 2
+texture = ExtResource("res_14")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Fabricator" type="TextureRect" parent="."]
+offset_left = 129
+offset_top = 27
+offset_right = 196
+offset_bottom = 74
+mouse_filter = 2
+texture = ExtResource("res_15")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Refiner" type="TextureRect" parent="."]
+offset_left = 116
+offset_top = 114
+offset_right = 177
+offset_bottom = 157
+mouse_filter = 2
+texture = ExtResource("res_16")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Biomass" type="TextureRect" parent="."]
+offset_left = 175
+offset_top = 117
+offset_right = 219
+offset_bottom = 155
+mouse_filter = 2
+texture = ExtResource("res_17")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="SolarSite" type="TextureRect" parent="."]
+offset_left = 195
+offset_top = 37
+offset_right = 237
+offset_bottom = 70
+mouse_filter = 2
+texture = ExtResource("res_18")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WindTower" type="TextureRect" parent="."]
+offset_left = 226
+offset_top = 19
+offset_right = 258
+offset_bottom = 62
+mouse_filter = 2
+texture = ExtResource("res_19")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Rotor" type="Sprite2D" parent="."]
+position = Vector2(242, 30)
+texture = ExtResource("res_20")
+
+[node name="HydroStation" type="TextureRect" parent="."]
+offset_left = 231
+offset_top = 110
+offset_right = 280
+offset_bottom = 148
+mouse_filter = 2
+texture = ExtResource("res_21")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="DockPad" type="TextureRect" parent="."]
+offset_left = 13
+offset_top = 110
+offset_right = 109
+offset_bottom = 161
+mouse_filter = 2
+texture = ExtResource("res_22")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Merchant" type="TextureRect" parent="."]
+offset_left = 20
+offset_top = 106
+offset_right = 102
+offset_bottom = 148
+mouse_filter = 2
+texture = ExtResource("res_23")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="YardRobot" type="TextureRect" parent="."]
+offset_left = 110
+offset_top = 84
+offset_right = 134
+offset_bottom = 108
+mouse_filter = 2
+texture = ExtResource("res_24")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="InTransit" type="TextureRect" parent="."]
+offset_left = 135
+offset_top = 91
+offset_right = 148
+offset_bottom = 104
+mouse_filter = 2
+texture = ExtResource("res_25")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Reeds" type="TextureRect" parent="."]
+offset_left = 255
+offset_top = 74
+offset_right = 271
+offset_bottom = 90
+mouse_filter = 2
+texture = ExtResource("res_26")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitlePlate" type="ColorRect" parent="."]
+offset_left = 8
+offset_top = 7
+offset_right = 97
+offset_bottom = 25
+mouse_filter = 2
+color = Color(0.14902, 0.20392, 0.23922, 0.94118)
+
+[node name="YardTitle" type="Label" parent="."]
+offset_left = 16
+offset_top = 8
+offset_right = 90
+offset_bottom = 24
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "工业园区"
+vertical_alignment = 1
+horizontal_alignment = 0
+
+[node name="ZonePlate0" type="ColorRect" parent="."]
+offset_left = 32
+offset_top = 71
+offset_right = 75
+offset_bottom = 85
+mouse_filter = 2
+color = Color(0.14902, 0.20392, 0.23922, 0.87843)
+
+[node name="Zone0" type="Label" parent="."]
+offset_left = 32
+offset_top = 71
+offset_right = 75
+offset_bottom = 85
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "加工区"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="ZonePlate1" type="ColorRect" parent="."]
+offset_left = 202
+offset_top = 72
+offset_right = 245
+offset_bottom = 86
+mouse_filter = 2
+color = Color(0.14902, 0.20392, 0.23922, 0.87843)
+
+[node name="Zone1" type="Label" parent="."]
+offset_left = 202
+offset_top = 72
+offset_right = 245
+offset_bottom = 86
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "发电区"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="ZonePlate2" type="ColorRect" parent="."]
+offset_left = 21
+offset_top = 145
+offset_right = 64
+offset_bottom = 159
+mouse_filter = 2
+color = Color(0.14902, 0.20392, 0.23922, 0.87843)
+
+[node name="Zone2" type="Label" parent="."]
+offset_left = 21
+offset_top = 145
+offset_right = 64
+offset_bottom = 159
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "停泊区"
+vertical_alignment = 1
+horizontal_alignment = 1
+
+[node name="ZonePlate3" type="ColorRect" parent="."]
+offset_left = 123
+offset_top = 149
+offset_right = 178
+offset_bottom = 163
+mouse_filter = 2
+color = Color(0.14902, 0.20392, 0.23922, 0.87843)
+
+[node name="Zone3" type="Label" parent="."]
+offset_left = 123
+offset_top = 149
+offset_right = 178
+offset_bottom = 163
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8
+theme_override_colors/font_color = Color(0.94902, 0.89412, 0.76078, 1.00000)
+text = "再生加工"
+vertical_alignment = 1
+horizontal_alignment = 1

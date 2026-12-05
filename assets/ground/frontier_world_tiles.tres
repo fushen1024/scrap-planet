@@ -1,0 +1,96 @@
+[gd_resource type="TileSet" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/ground/grassland_base.png" id="1_ih5i0"]
+[ext_resource type="Texture2D" path="res://assets/ground/grassland_detail.png" id="2_jgf5o"]
+[ext_resource type="Texture2D" path="res://assets/ground/sea_base.png" id="3_ngdl6"]
+[ext_resource type="Texture2D" path="res://assets/ground/sea_detail.png" id="4_wmmh0"]
+[ext_resource type="Texture2D" path="res://assets/ground/waterline_edge.png" id="5_wuc4a"]
+[ext_resource type="Texture2D" path="res://assets/ground/forest_base.png" id="6_7niau"]
+[ext_resource type="Texture2D" path="res://assets/ground/forest_detail.png" id="7_t5tr3"]
+[ext_resource type="Texture2D" path="res://assets/ground/desert_base.png" id="8_85ay2"]
+[ext_resource type="Texture2D" path="res://assets/ground/desert_detail.png" id="9_0ddmf"]
+[ext_resource type="Texture2D" path="res://assets/ground/ruin_base.png" id="10_ee7w5"]
+[ext_resource type="Texture2D" path="res://assets/ground/ruin_detail.png" id="11_w2det"]
+[ext_resource type="Texture2D" path="res://assets/ground/river_base.png" id="12_8704g"]
+[ext_resource type="Texture2D" path="res://assets/ground/river_detail.png" id="13_gyd6s"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_4hioi"]
+resource_name = "Grassland Base"
+texture = ExtResource("1_ih5i0")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_7tsk2"]
+resource_name = "Grassland Detail"
+texture = ExtResource("2_jgf5o")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_c7mud"]
+resource_name = "Sea Base"
+texture = ExtResource("3_ngdl6")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_acuyk"]
+resource_name = "Sea Detail"
+texture = ExtResource("4_wmmh0")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_uwv7s"]
+resource_name = "Waterline Edge"
+texture = ExtResource("5_wuc4a")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_aq1eo"]
+resource_name = "Forest Base"
+texture = ExtResource("6_7niau")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_0c65t"]
+resource_name = "Forest Detail"
+texture = ExtResource("7_t5tr3")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_n7sv0"]
+resource_name = "Desert Base"
+texture = ExtResource("8_85ay2")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_sp1wa"]
+resource_name = "Desert Detail"
+texture = ExtResource("9_0ddmf")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_541ao"]
+resource_name = "Ruin Base"
+texture = ExtResource("10_ee7w5")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_0w5wu"]
+resource_name = "Ruin Detail"
+texture = ExtResource("11_w2det")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_um7e3"]
+resource_name = "River Base"
+texture = ExtResource("12_8704g")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_6q5ug"]
+resource_name = "River Detail"
+texture = ExtResource("13_gyd6s")
+0:0/0 = 0
+
+[resource]
+resource_name = "Frontier World"
+sources/0 = SubResource("TileSetAtlasSource_4hioi")
+sources/1 = SubResource("TileSetAtlasSource_7tsk2")
+sources/2 = SubResource("TileSetAtlasSource_aq1eo")
+sources/3 = SubResource("TileSetAtlasSource_0c65t")
+sources/4 = SubResource("TileSetAtlasSource_n7sv0")
+sources/5 = SubResource("TileSetAtlasSource_sp1wa")
+sources/6 = SubResource("TileSetAtlasSource_541ao")
+sources/7 = SubResource("TileSetAtlasSource_0w5wu")
+sources/8 = SubResource("TileSetAtlasSource_um7e3")
+sources/9 = SubResource("TileSetAtlasSource_6q5ug")
+sources/10 = SubResource("TileSetAtlasSource_c7mud")
+sources/11 = SubResource("TileSetAtlasSource_acuyk")
+sources/12 = SubResource("TileSetAtlasSource_uwv7s")

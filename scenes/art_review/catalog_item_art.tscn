@@ -1,0 +1,92 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/art_review/item_art_preview.gd" id="Script"]
+[ext_resource type="Theme" path="res://scenes/art_review/phase_five_review_theme.tres" id="Theme"]
+
+[node name="ItemArtSamples" type="Control"]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme = ExtResource("Theme")
+script = ExtResource("Script")
+
+[node name="Mode0" type="Button" parent="."]
+offset_left = 8.0
+offset_top = 4.0
+offset_right = 106.0
+offset_bottom = 22.0
+toggle_mode = true
+text = "品质对照"
+
+[node name="Mode1" type="Button" parent="."]
+offset_left = 110.0
+offset_top = 4.0
+offset_right = 210.0
+offset_bottom = 22.0
+toggle_mode = true
+text = "物品状态"
+
+[node name="Mode2" type="Button" parent="."]
+offset_left = 214.0
+offset_top = 4.0
+offset_right = 312.0
+offset_bottom = 22.0
+toggle_mode = true
+text = "材料与废品"
+
+[node name="Category" type="OptionButton" parent="."]
+offset_left = 8.0
+offset_top = 27.0
+offset_right = 106.0
+offset_bottom = 46.0
+fit_to_longest_item = false
+theme_override_font_sizes/font_size = 9
+
+[node name="Item" type="OptionButton" parent="."]
+offset_left = 110.0
+offset_top = 27.0
+offset_right = 236.0
+offset_bottom = 46.0
+fit_to_longest_item = false
+theme_override_font_sizes/font_size = 9
+
+[node name="Gray" type="Button" parent="."]
+offset_left = 240.0
+offset_top = 27.0
+offset_right = 274.0
+offset_bottom = 46.0
+toggle_mode = true
+theme_override_font_sizes/font_size = 9
+tooltip_text = "用灰阶对照形状"
+text = "灰阶"
+
+[node name="Native" type="Button" parent="."]
+offset_left = 278.0
+offset_top = 27.0
+offset_right = 312.0
+offset_bottom = 46.0
+toggle_mode = true
+theme_override_font_sizes/font_size = 9
+tooltip_text = "切换原始像素尺寸"
+text = "1×"
+
+[node name="Context" type="OptionButton" parent="."]
+offset_left = 8.0
+offset_top = 132.0
+offset_right = 104.0
+offset_bottom = 154.0
+fit_to_longest_item = false
+theme_override_font_sizes/font_size = 9
+
+[node name="Play" type="Button" parent="."]
+offset_left = 8.0
+offset_top = 132.0
+offset_right = 104.0
+offset_bottom = 154.0
+theme_override_font_sizes/font_size = 9
+text = "播放状态"

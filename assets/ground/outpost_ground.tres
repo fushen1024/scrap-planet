@@ -1,0 +1,166 @@
+[gd_resource type="TileSet" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/ground/sand_plain.png" id="1_82jj2"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_worn.png" id="2_spsl5"]
+[ext_resource type="Texture2D" path="res://assets/ground/curb_corner.png" id="3_vissb"]
+[ext_resource type="Texture2D" path="res://assets/ground/channel_dry.png" id="4_msexw"]
+[ext_resource type="Texture2D" path="res://assets/ground/channel_water.png" id="5_h2wox"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_recovering_a.png" id="6_aja21"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_recovering_b.png" id="7_npra5"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_ruts.png" id="8_1f3b5"]
+[ext_resource type="Texture2D" path="res://assets/ground/channel_silt.png" id="8_vissb"]
+[ext_resource type="Texture2D" path="res://assets/ground/channel_scoured.png" id="9_msexw"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_dry_grass.png" id="9_y5j0o"]
+[ext_resource type="Texture2D" path="res://assets/ground/asphalt_plain.png" id="10_mgcyl"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_cracked.png" id="10_y5j0o"]
+[ext_resource type="Texture2D" path="res://assets/ground/asphalt_cracked.png" id="11_28tly"]
+[ext_resource type="Texture2D" path="res://assets/ground/sand_gravel.png" id="11_mgcyl"]
+[ext_resource type="Texture2D" path="res://assets/ground/asphalt_mark_horizontal.png" id="12_6tm27"]
+[ext_resource type="Texture2D" path="res://assets/ground/asphalt_loading_strip.png" id="12_28tly"]
+[ext_resource type="Texture2D" path="res://assets/ground/asphalt_mark_vertical.png" id="13_0ypkt"]
+[ext_resource type="Texture2D" path="res://assets/ground/meadow_field.png" id="14_6tm27"]
+[ext_resource type="Texture2D" path="res://assets/ground/curb_horizontal.png" id="14_c82lp"]
+[ext_resource type="Texture2D" path="res://assets/ground/meadow_edge.png" id="15_0ypkt"]
+[ext_resource type="Texture2D" path="res://assets/ground/curb_vertical.png" id="15_3ss2b"]
+[ext_resource type="Texture2D" path="res://assets/ground/meadow_corner.png" id="16_c82lp"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_qk7vh"]
+resource_name = "Sand Plain"
+texture = ExtResource("1_82jj2")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_4kpa0"]
+resource_name = "Sand Worn"
+texture = ExtResource("2_spsl5")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_6b6t5"]
+resource_name = "Curb Corner"
+texture = ExtResource("3_vissb")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_dgvlm"]
+resource_name = "Channel Dry"
+texture = ExtResource("4_msexw")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_liix0"]
+resource_name = "Channel Water"
+texture = ExtResource("5_h2wox")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_f2eyi"]
+resource_name = "Sand Recovering A"
+texture = ExtResource("6_aja21")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_xwg8u"]
+resource_name = "Sand Recovering B"
+texture = ExtResource("7_npra5")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_h2wox"]
+resource_name = "Channel Silt"
+texture = ExtResource("8_vissb")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_aja21"]
+resource_name = "Channel Scoured"
+texture = ExtResource("9_msexw")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_3ss2b"]
+resource_name = "Sand Cracked"
+texture = ExtResource("10_y5j0o")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ijsxi"]
+resource_name = "Sand Gravel"
+texture = ExtResource("11_mgcyl")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_4liap"]
+resource_name = "Asphalt Loading Strip"
+texture = ExtResource("12_28tly")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_dm3bj"]
+resource_name = "Sand Ruts"
+texture = ExtResource("8_1f3b5")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_qh6wn"]
+resource_name = "Meadow Field"
+texture = ExtResource("14_6tm27")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_b008g"]
+resource_name = "Meadow Edge"
+texture = ExtResource("15_0ypkt")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_w65yy"]
+resource_name = "Meadow Corner"
+texture = ExtResource("16_c82lp")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_ljqsq"]
+resource_name = "Sand Dry Grass"
+texture = ExtResource("9_y5j0o")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_my7su"]
+resource_name = "Asphalt Plain"
+texture = ExtResource("10_mgcyl")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_m7hu0"]
+resource_name = "Asphalt Cracked"
+texture = ExtResource("11_28tly")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_x070k"]
+resource_name = "Asphalt Mark Horizontal"
+texture = ExtResource("12_6tm27")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_v3h11"]
+resource_name = "Asphalt Mark Vertical"
+texture = ExtResource("13_0ypkt")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_c4hdg"]
+resource_name = "Curb Horizontal"
+texture = ExtResource("14_c82lp")
+0:0/0 = 0
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_fxa1x"]
+resource_name = "Curb Vertical"
+texture = ExtResource("15_3ss2b")
+0:0/0 = 0
+
+[resource]
+resource_name = "Outpost ground"
+sources/0 = SubResource("TileSetAtlasSource_qk7vh")
+sources/1 = SubResource("TileSetAtlasSource_4kpa0")
+sources/2 = SubResource("TileSetAtlasSource_dm3bj")
+sources/3 = SubResource("TileSetAtlasSource_ljqsq")
+sources/4 = SubResource("TileSetAtlasSource_my7su")
+sources/5 = SubResource("TileSetAtlasSource_m7hu0")
+sources/6 = SubResource("TileSetAtlasSource_x070k")
+sources/7 = SubResource("TileSetAtlasSource_v3h11")
+sources/8 = SubResource("TileSetAtlasSource_c4hdg")
+sources/9 = SubResource("TileSetAtlasSource_fxa1x")
+sources/10 = SubResource("TileSetAtlasSource_6b6t5")
+sources/11 = SubResource("TileSetAtlasSource_dgvlm")
+sources/12 = SubResource("TileSetAtlasSource_liix0")
+sources/13 = SubResource("TileSetAtlasSource_f2eyi")
+sources/14 = SubResource("TileSetAtlasSource_xwg8u")
+sources/15 = SubResource("TileSetAtlasSource_h2wox")
+sources/16 = SubResource("TileSetAtlasSource_aja21")
+sources/17 = SubResource("TileSetAtlasSource_3ss2b")
+sources/18 = SubResource("TileSetAtlasSource_ijsxi")
+sources/19 = SubResource("TileSetAtlasSource_4liap")
+sources/20 = SubResource("TileSetAtlasSource_qh6wn")
+sources/21 = SubResource("TileSetAtlasSource_b008g")
+sources/22 = SubResource("TileSetAtlasSource_w65yy")

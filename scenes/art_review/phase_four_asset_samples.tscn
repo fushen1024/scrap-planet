@@ -1,0 +1,262 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://assets/industry/heavy_salvage_bay.png" id="1_vgbps"]
+[ext_resource type="Texture2D" path="res://assets/industry/wet_recovery_station.png" id="2_1xpw7"]
+[ext_resource type="Texture2D" path="res://assets/materials/plant_fiber.png" id="3_c4v3y"]
+[ext_resource type="Texture2D" path="res://assets/materials/wood_offcut.png" id="4_hl3ub"]
+[ext_resource type="Texture2D" path="res://assets/materials/plant_oil.png" id="5_kgyj8"]
+[ext_resource type="Texture2D" path="res://assets/materials/electrical_salvage.png" id="6_71o0k"]
+[ext_resource type="Texture2D" path="res://assets/materials/algae.png" id="7_eo0ec"]
+[ext_resource type="Texture2D" path="res://assets/materials/bio_mineral.png" id="8_pb01a"]
+
+[sub_resource type="SystemFont" id="SystemFont_fll31"]
+font_names = PackedStringArray("Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC")
+
+[node name="PhaseFourAssetSamples" type="ColorRect" unique_id=113422039]
+texture_filter = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+
+[node name="EquipmentBoard" type="ColorRect" parent="." unique_id=431061932]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = 314.0
+offset_bottom = 89.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="EquipmentBoardEdge" type="ColorRect" parent="." unique_id=1425700673]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 6.0
+offset_right = 314.0
+offset_bottom = 7.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="EquipmentTitle" type="Label" parent="." unique_id=580840691]
+layout_mode = 0
+offset_left = 13.0
+offset_top = 9.0
+offset_right = 240.0
+offset_bottom = 32.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 11
+text = "专用处理场"
+
+[node name="HeavyProcessor" type="TextureRect" parent="." unique_id=1592771382]
+layout_mode = 0
+offset_left = 52.0
+offset_top = 24.0
+offset_right = 122.0
+offset_bottom = 70.0
+mouse_filter = 2
+texture = ExtResource("1_vgbps")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="WetProcessor" type="TextureRect" parent="." unique_id=1398258075]
+layout_mode = 0
+offset_left = 200.0
+offset_top = 24.0
+offset_right = 270.0
+offset_bottom = 70.0
+mouse_filter = 2
+texture = ExtResource("2_1xpw7")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="HeavyName" type="Label" parent="." unique_id=207177968]
+layout_mode = 0
+offset_left = 25.0
+offset_top = 72.0
+offset_right = 151.0
+offset_bottom = 95.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "重型废料处理场"
+horizontal_alignment = 1
+
+[node name="WetName" type="Label" parent="." unique_id=715424037]
+layout_mode = 0
+offset_left = 171.0
+offset_top = 72.0
+offset_right = 297.0
+offset_bottom = 95.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 9
+text = "水域废品处理场"
+horizontal_alignment = 1
+
+[node name="ResourceBoard" type="ColorRect" parent="." unique_id=1827943804]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 96.0
+offset_right = 314.0
+offset_bottom = 162.0
+mouse_filter = 2
+color = Color(0.9098039, 0.81960785, 0.5176471, 1)
+
+[node name="ResourceBoardEdge" type="ColorRect" parent="." unique_id=1487510456]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 96.0
+offset_right = 314.0
+offset_bottom = 97.0
+mouse_filter = 2
+color = Color(0.39215687, 0.4745098, 0.53333336, 1)
+
+[node name="ResourceTitle" type="Label" parent="." unique_id=1725364479]
+layout_mode = 0
+offset_left = 13.0
+offset_top = 99.0
+offset_right = 235.0
+offset_bottom = 122.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 11
+text = "地区资源图标"
+
+[node name="Material0" type="TextureRect" parent="." unique_id=974584273]
+layout_mode = 0
+offset_left = 22.0
+offset_top = 116.0
+offset_right = 46.0
+offset_bottom = 140.0
+mouse_filter = 2
+texture = ExtResource("3_c4v3y")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName0" type="Label" parent="." unique_id=598032685]
+layout_mode = 0
+offset_left = 9.0
+offset_top = 144.0
+offset_right = 59.0
+offset_bottom = 158.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "植物纤维"
+horizontal_alignment = 1
+
+[node name="Material1" type="TextureRect" parent="." unique_id=1463244036]
+layout_mode = 0
+offset_left = 73.0
+offset_top = 116.0
+offset_right = 97.0
+offset_bottom = 140.0
+mouse_filter = 2
+texture = ExtResource("4_hl3ub")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName1" type="Label" parent="." unique_id=5224275]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 144.0
+offset_right = 110.0
+offset_bottom = 158.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "木料"
+horizontal_alignment = 1
+
+[node name="Material2" type="TextureRect" parent="." unique_id=454147078]
+layout_mode = 0
+offset_left = 124.0
+offset_top = 116.0
+offset_right = 148.0
+offset_bottom = 140.0
+mouse_filter = 2
+texture = ExtResource("5_kgyj8")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName2" type="Label" parent="." unique_id=1487899722]
+layout_mode = 0
+offset_left = 111.0
+offset_top = 144.0
+offset_right = 161.0
+offset_bottom = 158.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "植物油"
+horizontal_alignment = 1
+
+[node name="Material3" type="TextureRect" parent="." unique_id=685822379]
+layout_mode = 0
+offset_left = 175.0
+offset_top = 116.0
+offset_right = 199.0
+offset_bottom = 140.0
+mouse_filter = 2
+texture = ExtResource("6_71o0k")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName3" type="Label" parent="." unique_id=1321271944]
+layout_mode = 0
+offset_left = 162.0
+offset_top = 144.0
+offset_right = 212.0
+offset_bottom = 158.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "电子废料"
+horizontal_alignment = 1
+
+[node name="Material4" type="TextureRect" parent="." unique_id=1579520165]
+layout_mode = 0
+offset_left = 226.0
+offset_top = 116.0
+offset_right = 250.0
+offset_bottom = 140.0
+mouse_filter = 2
+texture = ExtResource("7_eo0ec")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName4" type="Label" parent="." unique_id=705135038]
+layout_mode = 0
+offset_left = 213.0
+offset_top = 144.0
+offset_right = 263.0
+offset_bottom = 158.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "藻类"
+horizontal_alignment = 1
+
+[node name="Material5" type="TextureRect" parent="." unique_id=1117638237]
+layout_mode = 0
+offset_left = 277.0
+offset_top = 116.0
+offset_right = 301.0
+offset_bottom = 140.0
+mouse_filter = 2
+texture = ExtResource("8_pb01a")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="MaterialName5" type="Label" parent="." unique_id=1537685117]
+layout_mode = 0
+offset_left = 264.0
+offset_top = 144.0
+offset_right = 314.0
+offset_bottom = 158.0
+theme_override_colors/font_color = Color(0.16078432, 0.21176471, 0.25882354, 1)
+theme_override_fonts/font = SubResource("SystemFont_fll31")
+theme_override_font_sizes/font_size = 8
+text = "生物矿物"
+horizontal_alignment = 1
