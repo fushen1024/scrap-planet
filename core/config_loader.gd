@@ -1,0 +1,587 @@
+class_name ConfigLoader
+extends RefCounted
+
+## 把 data/ 下的 JSON 静态配置转成运行时结构。
+## 配置里坐标是 [x, y] 数组，运行时统一成 Vector2，避免两份表示混用。
+
+const MAP_PATH := "res://data/v0_1_test_map.json"
+const WASTE_PATH := "res://data/waste_defs.json"
+const BUFF_PATH := "res://data/buffs.json"
+const LEVELS_PATH := "res://data/levels.json"
+static var _levels := {}
+static var _catalog := []
+
+
+static func _read_json(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		push_error("配置文件不存在: " + path)
+		return {}
+	var text := FileAccess.get_file_as_string(path)
+	if text.is_empty():
+		push_error("配置文件为空: " + path)
+		return {}
+	var parsed = JSON.parse_string(text)
+	if not parsed is Dictionary:
+		push_error("配置文件不是 JSON 对象: " + path)
+		return {}
+	return parsed
+
+
+static func load_waste_defs() -> Dictionary:
+	var data := _read_json(WASTE_PATH)
+	var defs: Dictionary = {}
+	for row in data.get("items", []):
+		var item_id := str(row.get("item_id", ""))
+		if item_id.is_empty():
+			continue
+		defs[item_id] = {
+			"item_id": item_id,
+			"display_name": str(row.get("display_name", item_id)),
+			"texture": str(row.get("texture", "")),
+			"capacity_unit": int(row.get("capacity_unit", 1)),
+			"tier": int(row.get("tier", 1)),
+			"materials": row.get("materials", {}).duplicate(true),
+		}
+	return defs
+
+
+## item_id -> { material_id: quantity }，供拆解换算使用
+static func load_item_materials() -> Dictionary:
+	var defs := load_waste_defs()
+	var out: Dictionary = {}
+	for item_id in defs.keys():
+		var d: Dictionary = defs[item_id]
+		out[item_id] = d.get("materials", {})
+	return out
+
+
+## 材料显示名，HUD 用
+static func load_material_names() -> Dictionary:
+	var data := _read_json(WASTE_PATH)
+	return data.get("material_names", {})
+
+
+## 增益定义表：kind -> def
+static func load_buff_defs() -> Dictionary:
+	var data := _read_json(BUFF_PATH)
+	var defs: Dictionary = {}
+	for row in data.get("buffs", []):
+		var kind := str(row.get("kind", ""))
+		if kind.is_empty():
+			continue
+		defs[kind] = row.duplicate(true)
+	return defs
+
+
+## 增益的全局参数：刷新间隔、上限、存活时间、拾取半径
+static func load_buff_config() -> Dictionary:
+	var data := _read_json(BUFF_PATH)
+	return {
+		"spawn_interval": float(data.get("spawn_interval", 11.0)),
+		"max_pickups": int(data.get("max_pickups", 5)),
+		"pickup_lifetime": float(data.get("pickup_lifetime", 30.0)),
+		"pickup_radius": float(data.get("pickup_radius", 0.9)),
+	}
+
+
+## 地块列表。这里刻意保留整份原始数据（duplicate），只补齐默认值，
+## 不再手工挑选字段——之前手工列字段导致 weather / decor_preset / ground_tint
+## 三次被丢掉，而丢字段时不会有任何报错，只能靠玩出来发现。
+static func load_level_list() -> Array:
+	if not _catalog.is_empty():
+		return _catalog.duplicate(true)
+	var data := _read_json(LEVELS_PATH)
+	var rows: Array = []
+	for row in data.get("levels", []):
+		var entry: Dictionary = (row as Dictionary).duplicate(true)
+		entry["id"] = int(entry.get("id", 1))
+		entry["name"] = str(entry.get("name", ""))
+		entry["map"] = str(entry.get("map", MAP_PATH))
+		entry["generated"] = entry.get("generated", {})
+		entry["grid_x"] = int(entry.get("grid_x", 0))
+		entry["grid_y"] = int(entry.get("grid_y", 0))
+		entry["biome"] = str(entry.get("biome", ""))
+		entry["weather"] = str(entry.get("weather", "clear"))
+		entry["recovery_theme"] = str(entry.get("recovery_theme", "grass"))
+		entry["facility_tint"] = entry.get("facility_tint", [1.0, 1.0, 1.0])
+		entry["facility_sprite"] = str(entry.get("facility_sprite", ""))
+		entry["decor_preset"] = str(entry.get("decor_preset", ""))
+		rows.append(entry)
+	_catalog = rows.duplicate(true)
+	return rows
+
+
+## 仅取通行所需的容量，规划路线时不生成整张地图。
+static func road_capacity(entry: Dictionary) -> int:
+	if not entry.generated.is_empty():
+		return int(entry.generated.get("capacity", 12))
+	return int(_read_json(entry.map).get("cargo_capacity", 12))
+
+
+## 读取某一块地的完整配置，并挂上增益定义与垃圾定义
+static func load_level_config(level_index: int) -> Dictionary:
+	if not _levels.has(level_index):
+		_levels[level_index] = _build_level_config(level_index)
+	return _levels[level_index].duplicate(true)
+
+
+static func _build_level_config(level_index: int) -> Dictionary:
+	var list := load_level_list()
+	if list.is_empty():
+		return load_test_map()
+	var idx: int = clampi(level_index, 0, list.size() - 1)
+	var entry: Dictionary = list[idx]
+
+	var cfg: Dictionary
+	var gen: Dictionary = entry.get("generated", {})
+	if not gen.is_empty():
+		var params: Dictionary = gen.duplicate(true)
+		# 每块地可以用自己的垃圾池，突出主题
+		if params.has("waste_pool"):
+			params["item_ids"] = params["waste_pool"]
+		else:
+			params["item_ids"] = load_waste_defs().keys()
+		cfg = _normalize_generated(RegionGenerator.generate(params))
+		# 装饰方案按地形主题走，先把 biome 写进配置
+		cfg["biome"] = str(entry.get("biome", ""))
+		cfg["decor_preset"] = str(entry.get("decor_preset", ""))
+		cfg["slippery"] = bool(gen.get("slippery", false))
+		cfg["ground_tint"] = entry.get("ground_tint", [1.0, 1.0, 1.0])
+		cfg["ground_overlay"] = entry.get("ground_overlay", [1.0, 1.0, 1.0, 0.0])
+		_add_scenery(cfg)
+	else:
+		cfg = load_test_map(str(entry["map"]))
+		cfg["ground_tint"] = entry.get("ground_tint", [1.0, 1.0, 1.0])
+		cfg["ground_overlay"] = entry.get("ground_overlay", [1.0, 1.0, 1.0, 0.0])
+		cfg["slippery"] = false
+
+	# 恢复主题与处理厂色调：模型统一，不同区域只改色调与"变干净"的样子
+	cfg["recovery_theme"] = str(entry.get("recovery_theme", "grass"))
+	cfg["weather"] = str(entry.get("weather", "clear"))
+	cfg["facility_tint"] = entry.get("facility_tint", [1.0, 1.0, 1.0])
+	cfg["facility_sprite"] = str(entry.get("facility_sprite", ""))
+	cfg["buff_defs"] = load_buff_defs()
+	cfg["buff_config"] = load_buff_config()
+	cfg["level_id"] = int(entry["id"])
+	cfg["level_name"] = str(entry["name"])
+	cfg["level_index"] = idx
+	cfg["item_units"] = build_item_units()
+	cfg["item_materials"] = load_item_materials()
+	cfg["waste_defs"] = load_waste_defs()
+	return cfg
+
+
+## 货舱容量表：以 waste_defs 为唯一来源，地图文件里不再单独维护
+static func build_item_units() -> Dictionary:
+	var units: Dictionary = {}
+	var defs := load_waste_defs()
+	for item_id in defs:
+		var d: Dictionary = defs[item_id]
+		units[item_id] = int(d.get("capacity_unit", 1))
+	return units
+
+
+## 返回可直接传给 Simulation.setup() 的配置
+static func load_test_map(path: String = MAP_PATH) -> Dictionary:
+	var data := _read_json(path)
+	var wastes: Array = []
+	for row in data.get("wastes", []):
+		var p = row.get("pos", [0, 0])
+		wastes.append({
+			"id": str(row.get("id", "")),
+			"item_id": str(row.get("item_id", "")),
+			"pos": _to_vec2(p),
+			"remaining": int(row.get("remaining", 1)),
+		})
+
+	var facilities: Array = []
+	for row in data.get("facilities", []):
+		var accepted: Dictionary = {}
+		for item_id in row.get("accepted_items", {}).keys():
+			accepted[item_id] = true
+		facilities.append({
+			"id": str(row.get("id", "")),
+			"pos": _to_vec2(row.get("pos", [0, 0])),
+			"input_limit": int(row.get("input_limit", 24)),
+			"accepted_items": accepted,
+		})
+
+	return {
+		"map_id": str(data.get("map_id", "test_map_64")),
+		"seed": int(data.get("seed", 0)),
+		"map_width": int(data.get("map_width", 64)),
+		"map_height": int(data.get("map_height", 64)),
+		"blocked_cells": data.get("blocked_cells", []),
+		"cargo_capacity": int(data.get("cargo_capacity", 12)),
+		"robot_pos": _to_vec2(data.get("robot_pos", [32, 32])),
+		"robot_radius": float(data.get("robot_radius", 0.4)),
+		"item_units": build_item_units(),
+		"item_materials": load_item_materials(),
+		"waste_defs": load_waste_defs(),
+		"facilities": facilities,
+		"wastes": wastes,
+		"terrain_rows": data.get("terrain_rows", []),
+		"terrain_legend": data.get("terrain_legend", {}),
+		"landmarks": data.get("landmarks", []),
+		"decorations": data.get("decorations", []),
+	}
+
+
+static func _to_vec2(v) -> Vector2:
+	if v is Vector2:
+		return v
+	if v is Array and v.size() >= 2:
+		return Vector2(float(v[0]), float(v[1]))
+	return Vector2.ZERO
+
+
+## 生成区域也要有地标与装饰，否则一眼空。
+## 用种子做确定性摆放，同一块地每次进入看到的东西一致。
+const SCENERY_LANDMARKS := [
+	"landmarks/abandoned_pump_house.png",
+	"landmarks/abandoned_hoist.png",
+	"landmarks/wrecked_hauler.png",
+	"landmarks/abandoned_watch_shelter.png",
+	"landmarks/recovery_logging_shed.png",
+	"landmarks/recovery_desert_awning.png",
+]
+const SCENERY_PROPS := [
+	"props/basalt_rocks.png", "props/desert_boulder.png", "props/concrete_barrier.png",
+	"props/fence_broken.png", "props/fence_panel.png", "props/drain_grate.png",
+	"props/weathered_crates.png", "props/forest_stump.png", "props/dry_scrub.png",
+	"props/yard_bollard.png", "props/ruin_broken_wall.png", "props/coast_buoy.png",
+	"props/river_reeds.png", "props/meadow_reeds.png", "props/wetland_reedbed.png",
+	"props/riverside_tree.png", "props/frontier_conifer.png", "props/cleared_sapling.png",
+	"props/flower_strip.png", "props/meadow_flowers.png",
+]
+
+## 每个地形主题的装饰方案：树种、密度、摆法都不同，
+## 这样"林间深处"是一片密林，"森林边缘"是北侧一排树、南侧开阔。
+const DECOR_PRESETS := {
+	# 每个主题：pool=小道具, count=数量, spacing=最小间距, mode=scatter/north_band
+	# buildings/building_count/building_spacing/block_count=大型建筑与其街区
+	"forest_deep": {
+		"pool": ["props/frontier_conifer.png", "props/riverside_tree.png",
+				 "props/forest_stump.png", "props/cleared_sapling.png",
+				 "props/dry_scrub.png"],
+		"count": 420, "mode": "scatter", "spacing": 1.15,
+	},
+	"forest_edge": {
+		"pool": ["props/frontier_conifer.png", "props/riverside_tree.png",
+				 "props/forest_stump.png", "props/meadow_flowers.png"],
+		"count": 300, "mode": "north_band", "spacing": 1.25,
+	},
+	"reedmarsh": {
+		"pool": ["props/river_reeds.png", "props/wetland_reedbed.png",
+				 "props/meadow_reeds.png", "props/dry_scrub.png"],
+		"count": 380, "mode": "scatter", "spacing": 1.15,
+	},
+	"wetland": {
+		"pool": ["props/wetland_reedbed.png", "props/river_reeds.png",
+				 "props/riverside_tree.png", "props/meadow_reeds.png"],
+		"count": 220, "mode": "scatter", "spacing": 1.4,
+	},
+	"coast": {
+		"pool": ["props/coast_buoy.png", "props/basalt_rocks.png",
+				 "props/river_reeds.png", "props/desert_boulder.png"],
+		"count": 65, "mode": "scatter", "spacing": 1.8,
+	},
+	"tidal": {
+		"pool": ["props/basalt_rocks.png", "props/river_reeds.png",
+				 "props/coast_buoy.png"],
+		"count": 55, "mode": "scatter", "spacing": 1.8,
+	},
+	"desert": {
+		"pool": ["props/desert_boulder.png", "props/basalt_rocks.png",
+				 "props/dry_scrub.png", "props/forest_stump.png"],
+		"count": 50, "mode": "scatter", "spacing": 2.0,
+	},
+	"drybed": {
+		"pool": ["props/desert_boulder.png", "props/weathered_crates.png",
+				 "props/basalt_rocks.png"],
+		"count": 60, "mode": "scatter", "spacing": 1.8,
+	},
+	"saltflat": {
+		"pool": ["props/basalt_rocks.png", "props/weathered_crates.png",
+				 "props/concrete_barrier.png"],
+		"count": 45, "mode": "scatter", "spacing": 2.0,
+	},
+	"river": {
+		"pool": ["props/riverside_tree.png", "props/river_reeds.png",
+				 "props/meadow_flowers.png", "props/frontier_conifer.png"],
+		"count": 75, "mode": "scatter", "spacing": 1.6,
+	},
+	"hills": {
+		"pool": ["props/basalt_rocks.png", "props/dry_scrub.png",
+				 "props/forest_stump.png", "props/frontier_conifer.png"],
+		"count": 70, "mode": "scatter", "spacing": 1.7,
+	},
+	"industrial": {
+		"pool": ["props/concrete_barrier.png", "props/fence_panel.png",
+				 "props/drain_grate.png", "props/weathered_crates.png",
+				 "props/ruin_broken_wall.png", "props/yard_bollard.png"],
+		"count": 85, "mode": "scatter", "spacing": 1.6,
+		"buildings": ["industry/heavy_salvage_bay.png", "industry/alloy_foundry.png",
+					   "industry/precision_parts_press.png", "industry/industrial_fabricator.png",
+					   "industry/biomass_generator.png", "industry/renewable_refiner.png"],
+		"building_count": 20, "building_spacing": 7.5, "block_count": 5,
+	},
+	"factory": {
+		"pool": ["props/concrete_barrier.png", "props/fence_panel.png",
+				 "props/drain_grate.png", "props/weathered_crates.png",
+				 "props/ruin_broken_wall.png"],
+		"count": 95, "mode": "scatter", "spacing": 1.5,
+		"buildings": ["industry/assembly_press.png", "industry/fabrication_workbench.png",
+					   "industry/material_sorter.png", "industry/module_assembly_lab.png",
+					   "industry/industrial_fabricator.png"],
+		"building_count": 22, "building_spacing": 7.0, "block_count": 5,
+	},
+	"dock": {
+		"pool": ["props/weathered_crates.png", "props/yard_bollard.png",
+				 "props/concrete_barrier.png", "props/fence_broken.png"],
+		"count": 80, "mode": "scatter", "spacing": 1.6,
+		"buildings": ["industry/logistics_storehouse.png", "industry/freight_transfer_hub.png",
+					   "industry/heavy_salvage_bay.png"],
+		"building_count": 14, "building_spacing": 8.5, "block_count": 4,
+	},
+	"snowforest": {
+		"pool": ["flora/silver_birch_loose.png", "props/frontier_conifer.png",
+				 "props/forest_stump.png", "flora/silver_birch_pack.png"],
+		"count": 260, "mode": "scatter", "spacing": 1.35,
+	},
+	"snowridge": {
+		"pool": ["props/basalt_rocks.png", "props/desert_boulder.png",
+				 "props/forest_stump.png", "flora/silver_birch_loose.png"],
+		"count": 150, "mode": "scatter", "spacing": 1.8,
+	},
+	"urban": {
+		"pool": ["props/ruin_broken_wall.png", "props/concrete_barrier.png",
+				 "props/fence_broken.png", "props/weathered_crates.png",
+				 "props/drain_grate.png", "props/yard_bollard.png"],
+		"count": 240, "mode": "scatter", "spacing": 1.3,
+		"buildings": ["industry/logistics_storehouse.png", "industry/market_terminal.png",
+					   "industry/habitat_nursery.png", "industry/freight_transfer_hub.png",
+					   "industry/interstellar_trade_office.png", "industry/material_sorter.png",
+					   "industry/industrial_fabricator.png", "industry/biomaterial_plant.png"],
+		"building_count": 64, "building_spacing": 4.6, "block_count": 10, "blocks_around_base": true,
+	},
+	"greenhouse": {
+		"pool": ["flora/silver_birch_loose.png", "props/meadow_flowers.png",
+				 "props/flower_strip.png", "props/riverside_tree.png",
+				 "props/cleared_sapling.png", "props/meadow_reeds.png"],
+		"count": 180, "mode": "scatter", "spacing": 1.6,
+		"buildings": ["industry/habitat_nursery.png", "industry/wildlife_release_station.png",
+					   "industry/hydro_generator.png", "industry/solar_array.png"],
+		"building_count": 10, "building_spacing": 10.0, "block_count": 3,
+	},
+}
+
+
+static func _add_scenery(cfg: Dictionary) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(cfg.get("seed", 1)) * 31 + 7
+
+	var blocked: Dictionary = {}
+	for b in cfg.get("blocked_cells", []):
+		blocked["%d:%d" % [int(b[0]), int(b[1])]] = true
+	var width := int(cfg.get("map_width", 64))
+	var height := int(cfg.get("map_height", 64))
+
+	var facilities: Array = cfg.get("facilities", [])
+	var base := Vector2(8.0, 27.0)
+	if not facilities.is_empty():
+		base = _to_vec2(facilities[0]["pos"])
+
+	var biome := str(cfg.get("biome", ""))
+	var preset_key := str(cfg.get("decor_preset", ""))
+	if preset_key.is_empty():
+		preset_key = biome
+	var preset: Dictionary = DECOR_PRESETS.get(preset_key, DECOR_PRESETS["river"])
+	var pool: Array = preset["pool"]
+	var want: int = int(preset["count"])
+	var mode := str(preset["mode"])
+	var spacing: float = float(preset["spacing"])
+	# 场景密度跟着主题走，生物群系不同、疏密也不同
+	var landmark_count := 3 if biome in ["forest", "reedmarsh"] else 4
+
+	var landmarks: Array = []
+	var spots := [
+		Vector2(width * 0.72, height * 0.22),
+		Vector2(width * 0.24, height * 0.76),
+		Vector2(width * 0.80, height * 0.70),
+		Vector2(width * 0.55, height * 0.30),
+	]
+	for i in range(mini(landmark_count, spots.size())):
+		var spot: Vector2 = spots[i]
+		spot += Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0))
+		if blocked.has("%d:%d" % [int(spot.x), int(spot.y)]):
+			continue
+		landmarks.append({
+			"sprite": SCENERY_LANDMARKS[(i + int(cfg.get("seed", 0))) % SCENERY_LANDMARKS.size()],
+			"x": snappedf(spot.x, 0.01), "y": snappedf(spot.y, 0.01),
+		})
+
+	var decorations: Array = []
+	var guard := 0
+	while decorations.size() < want && guard < want * 60:
+		guard += 1
+		var x := 0.0
+		var y := 0.0
+		if mode == "north_band":
+			# 森林边缘：树集中在地图北侧一条带，南侧留出空地
+			x = rng.randf_range(2.0, float(width - 3))
+			y = rng.randf_range(1.0, float(height) * 0.46)
+		else:
+			x = rng.randf_range(2.0, float(width - 3))
+			y = rng.randf_range(2.0, float(height - 3))
+		if blocked.has("%d:%d" % [int(x), int(y)]):
+			continue
+		if Vector2(x, y).distance_to(base) < 3.0:
+			continue
+		if _near_any(decorations, x, y, spacing):
+			continue
+		decorations.append({
+			"sprite": pool[rng.randi_range(0, pool.size() - 1)],
+			"x": snappedf(x, 0.01), "y": snappedf(y, 0.01),
+		})
+
+	# 硬地上摆工业杂物，让沥青区像"废弃厂区"而不是一块空地
+	var clutter: int = 0
+	var cguard := 0
+	while clutter < 24 && cguard < 4000:
+		cguard += 1
+		var x2 := rng.randf_range(2.0, float(width - 3))
+		var y2 := rng.randf_range(2.0, float(height - 3))
+		if _tile_at(cfg, int(x2), int(y2)) != "#":
+			continue
+		if Vector2(x2, y2).distance_to(base) < 2.5:
+			continue
+		if _near_any(decorations, x2, y2, 1.2):
+			continue
+		decorations.append({
+			"sprite": ASPHALT_CLUTTER[rng.randi_range(0, ASPHALT_CLUTTER.size() - 1)],
+			"x": snappedf(x2, 0.01), "y": snappedf(y2, 0.01),
+		})
+		clutter += 1
+
+	# 建筑：城市与厂区靠它立住"这里有人造巨型结构"的印象。
+	# 以 9 格间距落位，楼与楼之间自然形成街道。
+	var buildings: Array = []
+	var bpool: Array = preset.get("buildings", [])
+	var bcount: int = int(preset.get("building_count", 0))
+	if not bpool.is_empty() and bcount > 0:
+		var bspace: float = float(preset.get("building_spacing", 9.0))
+		var block_count: int = int(preset.get("block_count", 6))
+
+		# 先选街区中心，再把楼堆在中心周围——均匀撒开的话，一屏只看得见一栋
+		var blocks: Array = []
+		var bguard0 := 0
+		while blocks.size() < block_count && bguard0 < 600:
+			bguard0 += 1
+			var centre_v := Vector2.ZERO
+			if bool(preset.get("blocks_around_base", false)):
+				# 城市围绕出生点铺开：玩家一进图就站在街区里
+				var ang: float = TAU * float(blocks.size()) / float(maxi(1, block_count))
+				ang += rng.randf_range(-0.3, 0.3)
+				centre_v = base + Vector2(cos(ang), sin(ang)) * rng.randf_range(6.0, 15.0)
+			else:
+				centre_v = Vector2(rng.randf_range(10.0, float(width - 11)),
+					rng.randf_range(10.0, float(height - 11)))
+			centre_v.x = clampf(centre_v.x, 6.0, float(width - 7))
+			centre_v.y = clampf(centre_v.y, 8.0, float(height - 6))
+			if centre_v.distance_to(base) < 6.0:
+				continue
+			if blocked.has("%d:%d" % [int(centre_v.x), int(centre_v.y)]):
+				continue
+			var too_near := false
+			for other in blocks:
+				if centre_v.distance_to(other) < 10.0:
+					too_near = true
+					break
+			if too_near:
+				continue
+			blocks.append(centre_v)
+
+		var bguard := 0
+		while buildings.size() < bcount && bguard < bcount * 160:
+			bguard += 1
+			var pick_centre := Vector2(float(width) * 0.5, float(height) * 0.5)
+			if not blocks.is_empty():
+				pick_centre = blocks[buildings.size() % blocks.size()]
+			var bx: float = clampf(pick_centre.x + rng.randf_range(-9.0, 9.0), 4.0, float(width - 6))
+			var by: float = clampf(pick_centre.y + rng.randf_range(-8.0, 8.0), 6.0, float(height - 4))
+			if blocked.has("%d:%d" % [int(bx), int(by)]):
+				continue
+			if Vector2(bx, by).distance_to(base) < 4.5:
+				continue
+			if _near_any(buildings, bx, by, bspace):
+				continue
+			buildings.append({
+				"sprite": bpool[rng.randi_range(0, bpool.size() - 1)],
+				"x": snappedf(bx, 0.01), "y": snappedf(by, 0.01),
+			})
+
+	cfg["landmarks"] = landmarks
+	cfg["decorations"] = decorations
+	cfg["buildings"] = buildings
+
+
+const ASPHALT_CLUTTER := [
+	"props/concrete_barrier.png",
+	"props/drain_grate.png",
+	"props/fence_broken.png",
+	"props/fence_panel.png",
+	"props/ruin_broken_wall.png",
+	"props/weathered_crates.png",
+	"props/yard_bollard.png",
+	"equipment/assembly_manipulator.png",
+	"equipment/pressure_valve.png",
+	"equipment/industrial_power_unit.png",
+	"equipment/scrap_lifter.png",
+	"industry/purification_frame_horizontal.png",
+]
+
+
+static func _tile_at(cfg: Dictionary, x: int, y: int) -> String:
+	var rows: Array = cfg.get("terrain_rows", [])
+	if y < 0 || y >= rows.size():
+		return ""
+	var line := str(rows[y])
+	if x < 0 || x >= line.length():
+		return ""
+	return line[x]
+
+
+static func _near_any(rows: Array, x: float, y: float, dist: float) -> bool:
+	for row in rows:
+		var d: Dictionary = row
+		if absf(float(d["x"]) - x) < dist && absf(float(d["y"]) - y) < dist:
+			return true
+	return false
+
+
+## 生成器输出的是 JSON 形状（坐标是数组），转成运行时需要的 Vector2
+static func _normalize_generated(cfg: Dictionary) -> Dictionary:
+	var wastes: Array = []
+	for row in cfg.get("wastes", []):
+		var w: Dictionary = row
+		wastes.append({
+			"id": str(w.get("id", "")),
+			"item_id": str(w.get("item_id", "")),
+			"pos": _to_vec2(w.get("pos", [0, 0])),
+			"remaining": int(w.get("remaining", 1)),
+		})
+	cfg["wastes"] = wastes
+
+	var facilities: Array = []
+	for row in cfg.get("facilities", []):
+		var f: Dictionary = row
+		facilities.append({
+			"id": str(f.get("id", "")),
+			"pos": _to_vec2(f.get("pos", [0, 0])),
+			"input_limit": int(f.get("input_limit", 120)),
+			"accepted_items": {},
+		})
+	cfg["facilities"] = facilities
+	cfg["robot_pos"] = _to_vec2(cfg.get("robot_pos", [32, 32]))
+	return cfg

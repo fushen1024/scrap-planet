@@ -23,3 +23,12 @@ Thumbs.db
 
 # Word temporary lock files
 ~$*.docx
+
+# Local delivery, tests and player data
+/scrap-planet-*.zip
+/Godot/
+/override.cfg
+**/save_v*.json
+**/telemetry/
+*.log
+__pycache__/

@@ -1,0 +1,904 @@
+{
+ "version": 5,
+ "levels": [
+  {
+   "id": 1,
+   "name": "河岸·西段",
+   "grid_x": 2,
+   "grid_y": 1,
+   "biome": "river",
+   "weather": "clear",
+   "recovery_theme": "grass",
+   "facility_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "river",
+   "map": "res://data/level_1.json",
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 2,
+   "name": "河岸·东段",
+   "grid_x": 3,
+   "grid_y": 1,
+   "biome": "river",
+   "weather": "clear",
+   "recovery_theme": "grass",
+   "facility_tint": [
+    0.96,
+    1.0,
+    0.94
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "river",
+   "map": "res://data/level_2.json",
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 3,
+   "name": "旧工业区",
+   "grid_x": 4,
+   "grid_y": 1,
+   "biome": "industrial",
+   "weather": "overcast",
+   "recovery_theme": "clean",
+   "facility_tint": [
+    0.9,
+    0.93,
+    0.97
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "industrial",
+   "map": "res://data/level_3.json",
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 4,
+   "name": "干涸河床",
+   "grid_x": 4,
+   "grid_y": 0,
+   "biome": "drybed",
+   "weather": "sandstorm",
+   "recovery_theme": "scrub",
+   "facility_tint": [
+    1.04,
+    0.98,
+    0.9
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "drybed",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 9452,
+    "width": 64,
+    "height": 64,
+    "waste_count": 78,
+    "capacity": 15,
+    "boulder_count": 24,
+    "cluster_mode": "clustered",
+    "facility_limit": 224,
+    "biome": "drybed",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "wreck_fragment",
+     "sunken_cargo",
+     "wreck_dashboard",
+     "old_tire",
+     "broken_anchor",
+     "split_vent_duct",
+     "scrap_metal"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 5,
+   "name": "沙丘腹地",
+   "grid_x": 3,
+   "grid_y": 0,
+   "biome": "desert",
+   "weather": "sandstorm",
+   "recovery_theme": "scrub",
+   "facility_tint": [
+    1.06,
+    1.0,
+    0.86
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "desert",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 10065,
+    "width": 64,
+    "height": 64,
+    "waste_count": 58,
+    "capacity": 16,
+    "boulder_count": 8,
+    "cluster_mode": "scatter",
+    "facility_limit": 230,
+    "biome": "desert",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "old_tire",
+     "broken_anchor",
+     "broken_propeller",
+     "wreck_fragment",
+     "dented_oil_can",
+     "floating_drum",
+     "broken_meter"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 6,
+   "name": "丘陵台地",
+   "grid_x": 2,
+   "grid_y": 0,
+   "biome": "hills",
+   "weather": "overcast",
+   "recovery_theme": "scrub",
+   "facility_tint": [
+    1.0,
+    0.99,
+    0.92
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "hills",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 10678,
+    "width": 64,
+    "height": 64,
+    "waste_count": 63,
+    "capacity": 17,
+    "boulder_count": 12,
+    "cluster_mode": "scatter",
+    "facility_limit": 236,
+    "biome": "hills",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "wreck_fragment",
+     "scrap_metal",
+     "old_tire",
+     "broken_road_cone",
+     "dented_oil_can",
+     "glass_bottle"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 7,
+   "name": "雪原·松林",
+   "grid_x": 1,
+   "grid_y": 0,
+   "biome": "snowforest",
+   "weather": "snow",
+   "recovery_theme": "scrub",
+   "facility_tint": [
+    0.92,
+    0.97,
+    1.05
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "snowforest",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 11291,
+    "width": 64,
+    "height": 64,
+    "waste_count": 68,
+    "capacity": 18,
+    "boulder_count": 16,
+    "cluster_mode": "scatter",
+    "facility_limit": 242,
+    "biome": "snowforest",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "forest_offcuts",
+     "broken_drawer",
+     "broken_chair",
+     "foil_pouch",
+     "rusted_lantern",
+     "glass_bottle"
+    ]
+   },
+   "ground_tint": [
+    0.9,
+    0.95,
+    1.08
+   ],
+   "ground_overlay": [
+    0.94,
+    0.97,
+    1.0,
+    0.55
+   ]
+  },
+  {
+   "id": 8,
+   "name": "雪山·隘口",
+   "grid_x": 0,
+   "grid_y": 0,
+   "biome": "snowridge",
+   "weather": "snow",
+   "recovery_theme": "scrub",
+   "facility_tint": [
+    0.88,
+    0.95,
+    1.08
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "snowridge",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 11904,
+    "width": 64,
+    "height": 64,
+    "waste_count": 73,
+    "capacity": 18,
+    "boulder_count": 20,
+    "cluster_mode": "clustered",
+    "facility_limit": 248,
+    "biome": "snowridge",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "wreck_fragment",
+     "broken_propeller",
+     "broken_anchor",
+     "scrap_metal",
+     "leaking_battery",
+     "split_vent_duct"
+    ],
+    "slippery": true
+   },
+   "ground_tint": [
+    0.86,
+    0.93,
+    1.12
+   ],
+   "ground_overlay": [
+    0.92,
+    0.96,
+    1.0,
+    0.62
+   ]
+  },
+  {
+   "id": 9,
+   "name": "森林边缘",
+   "grid_x": 0,
+   "grid_y": 1,
+   "biome": "forest",
+   "weather": "snow",
+   "recovery_theme": "grass",
+   "facility_tint": [
+    0.9,
+    1.04,
+    0.9
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "forest_edge",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 12517,
+    "width": 64,
+    "height": 64,
+    "waste_count": 78,
+    "capacity": 19,
+    "boulder_count": 24,
+    "cluster_mode": "scatter",
+    "facility_limit": 254,
+    "biome": "forest",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "forest_offcuts",
+     "broken_chair",
+     "broken_cabinet",
+     "broken_planter",
+     "broken_pail",
+     "crushed_can"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 10,
+   "name": "林间深处",
+   "grid_x": 1,
+   "grid_y": 1,
+   "biome": "forest",
+   "weather": "snow",
+   "recovery_theme": "grass",
+   "facility_tint": [
+    0.86,
+    1.02,
+    0.86
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "forest_deep",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 13130,
+    "width": 64,
+    "height": 64,
+    "waste_count": 58,
+    "capacity": 20,
+    "boulder_count": 8,
+    "cluster_mode": "scatter",
+    "facility_limit": 260,
+    "biome": "forest",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "forest_offcuts",
+     "broken_drawer",
+     "broken_cabinet",
+     "broken_planter",
+     "bent_rake",
+     "broken_chair"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 11,
+   "name": "芦苇荡",
+   "grid_x": 1,
+   "grid_y": 2,
+   "biome": "reedmarsh",
+   "weather": "rain",
+   "recovery_theme": "grass",
+   "facility_tint": [
+    0.94,
+    1.04,
+    0.92
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "reedmarsh",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 13743,
+    "width": 64,
+    "height": 64,
+    "waste_count": 63,
+    "capacity": 21,
+    "boulder_count": 12,
+    "cluster_mode": "clustered",
+    "facility_limit": 266,
+    "biome": "reedmarsh",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "broken_planter",
+     "soaked_float_board",
+     "tangled_net",
+     "broken_pail",
+     "rubber_hose",
+     "foil_pouch"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 12,
+   "name": "河湾湿地",
+   "grid_x": 2,
+   "grid_y": 2,
+   "biome": "wetland",
+   "weather": "rain",
+   "recovery_theme": "grass",
+   "facility_tint": [
+    0.92,
+    1.02,
+    0.94
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "wetland",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 14356,
+    "width": 64,
+    "height": 64,
+    "waste_count": 68,
+    "capacity": 22,
+    "boulder_count": 16,
+    "cluster_mode": "scatter",
+    "facility_limit": 272,
+    "biome": "wetland",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "tangled_net",
+     "rubber_hose",
+     "broken_planter",
+     "soaked_float_board",
+     "glass_bottle",
+     "broken_chair"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 13,
+   "name": "旧工业废墟",
+   "grid_x": 3,
+   "grid_y": 2,
+   "biome": "industrial",
+   "weather": "rain",
+   "recovery_theme": "clean",
+   "facility_tint": [
+    0.86,
+    0.9,
+    0.96
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "industrial",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 14969,
+    "width": 64,
+    "height": 64,
+    "waste_count": 73,
+    "capacity": 23,
+    "boulder_count": 20,
+    "cluster_mode": "scatter",
+    "facility_limit": 278,
+    "biome": "industrial",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "burnt_motor",
+     "obsolete_computer",
+     "cracked_display",
+     "circuit_board",
+     "split_vent_duct",
+     "leaking_battery"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 14,
+   "name": "装配厂区",
+   "grid_x": 4,
+   "grid_y": 2,
+   "biome": "factory",
+   "weather": "overcast",
+   "recovery_theme": "clean",
+   "facility_tint": [
+    0.84,
+    0.88,
+    0.94
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "factory",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 15582,
+    "width": 64,
+    "height": 64,
+    "waste_count": 78,
+    "capacity": 24,
+    "boulder_count": 24,
+    "cluster_mode": "clustered",
+    "facility_limit": 284,
+    "biome": "factory",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "burnt_motor",
+     "obsolete_computer",
+     "shattered_solar_panel",
+     "circuit_board",
+     "wreck_dashboard",
+     "cracked_display"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 15,
+   "name": "旧船坞",
+   "grid_x": 4,
+   "grid_y": 3,
+   "biome": "dock",
+   "weather": "overcast",
+   "recovery_theme": "clean",
+   "facility_tint": [
+    0.88,
+    0.92,
+    0.98
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "dock",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 16195,
+    "width": 64,
+    "height": 64,
+    "waste_count": 58,
+    "capacity": 25,
+    "boulder_count": 8,
+    "cluster_mode": "scatter",
+    "facility_limit": 290,
+    "biome": "dock",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "broken_anchor",
+     "broken_propeller",
+     "sunken_cargo",
+     "rusted_lantern",
+     "split_vent_duct",
+     "floating_drum"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 16,
+   "name": "锈城",
+   "grid_x": 3,
+   "grid_y": 3,
+   "biome": "urban",
+   "weather": "rain",
+   "recovery_theme": "paved",
+   "facility_tint": [
+    0.9,
+    0.9,
+    0.94
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "urban",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 16808,
+    "width": 64,
+    "height": 64,
+    "waste_count": 63,
+    "capacity": 26,
+    "boulder_count": 12,
+    "cluster_mode": "clustered",
+    "facility_limit": 296,
+    "biome": "urban",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "broken_cabinet",
+     "broken_drawer",
+     "obsolete_computer",
+     "broken_chair",
+     "split_vent_duct",
+     "broken_road_cone"
+    ]
+   },
+   "ground_tint": [
+    0.94,
+    0.93,
+    0.96
+   ],
+   "ground_overlay": [
+    0.86,
+    0.87,
+    0.92,
+    0.16
+   ]
+  },
+  {
+   "id": 17,
+   "name": "河口浅滩",
+   "grid_x": 2,
+   "grid_y": 3,
+   "biome": "coast",
+   "weather": "clear",
+   "recovery_theme": "grass",
+   "facility_tint": [
+    0.9,
+    1.0,
+    0.97
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "coast",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 17421,
+    "width": 64,
+    "height": 64,
+    "waste_count": 68,
+    "capacity": 27,
+    "boulder_count": 16,
+    "cluster_mode": "scatter",
+    "facility_limit": 302,
+    "biome": "coast",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "tangled_net",
+     "collapsed_lobster_pot",
+     "torn_warning_buoy",
+     "floating_foam_box",
+     "glass_bottle"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 18,
+   "name": "盐碱荒地",
+   "grid_x": 1,
+   "grid_y": 3,
+   "biome": "saltflat",
+   "weather": "clear",
+   "recovery_theme": "scrub",
+   "facility_tint": [
+    1.04,
+    1.02,
+    0.96
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "saltflat",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 18034,
+    "width": 64,
+    "height": 64,
+    "waste_count": 73,
+    "capacity": 28,
+    "boulder_count": 20,
+    "cluster_mode": "scatter",
+    "facility_limit": 308,
+    "biome": "saltflat",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "dented_oil_can",
+     "scrap_metal",
+     "wreck_fragment",
+     "floating_drum",
+     "broken_meter",
+     "old_tire"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 19,
+   "name": "潮间浅滩",
+   "grid_x": 0,
+   "grid_y": 3,
+   "biome": "tidal",
+   "weather": "overcast",
+   "recovery_theme": "grass",
+   "facility_tint": [
+    0.9,
+    1.0,
+    1.0
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "tidal",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 18647,
+    "width": 64,
+    "height": 64,
+    "waste_count": 78,
+    "capacity": 28,
+    "boulder_count": 24,
+    "cluster_mode": "clustered",
+    "facility_limit": 314,
+    "biome": "tidal",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "tangled_net",
+     "torn_warning_buoy",
+     "collapsed_lobster_pot",
+     "soaked_float_board",
+     "loose_plastic_ring"
+    ]
+   },
+   "ground_tint": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": 20,
+   "name": "生态试验站",
+   "grid_x": 0,
+   "grid_y": 2,
+   "biome": "greenhouse",
+   "weather": "clear",
+   "recovery_theme": "grass",
+   "facility_tint": [
+    1.02,
+    1.06,
+    0.96
+   ],
+   "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+   "decor_preset": "greenhouse",
+   "map": "res://data/level_1.json",
+   "generated": {
+    "seed": 19260,
+    "width": 64,
+    "height": 64,
+    "waste_count": 58,
+    "capacity": 29,
+    "boulder_count": 8,
+    "cluster_mode": "scatter",
+    "facility_limit": 320,
+    "biome": "greenhouse",
+    "facility_sprite": "res://assets/industry/starter_recycling_station.png",
+    "waste_pool": [
+     "foil_pouch",
+     "loose_plastic_ring",
+     "broken_road_cone",
+     "glass_bottle"
+    ]
+   },
+   "ground_tint": [
+    1.04,
+    1.06,
+    0.99
+   ],
+   "ground_overlay": [
+    1.0,
+    1.0,
+    0.94,
+    0.06
+   ]
+  }
+ ]
+}
