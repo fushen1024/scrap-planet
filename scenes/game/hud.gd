@@ -11,13 +11,25 @@ signal craft_requested
 signal upgrade_requested(kind: String)
 signal region_chosen(index: int)
 signal map_requested
+signal planet_requested
+signal survey_requested
+signal kelp_requested
 signal slots_requested
 signal option_requested(index: int)
 
 var feedback_options := [true, true]
 var placing := false
 var layout_prompt := ""
-var layout_confirm := ""
+var layout_detail := ""
+var layout_warning := false
+var refinery_path := []
+var refinery_right := false
+var field_path := false
+var layout_confirm_drawn := false
+var layout_confirm := "":
+	set(value):
+		layout_confirm = value
+		layout_confirm_drawn = false
 var finished := false
 
 ## HUD 正文统一字号：12 在 320 宽的画布上偏大，收到 11
@@ -42,7 +54,7 @@ const UPGRADE_CHARS := {"capacity": "舱", "speed": "速", "magnet": "磁"}
 
 const MATERIAL_ICONS := {
 	"metal": "res://assets/materials/aluminum.png",
-	"plastic": "res://assets/materials/bio_resin.png",
+	"plastic": "res://assets/materials/plastic.png",
 	"organic": "res://assets/materials/bio_mineral.png",
 }
 const MATERIAL_LABELS := {"metal": "金", "plastic": "塑", "organic": "有"}
@@ -87,6 +99,10 @@ var _upgrade_costs: Dictionary = {}
 var _pickups: Array = []
 var _wastes: Array = []
 var _facilities: Array = []
+var _auxiliary := {}
+var _field_station := {}
+var _field_near := false
+var _skimmer := {}
 var _device_rows: Array = []
 var _robot_pos := Vector2.ZERO
 
@@ -102,6 +118,7 @@ var _region_current := 0
 var _region_unlocked := 0
 ## 到达区域提示
 var _banner_title := ""
+var _banner_guide := false
 var _banner_sub := ""
 var _banner_color := Color(0.94, 0.97, 1.0)
 var _banner_t := -1.0
@@ -166,7 +183,8 @@ func _process(delta: float) -> void:
 
 
 ## 进入区块时播放地名提示：淡入 → 停留 → 淡出
-func show_region_banner(title: String, subtitle: String, tint: Color) -> void:
+func show_region_banner(title: String, subtitle: String, tint: Color, guide_hint := false) -> void:
+	_banner_guide = guide_hint
 	_banner_title = title
 	_banner_sub = subtitle
 	_banner_color = tint
@@ -174,13 +192,20 @@ func show_region_banner(title: String, subtitle: String, tint: Color) -> void:
 	queue_redraw()
 
 
+func dismiss_guide() -> void:
+	if _banner_guide:
+		_banner_t = -1.0
+		_banner_guide = false
+		queue_redraw()
+
+
 func is_banner_playing() -> bool:
-	return _banner_t >= 0.0
+	return _banner_t >= 0.0 and survey.is_empty() and kelp.is_empty()
 
 
 ## 地名提示：居中偏上，底下一道细线，整体不挡操作
 func _draw_region_banner() -> void:
-	if _banner_t < 0.0 or _font == null or _banner_title.is_empty():
+	if _banner_guide or not is_banner_playing() or _font == null or _banner_title.is_empty():
 		return
 	var alpha := 1.0
 	if _banner_t < BANNER_IN:
@@ -196,15 +221,21 @@ func _draw_region_banner() -> void:
 	var tw := _font.get_string_size(_banner_title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
 	var sw := _font.get_string_size(_banner_sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sub_size).x
 	var cx := size.x * 0.5
-	var top := 32.0
+	# 清场提示放在物资栏和小地图之间，避免“原废已清”压住左侧库存。
+	var clear_land := _banner_sub.ends_with("陆地原废已清")
+	if clear_land:
+		cx = (100.0 + size.x - 62.0) * 0.5
+	var top := 46.0 if clear_land else 32.0
 	var title_baseline := top + 17.0
 	var sub_baseline := top + 33.0
 	var line_bottom := top + 40.0
 
 	# 背后压一层柔和的暗色，保证在任何地形上都读得清
 	var plate_w: float = maxf(maxf(tw, sw) + 40.0, 136.0)
+	if clear_land:
+		plate_w = minf(plate_w, size.x - 162.0)
 	var plate := Rect2(cx - plate_w * 0.5, top - 7.0, plate_w, line_bottom - top + 14.0)
-	draw_rect(plate, Color(0.03, 0.05, 0.08, 0.46 * alpha), true)
+	draw_rect(plate, Color(0.03, 0.05, 0.08, (0.82 if clear_land else 0.46) * alpha), true)
 
 	# 上下各一道细线，做出"落款"的框
 	var line_w := plate_w * 0.62
@@ -232,6 +263,22 @@ var open_until := 1
 var destination := 0
 var hops := []
 var _water := {}
+var _chart := preload("res://scenes/game/water_chart.gd").new()
+var water_path := []
+var kelp := {}
+var kelp_mark: Vector2:
+	get:
+		if kelp.is_empty():
+			return Vector2.ZERO
+		var pixel: Vector2 = kelp.target * WorldView.TILE
+		return get_global_transform_with_canvas().affine_inverse() * (get_viewport().canvas_transform * pixel)
+var survey := {}
+var survey_mark: Vector2:
+	get:
+		if survey.is_empty():
+			return Vector2.ZERO
+		var pixel: Vector2 = survey.target * WorldView.TILE
+		return get_global_transform_with_canvas().affine_inverse() * (get_viewport().canvas_transform * pixel)
 
 
 func refresh(view: Dictionary) -> void:
@@ -271,6 +318,9 @@ func refresh(view: Dictionary) -> void:
 	_pickups = view.get("pickups", [])
 	_wastes = view.get("waste", [])
 	_facilities = view.get("facilities", [])
+	_auxiliary = view.get("auxiliary", {})
+	_field_station = view.get("field_station", {})
+	_skimmer = view.get("skimmer", {})
 	_device_rows = view.get("devices", [])
 	_devices = _device_rows.size()
 
@@ -293,7 +343,10 @@ func refresh(view: Dictionary) -> void:
 	elif int(line.get("input", 0)) > 0:
 		_workshop_label = "工坊 加工"
 	_can_craft = _near_facility && _affordable()
-	_can_unload = (_near_facility or _water.get("near", false)) && _cargo_used > 0
+	var aux_near: bool = _auxiliary.get("within_range", false) and not _near_facility and not _water.get("near", false)
+	_field_near = _field_station.get("within_range", false) and not _near_facility \
+			and not _water.get("near", false) and not aux_near and _water.get("form", 0) == 0
+	_can_unload = (_near_facility or _water.get("near", false) or aux_near or _field_near) && _cargo_used > 0
 
 	if _waste_initial > 0 && _waste_remaining <= 0:
 		if _cargo_used > 0:
@@ -318,24 +371,36 @@ func refresh(view: Dictionary) -> void:
 	if not _water.is_empty():
 		if not _water.hint.is_empty():
 			_hint = _water.hint
-		elif _water.near:
+		elif _water.near and _water.form == 0:
 			_hint = "水域站 · 点击卸货" if _water.wet_count > 0 else "点水域站查看装备与出料"
+		elif not _water.home and _water.form > 0:
+			_hint = "满载 · 靠岸后前往处理场" if _cargo_ratio >= 1.0 else "浮航中 · 靠岸自动切换履带"
+		elif not water_path.is_empty():
+			_hint = "沿金线返航 · 上岸后卸货" if _water.wet_count > 0 else "沿金线返回西岸水域站"
+		elif _water.wet_count > 0:
+			_hint = ("满载" if _cargo_ratio >= 1.0 else "水域货") + " · 点小地图选 01 返航"
 		elif _water.form > 0:
-			if _water.area == "镜湖":
-				_hint = "向南出湖，向东返回水域站"
-			elif _cargo_ratio >= 1.0:
-				_hint = "满载 · 沿河向东回水域站"
-			elif not _water.home:
-				_hint = "浮航中 · 靠岸自动切换履带"
+			if _robot_pos.x >= 1 or _cargo_ratio >= 1.0:
+				_hint = "载普通货 · 靠岸后前往处理场" if _cargo_used else "浮航中 · 靠岸自动切换履带"
+			elif _water.area == "镜湖":
+				_hint = "向南出湖 · 点小地图选 01 返航"
 			elif _water.area == "外海":
-				_hint = "向东上浮 · 沿河返回水域站"
+				_hint = "向东上浮 · 点小地图选 01 返航"
 			else:
 				_hint = "向西入海 · 岔口向北进湖"
-		elif _water.wet_count > 0:
-			_hint = "水域专属件请送西侧水域站"
 		elif _water.home and _cargo_used == 0 and not _gate_active and _robot_pos.x < 11 and absf(_robot_pos.y - 26.5) < 5:
 			_hint = "浮航模块在工坊 > 回收 > 水域装备" if _water.gear == 0 else "从水域站向西入河"
 
+	if aux_near and _water.get("form", 0) == 0:
+		_hint = "点卸货打开辅助台" if _cargo_used > 0 else "点辅助台查看出料"
+		if _water.get("wet_count", 0) > 0:
+			_hint = "辅助台只收普通废品"
+	elif _field_near:
+		_hint = "点卸货打开集运站" if _cargo_used > 0 else "点集运站查看运输"
+		if _field_station.blocked:
+			_hint = "主场暂满 · 货包等待卸车"
+		elif _water.get("wet_count", 0) > 0:
+			_hint = "集运站只收普通废品"
 	queue_redraw()
 
 
@@ -348,6 +413,40 @@ func _affordable() -> bool:
 
 # ---------------------------------------------------------------- 绘制
 
+## 专线可能超出当前镜头。按逐格报价同向缩放站口至仓库的完整路径，不另算里程。
+func _draw_refinery_path() -> void:
+	if refinery_path.size() < 2:
+		return
+	var box := Rect2(size.x - 90 if refinery_right else 6.0, 40, 84, 100)
+	var extent := Rect2(refinery_path[0], Vector2.ZERO)
+	for point in refinery_path:
+		extent = extent.expand(point)
+	var factor := 64.0 / maxf(1, maxf(extent.size.x, extent.size.y))
+	var line := PackedVector2Array()
+	for point in refinery_path:
+		line.append((box.position + Vector2(42, 42) + (point - extent.get_center()) * factor).round())
+	draw_rect(box, Color("101e30f5"))
+	draw_rect(box, Color("55748b"), false, 1)
+	var route_color := WorldView.FIELD_TINT if field_path else Color("ffe4a3")
+	draw_polyline(line, route_color, 2)
+	if factor > 6.0:
+		for point in line:
+			draw_rect(Rect2(point - Vector2(2, 2), Vector2(4, 4)), route_color)
+	for end in 2:
+		var tint := Color("78ffd4") if end == 0 else Color("deacff")
+		var label := "站口" if end == 0 else "仓库"
+		if field_path:
+			tint = WorldView.FIELD_TINT if end == 0 else Color("ffba57")
+			label = "集运" if end == 0 else "主场"
+		var pos := box.position + Vector2(11 + end * 42, 89)
+		draw_circle(line[0 if end == 0 else -1], 5.0, Color("19344c"))
+		draw_circle(line[0 if end == 0 else -1], 4.0, tint)
+		draw_circle(pos, 3.0, tint)
+		if _font:
+			draw_string(_font, pos + Vector2(6, 4), label,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 10, tint)
+
+
 func _draw() -> void:
 	if size.x <= 0.0 || size.y <= 0.0:
 		return
@@ -355,14 +454,26 @@ func _draw() -> void:
 		_draw_region_select()
 		return
 	if placing:
+		_draw_refinery_path()
 		var label := "点地面放置清扫机" if layout_prompt.is_empty() else layout_prompt
 		if layout_prompt.is_empty() and _feedback == "此处不能放置":
 			label = "此处不能放置，请重选"
-		_draw_action(Rect2(6, 6, 222, 22), label)
+		_draw_action(prompt_rect(), label, Color("743e36") if layout_warning else Color("1b343d"))
+		if not layout_detail.is_empty():
+			var box := detail_rect()
+			draw_rect(box, Color("111e31ee"))
+			draw_rect(box, Color("55748b"), false, 1)
+			if _font != null:
+				draw_string(_font, box.position + Vector2(0, 16), layout_detail,
+					HORIZONTAL_ALIGNMENT_CENTER, box.size.x, HUD_FONT, Color("ffdb91"))
 		if not layout_confirm.is_empty():
-			_draw_action(confirm_rect(), layout_confirm)
+			_draw_action(confirm_rect(), layout_confirm, Color("256a59") if not layout_detail.is_empty() else Color("1b343d"))
+			layout_confirm_drawn = true
 		_draw_action(cancel_rect(), "取消")
 		return
+	if not kelp.is_empty() and _water.has("tiles"):
+		draw_circle(kelp_mark, 11.0, Color("132c40"), false, 4)
+		draw_circle(kelp_mark, 11.0, Color("8affd5"), false, 2)
 	_draw_cargo()
 	_draw_action(workshop_rect(), _workshop_label)
 	_draw_materials()
@@ -373,6 +484,7 @@ func _draw() -> void:
 	if _water.get("form", 0) == 0:
 		_draw_upgrades()
 		_draw_buttons()
+	_draw_kelp()
 	_draw_region_banner()
 	if _stats_open:
 		_draw_stats_panel()
@@ -380,6 +492,14 @@ func _draw() -> void:
 
 func workshop_rect() -> Rect2:
 	return Rect2(96, 4, 63, 22)
+
+
+func prompt_rect() -> Rect2:
+	return Rect2(6, 6, 222, 22)
+
+
+func detail_rect() -> Rect2:
+	return Rect2(6, size.y - 30, 182, 24)
 
 
 func confirm_rect() -> Rect2:
@@ -390,13 +510,17 @@ func cancel_rect() -> Rect2:
 	return Rect2(size.x - 64, 6, 58, 22)
 
 
+func planet_rect() -> Rect2:
+	return Rect2(floorf(size.x * 0.5) - 93, floorf(size.y * 0.5) - 87, 53, 21)
+
+
 func _menu_rect(i: int) -> Rect2:
 	var offset := [-37, 12, 110, 61]
 	return Rect2(floorf(size.x * 0.5) + offset[i], floorf(size.y * 0.5) - 87, 46, 21)
 
 
-func _draw_action(rect: Rect2, label: String) -> void:
-	draw_rect(rect, Color("1b343d"))
+func _draw_action(rect: Rect2, label: String, fill := Color("1b343d")) -> void:
+	draw_rect(rect, fill)
 	draw_rect(rect, Color("65988d"), false, 1)
 	if _font != null:
 		draw_string(_font, rect.position + Vector2(0, 15), label, HORIZONTAL_ALIGNMENT_CENTER,
@@ -472,7 +596,16 @@ func region_labels(index: int) -> Array:
 	var status := "当前" if index == _region_current else ("可前往" if index <= _region_unlocked else "未解锁")
 	if _cargo_used and index <= _region_unlocked:
 		status = "取消" if destination == index + 1 else ("本区" if index == _region_current else "导航")
+	if can_return_to_dock() and index <= _region_unlocked:
+		if index == _region_current:
+			status = "返航" if water_path.is_empty() else "取消"
+		elif _water.wet_count > 0:
+			status = "先卸货"
 	return [title, "%02d %s" % [index + 1, status]]
+
+
+func can_return_to_dock() -> bool:
+	return _water.get("home", false) and (_water.wet_count > 0 or (_water.has("tiles") and _cargo_used == 0))
 
 
 ## 区域选择：五列四行，已解锁的可点，未解锁的灰掉
@@ -484,9 +617,10 @@ func _draw_region_select() -> void:
 	draw_rect(panel, Color(0.10, 0.12, 0.16, 0.96), true)
 	draw_rect(panel, Color(0.45, 0.62, 0.78), false, 1.0)
 	if _font != null:
-		draw_string(_font, panel.position + Vector2(8.0, 17.0), "载货导航" if _cargo_used else ("全部区域已清理" if finished else "选择区域"),
+		draw_string(_font, panel.position + Vector2(8.0, 17.0), "载货导航" if _cargo_used else ("末区闸口" if finished else "选择区域"),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_FONT, Color(0.92, 0.95, 0.98))
 
+	_draw_action(planet_rect(), "星球 >", Color("256a59"))
 	_draw_action(_menu_rect(0), "声 开" if feedback_options[0] else "声 关")
 	_draw_action(_menu_rect(1), "振 开" if feedback_options[1] else "振 关")
 	_draw_action(_menu_rect(2), "返回")
@@ -598,6 +732,61 @@ func upgrade_rect(kind: String) -> Rect2:
 	return Rect2(Vector2(x0 + float(idx) * (UPGRADE_SIZE.x + UPGRADE_GAP), y), UPGRADE_SIZE)
 
 
+## 海图只标出当前可采的一株；方向和距离是直线提示，不代替航道或自动驾驶。
+func kelp_rect() -> Rect2:
+	if _water.has("tiles") and _water.form != WorldState.Water.LAND:
+		return Rect2(size.x - 84, size.y - 33, 80, 24)
+	if not kelp.is_empty() and _water.get("form", 0) == 0 and _feedback.is_empty():
+		return survey_rect()
+	return Rect2()
+
+
+func _bearing(offset: Vector2) -> String:
+	return ["东", "东南", "南", "西南", "西", "西北", "北", "东北"][posmod(roundi(offset.angle() * 4.0 / PI), 8)]
+
+
+func _draw_kelp() -> void:
+	var box := kelp_rect()
+	if not box.has_area():
+		return
+	if kelp.is_empty():
+		_draw_action(box, "近海藻床 >")
+		return
+	var offset: Vector2 = kelp.target - _robot_pos
+	var distance := "%s %.1f格" % [_bearing(offset), offset.length()]
+	var label := "可采藻 >" if kelp.ready else ("藻床 >" if _water.has("tiles") else "藻床 · " + distance)
+	_draw_action(box, label, Color("226655") if kelp.ready else Color("23506c"))
+
+
+func survey_rect() -> Rect2:
+	return Rect2(4, 29, 155, 21)
+
+
+func _survey_active() -> bool:
+	return not survey.is_empty() and _feedback.is_empty() and _water.get("form", 0) == 0
+
+
+func _draw_survey() -> void:
+	var offset: Vector2 = survey.target - _robot_pos
+	var target := "%s %.1f格" % [_bearing(offset), offset.length()]
+	var label := "勘测 %d/2 · %s >" % [survey.stage + 1, "到达，点此" if survey.ready else target]
+	_draw_action(survey_rect(), label, Color("226655") if survey.ready else Color("23506c"))
+	# 仅标注真实位置，不把直线提示伪装成绕障路径。
+	if Rect2(86, 59, size.x - 156, size.y - 100).has_point(survey_mark):
+		draw_circle(survey_mark, 10.0, Color("132c40"), false, 4)
+		draw_circle(survey_mark, 10.0, Color("8affd5"), false, 2)
+
+
+## 新档教学复用地名计时与货舱提示栏；不要同时遮住工坊、水域提示与场地名称。
+func cargo_hint() -> String:
+	if not _feedback.is_empty():
+		return _feedback
+	if not kelp.is_empty() and _water.has("tiles") and water_path.is_empty() and _water.hint.is_empty():
+		var offset: Vector2 = kelp.target - _robot_pos
+		return "点右下角查看采收" if kelp.ready else "藻床 · %s %.1f 格" % [_bearing(offset), offset.length()]
+	return _banner_sub if _banner_guide and is_banner_playing() else _hint
+
+
 func _draw_cargo() -> void:
 	if _panel_tex != null:
 		draw_texture_rect(_panel_tex, Rect2(PANEL_ORIGIN, Vector2(86.0, 24.0)), false)
@@ -616,8 +805,13 @@ func _draw_cargo() -> void:
 		("%d/%d" % [_cargo_used, _cargo_capacity]) + ("+" if _temp_capacity > 0 else ""),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_FONT, Color(0.94, 0.96, 0.99))
 
+	if _survey_active():
+		_draw_survey()
+		return
+	if not kelp.is_empty() and kelp_rect() == survey_rect():
+		return
 	# 提示：带底板，压在浅色地面上也看得清
-	var tip := _feedback if not _feedback.is_empty() else _hint
+	var tip := cargo_hint()
 	if not tip.is_empty():
 		var tip_pos := PANEL_ORIGIN + Vector2(0.0, 30.0)
 		var tip_size := _font.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
@@ -649,15 +843,21 @@ func _draw_materials() -> void:
 			x += _font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 8.0
 
 
+## 只提示原生废品已清；污染尾差、生态质量与全星目标仍由各自的真实读数判定。
+func native_status() -> String:
+	if _waste_initial > 0 and _waste_remaining == 0:
+		return "陆地原废已清"
+	var scope := "陆地" if _water.get("home", false) else "清理"
+	return "%s %d%%  剩 %d 件" % [scope, floori(_restoration * 100.0), _waste_remaining]
+
+
 func _draw_status() -> void:
 	if _font == null:
 		return
-	var text := "恢复 %d%%  剩 %d 件" % [int(round(_restoration * 100.0)), _waste_remaining]
+	var text := native_status()
 	if _water.get("form", 0) > 0:
 		text = _water.area + (" · 潜航" if _water.form == 2 else " · 浮航")
 		_level_name = "水域剩 %d 件" % _water.remaining if _water.home else "水面航行"
-	elif _water.get("home", false):
-		text = "陆地 %d%%  剩 %d 件" % [int(round(_restoration * 100.0)), _waste_remaining]
 	var w := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	var plate := Rect2(size.x - w - 12.0, 5.0, w + 8.0, 16.0)
 	draw_rect(plate, Color(0.08, 0.10, 0.14, 0.80), true)
@@ -715,19 +915,16 @@ func _draw_minimap() -> void:
 	var origin := Vector2(size.x - MINIMAP_SIZE - MINIMAP_MARGIN, 40.0)
 	draw_rect(Rect2(origin, Vector2(MINIMAP_SIZE, MINIMAP_SIZE)), Color(0.06, 0.08, 0.11, 0.82), true)
 
-	if _water.get("home", false) and _robot_pos.x < 1:
-		var k := MINIMAP_SIZE / 54.0
-		var dock := origin + Vector2(49, 25) * k
-		var lake := dock + Vector2(_water.lake_x, -14) * k
-		draw_rect(Rect2(origin + Vector2(1, 2) * k, Vector2(16, 48) * k), Color("254575"))
-		draw_rect(Rect2(origin + Vector2(17, 2) * k, Vector2(7, 48) * k), Color("287b98"))
-		draw_line(dock, dock + Vector2(-26, 0) * k, Color("419eae"), 5)
-		draw_line(lake, lake + Vector2(0, 14) * k, Color("419eae"), 4)
-		draw_circle(lake, 7, Color("419eae"))
-		for row in _water.finds:
-			draw_circle(dock + (row.position - Vector2(0, 26.5)) * k, 1.2, Color("ffcd6a"))
-		draw_rect(Rect2(dock + Vector2(0,-2), Vector2(4,4)), Color("9affcc"))
-		draw_circle(dock + (_robot_pos - Vector2(0, 26.5)) * k, 2, Color.WHITE)
+	if _water.has("tiles"):
+		_chart.paint(self, origin, MINIMAP_SIZE, _water, _robot_pos, water_path)
+		if not _skimmer.is_empty():
+			var craft := origin + _chart.project(_skimmer.position, MINIMAP_SIZE)
+			draw_rect(Rect2(craft - Vector2(3, 3), Vector2(6, 6)), Color("11233f"), false, 2)
+			draw_rect(Rect2(craft - Vector2(3, 3), Vector2(6, 6)), Color("ff9c6a"), false, 1)
+		if not kelp.is_empty():
+			var pin := origin + _chart.project(kelp.target, MINIMAP_SIZE)
+			draw_circle(pin, 3.2, Color("132c40"), false, 2)
+			draw_circle(pin, 3.2, Color("8affd5"), false, 1)
 		return
 	# 地形底色：32×32 混色缩略图，颜色直接由该块的地形占比算出
 	if not _terrain_mini.is_empty():
@@ -776,12 +973,28 @@ func _draw_minimap() -> void:
 		draw_rect(Rect2(origin + dp * scale - Vector2(1.0, 1.0), Vector2(2.0, 2.0)),
 			Color(0.62, 0.84, 1.0), true)
 
+	if _water.get("home", false):
+		var dock := origin + WorldState.Water.SHORE * scale
+		draw_rect(Rect2(dock - Vector2(1.5, 1.5), Vector2(3, 3)), Color("9affcc"))
+	if not _auxiliary.is_empty():
+		var marker := Rect2(origin + _auxiliary.position * scale - Vector2(2, 2), Vector2(4, 4))
+		draw_rect(marker.grow(1), Color("102538"))
+		draw_rect(marker, Color("7fd9ff"))
+	if not _field_station.is_empty():
+		var center: Vector2 = (origin + _field_station.position * scale).round()
+		draw_circle(center, 3, Color("102538"))
+		draw_circle(center, 2, WorldView.FIELD_TINT)
 	for row in _facilities:
 		var f: Dictionary = row
 		var fp: Vector2 = f.get("position", Vector2.ZERO)
 		var box := Rect2(origin + fp * scale - Vector2(2.5, 2.5), Vector2(5.0, 5.0))
 		draw_rect(box.grow(1.5), Color(0.20, 0.14, 0.06, 0.75), true)
 		draw_rect(box, Color(1.0, 0.72, 0.30), true)
+
+	if _survey_active():
+		var pin: Vector2 = origin + survey.target * scale
+		draw_circle(pin, 3.8, Color("132c40"), false, 3)
+		draw_circle(pin, 3.8, Color("8affd5"), false, 1.5)
 
 	draw_rect(Rect2(origin + _robot_pos * scale - Vector2(1.5, 1.5), Vector2(3.0, 3.0)),
 		Color(1.0, 1.0, 1.0), true)
@@ -791,6 +1004,8 @@ func _draw_buttons() -> void:
 	var btn_tex: Texture2D = _btn_ready if _can_unload else _btn_blocked
 	if btn_tex != null:
 		draw_texture_rect(btn_tex, Rect2(size - BUTTON_SIZE - Vector2(BUTTON_MARGIN, BUTTON_MARGIN), BUTTON_SIZE), false)
+	if _field_near and _can_unload:
+		draw_rect(button_rect().grow(1), WorldView.FIELD_TINT, false, 1)
 
 	if _font == null:
 		return
@@ -835,6 +1050,9 @@ func craft_rect() -> Rect2:
 func try_tap(local_pos: Vector2) -> bool:
 	# 区域选择面板打开时，其它按钮全部让位
 	if _region_open:
+		if planet_rect().has_point(local_pos):
+			planet_requested.emit()
+			return true
 		if _menu_rect(3).has_point(local_pos):
 			slots_requested.emit()
 			return true
@@ -852,6 +1070,12 @@ func try_tap(local_pos: Vector2) -> bool:
 		return true
 	if Rect2(PANEL_ORIGIN, Vector2(86, 24)).has_point(local_pos):
 		cargo_requested.emit()
+		return true
+	if kelp_rect().has_point(local_pos):
+		kelp_requested.emit()
+		return true
+	if _survey_active() and survey_rect().has_point(local_pos):
+		survey_requested.emit()
 		return true
 	if workshop_rect().has_point(local_pos):
 		workshop_requested.emit()

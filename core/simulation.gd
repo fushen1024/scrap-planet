@@ -57,6 +57,13 @@ const UPGRADE_MAX_LEVEL := Rules.UPGRADE_MAX_LEVEL
 const RECIPE_SWEEPER := Rules.RECIPE_SWEEPER
 
 var state := WorldState.new()
+# 邻区副本只保留当地已装标记，不持有全局治理、历史、库存或报价。
+var _preview_level := 0
+var _preview_filter := false
+var _preview_harvester := {}
+var _preview_refinery := {}
+var _preview_auxiliary := {}
+var _preview_field_station := {}
 var map := TestMap.new()
 
 var _move_input := Vector2.ZERO
@@ -92,6 +99,9 @@ var _velocity := Vector2.ZERO
 
 
 const Auto := preload("res://data/automation_rules.gd")
+const OfflinePolicy := preload("res://systems/progress/offline_policy.gd")
+const OFFLINE_SLICE := 32
+const Construction := preload("res://core/base_construction.gd")
 var _land := {}
 var _device_grid := AStarGrid2D.new()
 const Recycling := preload("res://core/recycling.gd")
@@ -99,18 +109,26 @@ const IndustryRules := preload("res://data/industry_rules.gd")
 
 
 func setup(world_config: Dictionary) -> void:
+	_preview_level = 0
 	_regions = {}
-	_remote = RemoteBases.new(get_script())
 	_freight = Freight.new()
 	_endpoints.clear()
 	var fresh := WorldState.new()
 	fresh.setup(world_config)
+	_remote = RemoteBases.new(get_script(), fresh.world_seed)
 	unlocked_level = fresh.level_id
 	_activate(fresh, world_config)
 
 
-func _activate(candidate: WorldState, world_config: Dictionary) -> void:
+func _activate(candidate: WorldState, world_config: Dictionary, ecology_bound := false) -> void:
 	state = candidate
+	if not _preview_level:
+		state.merchants.bind_active(state)
+		state.power.bind_active(state)
+		state.ports.bind_active(state)
+		state.auxiliary.bind_active(state)
+		state.field_station.bind_active(state)
+		state.skimmer.bind_active(state)
 	_parked.clear()
 	for region in _regions.values():
 		for resident in region.get("residents", []):
@@ -134,6 +152,9 @@ func _activate(candidate: WorldState, world_config: Dictionary) -> void:
 	_land.clear()
 	_slippery = bool(world_config.get("slippery", false))
 	_velocity = Vector2.ZERO
+	# Codec 和独立预览已按最终区域重新绑定，不重复洪泛搜索整张地图。
+	if not ecology_bound:
+		state.ecology.bind_active(state)
 
 
 ## 地块只保存本区变化，材料、升级全局共享，驻留清扫机随区域保存。
@@ -142,6 +163,10 @@ func load_level(world_config: Dictionary, debug_jump := false) -> Dictionary:
 
 
 func _change_level(world_config: Dictionary, debug_jump: bool, landing: Vector2) -> Dictionary:
+	# 选区、越界和远区必须属于同一世界；在切换共享水域状态前拒绝错配。
+	if world_config.get("world_seed", ConfigLoader.DEFAULT_WORLD_SEED) != state.world_seed \
+			or world_config.get("generator_version", WorldState.GENERATOR_VERSION) != state.generator_version:
+		return _fail(ERR_INVALID_PAYLOAD)
 	var id := int(world_config.get("level_id", 0))
 	if id < 1 or id == state.level_id or world_config.get("facilities", []).is_empty():
 		return _fail(ERR_INVALID_PAYLOAD)
@@ -162,8 +187,22 @@ func _change_level(world_config: Dictionary, debug_jump: bool, landing: Vector2)
 		next.cargo = state.cargo.duplicate()
 	next.tick = state.tick
 	next.industry = state.industry
+	next.merchants = state.merchants
+	next.power = state.power
+	next.remediation = state.remediation
+	next.planet = state.planet
+	next.journal = state.journal
+	next.recovery = state.recovery
+	next.harvesters = state.harvesters
+	next.kelp_farm = state.kelp_farm
+	next.refineries = state.refineries
+	next.auxiliary = state.auxiliary
+	next.field_station = state.field_station
+	next.ports = state.ports
+	next.ecology = state.ecology
 	next.water = state.water
 	next.water.bind_map(world_config)
+	next.skimmer = state.skimmer
 	next.materials = state.materials.duplicate()
 	next.upgrades = state.upgrades.duplicate()
 	next.hp = state.hp
@@ -192,8 +231,18 @@ func _change_level(world_config: Dictionary, debug_jump: bool, landing: Vector2)
 
 
 ## 仅在线路变更、读档和换区时唤醒两端。停运的末班车保留收货区直至交付。
+func _active_endpoints() -> Array:
+	var endpoints := _freight.needed()
+	for key in state.auxiliary.connected_levels() + state.field_station.connected_levels():
+		if key != str(state.level_id) and key not in endpoints:
+			endpoints.append(key)
+	if state.ports.needs_home() and "1" not in endpoints:
+		endpoints.append("1")
+	return endpoints
+
+
 func _sync_endpoints() -> void:
-	_endpoints = _freight.needed()
+	_endpoints = _active_endpoints()
 	for key in _endpoints:
 		if key != str(state.level_id) and not _remote.ensure(key, _regions):
 			push_error("缺少已校验的运输区域 " + key)
@@ -228,6 +277,14 @@ func is_gate_active() -> bool:
 # ================================================================ 入口 1：submit
 
 func submit(command: Dictionary) -> Dictionary:
+	# 只消费本次成功回执。来自行业等子系统的事件不经过 _ok，也不应重复进入逐步队列。
+	var result := _submit(command)
+	if result.ok and not _preview_level and not result.events.is_empty():
+		state.journal.observe(state, _regions, _remote.running, result.events)
+	return result
+
+
+func _submit(command: Dictionary) -> Dictionary:
 	if not (command.get("type") is String or command.get("type") is StringName) or not command.get("payload", {}) is Dictionary:
 		return _fail(ERR_INVALID_PAYLOAD)
 
@@ -236,6 +293,58 @@ func submit(command: Dictionary) -> Dictionary:
 	var emitted: Array = []
 
 	match type:
+		&"skimmer":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return state.skimmer.command(state, map, payload)
+		&"field_station":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			var result := state.field_station.command(state, map, payload)
+			if result.ok and payload.get("action") in ["build", "remove"]:
+				_sync_endpoints()
+			return result
+		&"auxiliary":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			var result := state.auxiliary.command(state, map, payload)
+			if result.ok and payload.get("action") in ["connect", "remove"]:
+				_sync_endpoints()
+			return result
+		&"sorting":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			var sorted := state.ports.command(state, map, payload)
+			if sorted.ok:
+				_sync_endpoints()
+			return sorted
+		&"build_refinery", &"connect_refinery", &"disconnect_refinery", &"collect_refinery", &"set_refinery":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			match type:
+				&"build_refinery":
+					return state.refineries.build(state, map, payload)
+				&"connect_refinery":
+					return state.refineries.connect_line(state, map, payload)
+				&"disconnect_refinery":
+					return state.refineries.disconnect_line(state, payload)
+				&"collect_refinery":
+					return state.refineries.collect(state, payload)
+			return state.refineries.configure(state, payload)
+		&"install_harvester", &"set_harvester":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			if type == &"install_harvester":
+				return state.harvesters.install(state, payload)
+			return state.harvesters.configure(state, payload)
+		&"survey_recovery":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return state.recovery.visit(state, _regions, _remote.running, map, payload, _freight.snapshot())
+		&"set_guide":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return state.journal.set_guide(state, payload)
 		&"freight":
 			return _route_freight(payload)
 		CMD_SET_MOVE_INPUT:
@@ -261,15 +370,62 @@ func submit(command: Dictionary) -> Dictionary:
 			return state.industry.collect(state, payload)
 		&"manufacture":
 			return state.industry.manufacture(state, payload)
+		&"upgrade_workbench":
+			return _track_change(state.industry.upgrade_workbench(state, payload))
 		&"trade":
 			return state.industry.trade(state, payload)
-		&"blueprint", &"depot", &"connect_depot", &"device":
+		&"merchant_sale":
+			if _preview_level and payload.get("id") == "kelp_biomass":
+				return _fail(ERR_INVALID_COMMAND)
+			return state.merchants.sell(state, payload)
+		&"merchant_buy":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return state.merchants.buy(state, payload)
+		&"merchant_order":
+			return state.merchants.fulfill(state, payload)
+		&"set_auto_sale":
+			return state.merchants.set_auto_sale(state, payload)
+		&"install_kelp_farm", &"set_kelp_farm":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			if type == &"install_kelp_farm":
+				return state.kelp_farm.install(state, payload)
+			return state.kelp_farm.configure(state, payload)
+		&"harvest_kelp":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return _track_change(state.ecology.harvest_kelp(state, map, payload))
+		&"buy_specimen", &"refine_fiber":
+			return state.ecology.command(state, type, payload)
+		&"introduce_species", &"harvest_fiber":
+			return _track_change(state.ecology.command(state, type, payload))
+		&"install_filter":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return _track_change(state.remediation.install(state, payload))
+		&"power_install":
+			return _track_change(state.power.install(state, payload))
+		&"set_power":
+			return _track_change(state.power.set_enabled(state, payload))
+		&"set_biomass_fuel":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return state.power.set_biomass_fuel(state, payload)
+		&"blueprint", &"depot", &"connect_depot", &"move_depot", &"move_facility", &"device":
 			return _automation_command(type, payload)
 		CMD_UPGRADE:
 			return _do_upgrade(payload)
 
 		_:
 			return _fail(ERR_INVALID_COMMAND)
+
+
+## 成功命令的事件只通过原回执交付；不能再压入逐步事件队列。
+func _track_change(result: Dictionary) -> Dictionary:
+	if result.ok and not _preview_level:
+		result.events.append_array(state.planet.advance(state, _regions, _remote.running, result.events))
+	return result
 
 
 func _automation_command(kind: StringName, payload: Dictionary) -> Dictionary:
@@ -282,11 +438,30 @@ func _automation_command(kind: StringName, payload: Dictionary) -> Dictionary:
 				error = state.logistics.build(state, map, payload.position)
 		&"connect_depot":
 			error = state.logistics.connect_depot(state, map, payload)
+		&"move_depot":
+			error = state.logistics.move_depot(state, map, payload)
+		&"move_facility":
+			error = Construction.move_facility(state, map, payload)
+			if error.is_empty():
+				_retarget_base()
 		&"device":
 			error = _configure_device(payload)
 	if not error.is_empty():
 		return _fail(error)
 	return _ok([{"type": &"automation_changed", "tick": state.tick, "payload": {"kind": kind}}])
+
+
+func _retarget_base() -> void:
+	_land.clear()
+	if _gate_active:
+		_gate_pos = _first_facility().pos + Vector2(3, 0)
+		_gate_inside = false
+	# 返航路径以固定键 @home 缓存。只失效旧的返航路线，不重置载货、采集进度与废品预约。
+	for device in state.devices.values():
+		if device.path_target == "@home" or device.mode == "return":
+			device.path = []
+			device.path_target = ""
+			device.stuck_ticks = 0
 
 
 func _accessible(pos: Vector2) -> bool:
@@ -519,6 +694,8 @@ func _do_unload(payload: Dictionary) -> Dictionary:
 # ================================================================ 入口 2：advance_to
 
 func advance_to(target_tick: int) -> Array:
+	# 不越过快照、电网和生境共用的可恢复步号上限。
+	target_tick = mini(target_tick, WorldState.MAX_TICK)
 	if target_tick <= state.tick:
 		return []
 
@@ -536,25 +713,155 @@ func _step_once() -> void:
 	if state.robot.pos != before:
 		_cross_road(before)
 	_step_pickup()
+	if not _step_automation():
+		push_error("自动化调度失败 tick=%d" % state.tick)
+	_step_buffs_and_level()
+
+
+## 在线和离线共用完全相同的自动系统。玩家运动/吸附在此前，玩家专属效果在此后。
+func _step_automation(first_event := 0, offline := false) -> bool:
 	_step_devices()
 	_remote.step_devices(state, _pending_events)
+	# 玩家已先尝试拾取；水面机每步只由全局真实航图调度一次，再采样水质。
+	if not _preview_level and not state.skimmer.step(state, _pending_events):
+		return false
+	# 栖地采样包含驻留机本步清理。远区休眠不能停表，也不能另开一份种群。
+	if not state.ecology.advance(state, _remote.running):
+		return false
 	if not _endpoints.is_empty():
 		var first := _pending_events.size()
 		_freight.step(state, _remote.running, _pending_events)
 		if _pending_events.size() != first:
-			_endpoints = _freight.needed()
+			_endpoints = _active_endpoints()
+	if not _step_industry():
+		return false
+	# 全星球共用一个销售窗口。先完成本步制造和物流，再按可用量卖出。
+	if state.tick % WorldState.Merchants.AUTO_TICKS == 0:
+		_pending_events.append_array(state.merchants.step_auto(state))
+	# 在线包含本步玩家拾取，离线只看当前切片内本步新增的事件。
+	if not _preview_level:
+		_pending_events.append_array(state.planet.advance(state, _regions, _remote.running, _pending_events, first_event))
+		if _pending_events.size() > first_event:
+			state.journal.observe(state, _regions, _remote.running, _pending_events, first_event, offline)
+	return true
+
+
+## 仅供离线事务持有的候选副本使用。失败整份丢弃，事件按小片移交，不保留 12 小时的日志。
+func _advance_automation(first: int, last: int) -> Dictionary:
+	if first != state.tick or last <= first or last - first > OFFLINE_SLICE \
+			or last > WorldState.MAX_TICK or not _pending_events.is_empty():
+		return {"ok": false, "code": &"invalid_interval"}
+	for tick in range(first + 1, last + 1):
+		state.tick = tick
+		if not _step_automation(_pending_events.size(), true):
+			return {"ok": false, "code": &"automation_failed"}
+		# 已激活的限时处理倍率在本步加工后到期。不新增或拾取道具，不修机、不进闸。
+		state.age_pickups()
+		state.age_buffs()
+	return {"ok": true, "tick": state.tick, "events": _drain_pending()}
+
+
+## 只在确实没有逐步工作时快进。若有自动销售规则，最多到下一次交易；成交可能
+## 释放成品仓位或消耗原料，下一片必须重新判定。任何不能证明的情况均回到逐步内核。
+func _automation_idle_until(limit: int) -> int:
+	var now := state.tick
+	if limit <= now or limit > WorldState.MAX_TICK or limit - now > OfflinePolicy.MAX_SECONDS * STEPS_PER_SECOND \
+			or not _pending_events.is_empty() \
+			or not state.devices.is_empty() or not _endpoints.is_empty() or not state.pickups.is_empty() \
+			or not state.logistics.depots.is_empty() or state.ports.needs_home() \
+			or not _remote.can_idle_skip(_regions):
+		return now
+	for id in state.active_buffs:
+		if not state.buff_defs.get(id, {}).get("until_event", false):
+			return now
 	for f in state.facilities.values():
-		var produced := Recycling.step(state, f)
+		if not f.input.is_empty() or not f.job.is_empty():
+			return now
+	var wet: Dictionary = state.water.station
+	# 只为已证成的整批堵塞放宽空输入条件。任何仍在制、会变的增益、可能清出成品的实体线路都走逐步。
+	if not wet.job.is_empty() or (not wet.input.is_empty() and
+			(not state.active_buffs.is_empty() or not state.water.skimmer_station_stalled(state))) \
+			or not state.industry.production.can_idle_skip(state) or not state.ecology.can_idle_skip(state) \
+			or not state.refineries.can_idle_skip() or not state.auxiliary.can_idle_skip(state) \
+			or not state.field_station.can_idle_skip(state) \
+			or not state.skimmer.can_idle_skip(state):
+		return now
+	if not state.merchants.trade_snapshot(now).rules.is_empty():
+		var interval := WorldState.Merchants.AUTO_TICKS
+		return mini(limit, now + interval - now % interval)
+	return limit
+
+
+func _advance_idle(first: int, last: int) -> Dictionary:
+	if first != state.tick or last <= first or _automation_idle_until(last) != last:
+		return {"ok": false, "code": &"not_idle"}
+	state.tick = last
+	if not state.ecology.skip_idle(state, last - first) or not state.power.advance_idle(state, first) \
+			or not state.skimmer.advance_idle(state, first):
+		return {"ok": false, "code": &"idle_clock_failed"}
+	if last % WorldState.Merchants.AUTO_TICKS == 0:
+		_pending_events.append_array(state.merchants.step_auto(state))
+		if not _preview_level and not _pending_events.is_empty():
+			state.journal.observe(state, _regions, _remote.running, _pending_events, 0, true)
+	return {"ok": true, "tick": last, "events": _drain_pending()}
+
+
+## 先锁住真实用料和仓位，再给全星球调度一次。制造的有机原料预留优先于新启炉。
+func _step_industry() -> bool:
+	var local := []
+	for f in state.facilities.values():
+		if Recycling.prepare(state, f):
+			local.append(f)
+	var wet := state.water.prepare(state)
+	var remote := _remote.prepare(state, _regions, _endpoints)
+	var automatic := state.industry.production.prepare(state)
+	var lines := local.size() + int(wet) + remote + int(automatic)
+	# 两岸采收共查一次真实生境；独立计数，不能挤占普通线的数量上限。
+	var cutting := state.harvesters.prepare(state)
+	if cutting < 0:
+		return false
+	# 先锁住制造图纸，再按区序扣除精炼原料。本步新采的纤维不追领工作量。
+	var refining := state.refineries.prepare(state)
+	if refining < 0:
+		return false
+	var auxiliary := 0 if _preview_level else state.auxiliary.prepare(state)
+	if auxiliary < 0:
+		return false
+	var marine := state.kelp_farm.prepare(state)
+	if marine < 0:
+		return false
+	var dispatch := state.power.step(state, lines, cutting, refining, auxiliary, marine)
+	if not dispatch.ok:
+		return false
+	var work_units: int = dispatch.work_units
+	for f in local:
+		var produced := Recycling.consume(state, f, work_units)
 		if not produced.is_empty():
 			_pending_events.append({"type": &"batch_completed", "tick": state.tick,
 				"payload": {"facility_id": f.id, "materials": produced}})
-	state.water.step(state, _pending_events)
-	state.logistics.step(state, _pending_events)
-	_remote.step(state, _regions, _pending_events, _endpoints)
-	var finished := state.industry.production.step(state)
-	if not finished.is_empty():
-		_pending_events.append({"type": &"auto_finished", "tick": state.tick, "payload": finished})
-	_step_buffs_and_level()
+	if wet:
+		state.water.consume(state, _pending_events, work_units)
+	# 物流不受断电影响。刚入库的材料从下一次调度起可用于新批次，不能追领本步工作量。
+	state.logistics.step(state, _pending_events, state.ports.managed(state.level_id))
+	_remote.consume(state, _regions, _pending_events, work_units, _endpoints)
+	# 普通处理场先实际出料；全局水站和实体分拣每步各由主世界调度一次。
+	if not _preview_level and not state.ports.step(state, _remote.running, _pending_events):
+		return false
+	if automatic:
+		var finished := state.industry.production.consume(state, work_units)
+		if not finished.is_empty():
+			_pending_events.append({"type": &"auto_finished", "tick": state.tick, "payload": finished})
+	# 断电只停加工，不截断独立货线上的在途树脂。
+	if not state.refineries.consume(state, work_units, _pending_events) \
+			or (not _preview_level and not state.auxiliary.consume(state, work_units, _pending_events)):
+		return false
+	if not _preview_level and not state.auxiliary.transport(state, _remote.running, _pending_events):
+		return false
+	# 末端交货晚于本步开工与辅台分料，下一步起普通场才能使用新货。
+	if not _preview_level and not state.field_station.transport(state, _remote.running, _pending_events):
+		return false
+	return state.harvesters.consume(state, work_units, _pending_events) \
+		and state.kelp_farm.consume(state, work_units, _pending_events)
 
 
 func _can_drive(point: Vector2, radius: float) -> bool:
@@ -586,7 +893,8 @@ func _cross_road(before: Vector2) -> void:
 	var direction := _move_input
 	var velocity := _velocity
 	var timer := _buff_timer
-	var result := _change_level(ConfigLoader.load_level_config(road.target - 1), false, landing)
+	var cfg := ConfigLoader.load_level_config(road.target - 1, state.world_seed)
+	var result := _change_level(cfg, false, landing)
 	if not result.ok:
 		state.robot.pos = before
 		state.water.hint = "邻区载入失败"
@@ -1265,8 +1573,38 @@ func _directions(goal: int) -> Dictionary:
 	return {"goal": goal, "hops": hops, "path": path}
 
 
+func _kelp_view() -> Dictionary:
+	if _preview_level:
+		return {}
+	var data := state.ecology.kelp_view(state, map)
+	if not data.is_empty():
+		data["sale_offer"] = state.merchants.kelp_offer(state)
+		data["farm"] = state.kelp_farm.view(state)
+	return data
+
+
+func _ecology_view() -> Dictionary:
+	var data := state.ecology.view(state)
+	data["remediation"] = {} if _preview_level else state.remediation.view(state)
+	data["harvesters"] = {} if _preview_level else state.harvesters.view(state)
+	if not _preview_level and not data.west_water.is_empty():
+		data.west_water["kelp"] = _kelp_view()
+	return data
+
+
+const ReturnStatus := preload("res://systems/progress/return_status.gd")
+
+
 func query(view_filter: Dictionary = {}) -> Dictionary:
 	var kind := StringName(view_filter.get("kind", &"collection"))
+	if kind == &"return_status":
+		if _preview_level or state.robot.is_empty():
+			return {}
+		return {"rows": ReturnStatus.collect(state, _remote.running, _freight.view(state, _remote.running).lines)}
+	if kind == &"water_route":
+		if state.robot.is_empty():
+			return {}
+		return state.water.route_to_station(map, state.robot.pos, state.robot.get("radius", 0.4))
 	if kind == &"directions":
 		var goal = view_filter.get("id")
 		return _directions(goal) if goal is int and not state.facilities.is_empty() else {}
@@ -1285,17 +1623,38 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 		var id = view_filter.get("id")
 		for road in state.water.roads:
 			if road.target == id and id <= unlocked_level:
-				var cfg := ConfigLoader.load_level_config(id - 1)
+				var cfg := ConfigLoader.load_level_config(id - 1, state.world_seed)
 				var copy := Simulation.new()
-				copy.setup(cfg)
+				copy._preview_level = id
+				copy._preview_filter = state.remediation.installed_for(id)
+				copy._preview_harvester = state.harvesters.marker(state, id).duplicate()
+				copy._preview_refinery = state.refineries.marker(state, id).duplicate(true)
+				copy._preview_field_station = state.field_station.marker(state, id).duplicate(true)
+				copy._preview_auxiliary = state.auxiliary.marker(state, id).duplicate(true)
+				copy.state.setup(cfg)
 				copy.unlocked_level = unlocked_level
 				copy.state.tick = state.tick
+				# 邻区预览只复制等级，不能把玩家的全局工业账交给副本。
+				copy.state.industry.bench_level = state.industry.bench_level
 				var key := str(id)
 				var row: Dictionary = _remote.running[key].region_save() if _remote.running.has(key) else _regions.get(key, {})
 				if not row.is_empty() and not SaveCodec.apply_region(copy.state, row, false, false, cfg):
 					return {}
+				# 只复制邻区自身的种群及西岸的真实水况，不交出苗库或水站库存。
+				var eco := state.ecology.snapshot()
+				var preview := {"version": eco.version, "stock": {}, "plots": {}}
+				if eco.plots.has(key):
+					preview.plots[key] = eco.plots[key]
 				if copy.state.water.active:
+					copy.state.water.equipment = state.water.equipment
 					copy.state.water.taken = state.water.taken.duplicate()
+					if eco.plots.has("west_water"):
+						preview.plots["west_water"] = eco.plots["west_water"]
+				# 即便没有投种，也要按应用区域记录后的真实地表和当前步重新采样。
+				if not copy.state.ecology.restore(copy.state, preview, WorldState.SCHEMA_VERSION, {}):
+					return {}
+				copy._remote = RemoteBases.new(get_script(), copy.state.world_seed)
+				copy._activate(copy.state, cfg, true)
 				return {"simulation": copy, "config": cfg}
 		return {}
 	if kind == &"zone":
@@ -1304,6 +1663,19 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 		if device.is_empty() or not point is Vector2 or not point.is_finite() or not map.can_stand(point, 0.4) or not _accessible(point):
 			return {}
 		return {"position": point, "radius": Auto.RANGES[device.grade]}
+	if kind == &"relocation":
+		var point = view_filter.get("position")
+		var target = view_filter.get("target")
+		if not (target is String or target is StringName):
+			return {}
+		var index = view_filter.get("index", 0 if target == "facility" else null)
+		if not point is Vector2 or not index is int or state.facilities.is_empty():
+			return {}
+		if target == "facility" and index == 0:
+			return Construction.quote(state, map, point)
+		if target == "depot":
+			return state.logistics.relocation(state, map, index, point)
+		return {}
 	if kind == &"placement":
 		var point = view_filter.get("position")
 		if point is Vector2:
@@ -1312,8 +1684,96 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 	if kind == &"route":
 		var index = view_filter.get("index")
 		return state.logistics.quote(state, map, index) if index is int else {}
+	if kind == &"habitat_sites":
+		# 布景初始化时按需取得副本，不把大批地形锚点放入逐帧视图。
+		return {"land": state.ecology.descriptor(state), "water": state.ecology.descriptor(state, true)}
+	if kind == &"skimmer":
+		return {} if _preview_level else state.skimmer.view(state)
+	if kind == &"skimmer_quote":
+		var request = view_filter.get("request")
+		return {} if _preview_level or not request is Dictionary else state.skimmer.quote(state, map, request)
+	if kind == &"field_station":
+		return {} if _preview_level else state.field_station.view(state)
+	if kind == &"field_station_quote":
+		var request = view_filter.get("request")
+		return {} if _preview_level or not request is Dictionary else state.field_station.quote(state, map, request)
+	if kind == &"auxiliary":
+		return {} if _preview_level else state.auxiliary.view(state)
+	if kind == &"auxiliary_quote":
+		var request = view_filter.get("request")
+		return {} if _preview_level or not request is Dictionary else state.auxiliary.quote(state, map, request)
+	if kind == &"sorting":
+		return {} if _preview_level else state.ports.view(state, _remote.running)
+	if kind == &"sorting_quote":
+		var request = view_filter.get("request")
+		return {} if _preview_level or not request is Dictionary else state.ports.quote(state, map, request)
+	if kind == &"refinery":
+		return {} if _preview_level else state.refineries.view(state, map)
+	if kind == &"refinery_build_quote":
+		return {} if _preview_level else state.refineries.build_quote(state, map, view_filter.get("position"), view_filter.get("kit"))
+	if kind == &"refinery_route":
+		return {} if _preview_level else state.refineries.route_quote(state, map, view_filter.get("index"))
+	if kind == &"harvesters":
+		return {} if _preview_level else state.harvesters.view(state)
+	if kind == &"recovery_order":
+		return {} if _preview_level else state.recovery.view(state, _regions, _remote.running, map, _freight.snapshot())
+	if kind == &"guide":
+		return {} if _preview_level else state.journal.guide(state)
+	if kind == &"journal":
+		return {} if _preview_level else state.journal.view(state, not _parked.is_empty())
+	if kind == &"planet_archive":
+		# 只读既有首通记录，启动时不为了查历史而生成全部地图。
+		return {} if _preview_level else state.planet.snapshot().archive
+	if kind == &"planet":
+		return {} if _preview_level else state.planet.view(state, _regions, _remote.running)
+	if kind == &"remediation":
+		return {} if _preview_level else state.remediation.view(state)
+	if kind == &"remediation_quote":
+		return {} if _preview_level else state.remediation.quote(state, {"filter": view_filter.get("filter")})
+	if kind == &"kelp_farm":
+		return {} if _preview_level else state.kelp_farm.view(state)
+	if kind == &"kelp":
+		return _kelp_view()
+	if kind == &"ecology":
+		return _ecology_view()
+	if kind == &"power":
+		return state.power.view(state)
+	if kind == &"merchants":
+		return state.merchants.view(state, is_same(view_filter.get("trade_quotes"), true))
+	if kind == &"workbench_quote":
+		return state.industry.workbench_quote(state, {"kit": view_filter.get("kit")})
+	if kind == &"merchant_quote":
+		return state.merchants.quote(state, view_filter)
+	if kind == &"merchant_buy_quote":
+		return {} if _preview_level else state.merchants.buy_quote(state, view_filter)
+	if kind == &"merchant_order_quote":
+		return state.merchants.order_quote(state, view_filter)
 	if kind == &"industry":
 		var data := state.industry.view(state, view_filter)
+		data.power = state.power.view(state)
+		data.ecology = _ecology_view()
+		if not _preview_level and is_same(view_filter.get("sorting"), true):
+			data["sorting"] = state.ports.view(state, _remote.running)
+		data["field_station_bound"] = not _preview_level and state.field_station.bound(state.level_id)
+		if not _preview_level and is_same(view_filter.get("field_station"), true):
+			data["field_station"] = state.field_station.view(state)
+		if not _preview_level and is_same(view_filter.get("auxiliary"), true):
+			data["auxiliary"] = state.auxiliary.view(state)
+		if not _preview_level and is_same(view_filter.get("skimmer"), true):
+			data["skimmer"] = state.skimmer.view(state)
+		data["refinery_index"] = -1 if _preview_level else state.refineries.bound_depot(state.level_id)
+		if not _preview_level and is_same(view_filter.get("refinery"), true):
+			data["refinery"] = state.refineries.view(state, map)
+			data["refinery_quote"] = state.refineries.build_quote(state, map, view_filter.get("position"), view_filter.get("kit"))
+			data["refinery_route"] = state.refineries.route_quote(state, map, view_filter.get("index"))
+		if not _preview_level and is_same(view_filter.get("harvester"), true):
+			data["harvester_offer"] = state.merchants.harvester_offer(state)
+		# 只在确实打开生态园时核对全图、库存和可步行调查点。
+		if not _preview_level and is_same(view_filter.get("recovery_order"), true):
+			data["recovery_order"] = state.recovery.view(state, _regions, _remote.running, map, _freight.snapshot())
+		if view_filter.get("merchant") is Dictionary:
+			data.market = state.merchants.view(state, is_same(view_filter.get("trade_quotes"), true))
+			data.merchant_quote = state.merchants.quote(state, view_filter.merchant)
 		data.water = state.water.view(state)
 		data.remote = _remote.order.duplicate()
 		data.current_region = state.level_id
@@ -1327,6 +1787,7 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 	if kind == &"status":
 		return {
 			"ready": not state.robot.is_empty(), "tick": state.tick,
+			"world_seed": state.world_seed, "generator_version": state.generator_version,
 			"level_id": state.level_id, "position": state.robot.get("pos", Vector2.ZERO),
 			"used": state.used_capacity(), "capacity": state.capacity_effective(),
 			"waste_remaining": state.wastes.size(), "device_count": state.devices.size(),
@@ -1335,11 +1796,28 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 	if kind != &"collection":
 		return {}
 	var view := state.collection_view(view_filter)
+	view["populations"] = state.ecology.populations(state)
+	view["water_populations"] = state.ecology.water_populations(state)
+	if not _preview_level:
+		view["kelp_farm"] = state.kelp_farm.marker(state)
+	view["refinery"] = (_preview_refinery.duplicate(true) if _preview_level == state.level_id else {}) if _preview_level \
+		else state.refineries.marker(state, state.level_id)
+	view["field_station"] = (_preview_field_station.duplicate(true) if _preview_level == state.level_id else {}) if _preview_level \
+		else state.field_station.marker(state, state.level_id)
+	view["auxiliary"] = (_preview_auxiliary.duplicate(true) if _preview_level == state.level_id else {}) if _preview_level \
+		else state.auxiliary.marker(state, state.level_id)
+	view["harvester"] = (_preview_harvester.duplicate() if _preview_level == state.level_id else {}) if _preview_level \
+		else state.harvesters.marker(state, state.level_id)
+	view["filter_installed"] = (_preview_level == state.level_id and _preview_filter) if _preview_level \
+		else state.remediation.installed_for(state.level_id)
 	if not state.facilities.is_empty():
 		view["processing"] = Recycling.view(state, _first_facility())
 	view["roads"] = state.water.roads.duplicate(true)
 	view["unlocked"] = unlocked_level
 	view["water"] = state.water.view(state)
+	if not _preview_level:
+		view["sorting"] = state.ports.marker(state, state.level_id)
+		view["skimmer"] = state.skimmer.marker(state) if state.water.active else {}
 	view["depots"] = state.logistics.depots.duplicate(true)
 	view["can_afford_device"] = state.can_afford(current_craft_cost(RECIPE_SWEEPER))
 
@@ -1392,9 +1870,10 @@ func restore(save_state: Dictionary) -> Dictionary:
 	var decoded := SaveCodec.decode(save_state)
 	if decoded.is_empty():
 		return _fail(ERR_INVALID_SAVE)
+	_preview_level = 0
 	_regions = decoded.regions
-	_activate(decoded.world, decoded.config)
-	_remote = RemoteBases.new(get_script())
+	_activate(decoded.world, decoded.config, true)
+	_remote = RemoteBases.new(get_script(), state.world_seed)
 	for region in _regions.values():
 		_remote.track(region)
 	unlocked_level = decoded.unlocked

@@ -34,23 +34,62 @@ const BIOMES := {
 static func generate(params: Dictionary) -> Dictionary:
 	var base_seed := int(params.get("seed", 1))
 	var last_error := ""
+	var shore := _shoreline(params) if params.has("world_seed") else {}
 
 	for attempt in range(MAX_ATTEMPTS):
-		var cfg := _try_generate(base_seed + attempt * 7919, params)
-		var problem := validate(cfg)
+		var cfg := _try_generate(base_seed + attempt * 7919, params, shore)
+		if not shore.is_empty():
+			cfg.waste_target = int(params.get("waste_count", 36))
+		var problem := validate(cfg, not shore.is_empty())
 		if problem.is_empty():
 			cfg["generator_attempt"] = attempt
 			return cfg
 		last_error = problem
 
 	# 全部失败：回退到保底模板（GDD「失败则有限重试或回退保底模板」）
-	var fallback := _fallback(params)
+	var fallback: Dictionary
+	if shore.is_empty():
+		fallback = _fallback(params)
+	else:
+		# 仍保留与邻区共用的水湾。去除可能切断陆地的内陆水潭和巨石。
+		var safe := params.duplicate(true)
+		safe.merge({"water_ratio": 0.0, "boulder_count": 0, "cluster_mode": "scatter"}, true)
+		fallback = _try_generate(base_seed, safe, shore)
 	fallback["generator_fallback"] = true
 	fallback["generator_error"] = last_error
 	return fallback
 
 
-static func _try_generate(seed_value: int, params: Dictionary) -> Dictionary:
+## 相邻两区从各自一侧算出的边界中点相同，且与内陆随机流和访问顺序无关。
+## 向量的 x、y 分别是水湾沿边切向中心及半宽。
+static func inlet(grid: Vector2i, dir: Vector2i, world_seed: int) -> Vector2i:
+	var edge := grid * 2 + dir
+	var rng := RandomNumberGenerator.new()
+	rng.seed = world_seed * 65537 + edge.x * 7919 + edge.y * 193
+	return Vector2i(rng.randi_range(13, 50), rng.randi_range(2, 4))
+
+
+## 自选世界先确定交界处的岸线，再在内部独立生成地形。
+## 接壤第一排和外边缘保持相同水陆轮廓；越往里越由本区噪声主导。
+static func _shoreline(params: Dictionary) -> Dictionary:
+	var shore := {}
+	var width := int(params.get("width", 64))
+	var height := int(params.get("height", 64))
+	for dir: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var bay := inlet(params.grid, dir, params.world_seed)
+		var size := height if dir.x else width
+		for k in range(1, size - 1):
+			var cell := Vector2i(width - 1 if dir.x > 0 else 0, k) if dir.x else Vector2i(k, height - 1 if dir.y > 0 else 0)
+			var offset := k - bay.x
+			var depth := bay.y * bay.y - offset * offset
+			shore[cell - dir] = depth >= 0
+			if depth > 0:
+				for step in range(2, 2 + floori(sqrt(depth))):
+					shore[cell - dir * step] = true
+	return shore
+
+
+static func _try_generate(seed_value: int, params: Dictionary, shore: Dictionary) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 
@@ -90,6 +129,8 @@ static func _try_generate(seed_value: int, params: Dictionary) -> Dictionary:
 			# 边缘一圈是水，形成天然边界
 			var edge := x < 1 or y < 1 or x >= width - 1 or y >= height - 1
 			var is_water := edge || _value_noise(x, y, seed_value, 0.07) > 1.0 - water_ratio
+			if not shore.is_empty():
+				is_water = shore.get(Vector2i(x, y), is_water)
 			if is_water:
 				line += TILE_WATER
 				blocked.append([x, y])
@@ -282,7 +323,7 @@ static func _hash01(x: int, y: int, seed_value: int) -> float:
 # ---------------------------------------------------------------- 校验
 
 ## 返回空字符串表示通过，否则返回问题描述（TDD：连通性与资源预算校验）
-static func validate(cfg: Dictionary) -> String:
+static func validate(cfg: Dictionary, check_shores := false) -> String:
 	var width := int(cfg.get("map_width", 0))
 	var height := int(cfg.get("map_height", 0))
 	var rows: Array = cfg.get("terrain_rows", [])
@@ -303,6 +344,20 @@ static func validate(cfg: Dictionary) -> String:
 
 	# 从处理场做一次 BFS，所有垃圾必须可达
 	var reachable := _reachable_from(start, blocked, width, height)
+	if check_shores:
+		var spawn: Array = cfg.robot_pos
+		if not reachable.has("%d:%d" % [int(spawn[0]), int(spawn[1])]) or not reachable.has("%d:%d" % [start.x + 3, start.y]):
+			return "出生点或闸口不可达"
+		for k in range(1, width - 1):
+			for y in [1, height - 2]:
+				var key := "%d:%d" % [k, y]
+				if not blocked.has(key) and not reachable.has(key):
+					return "南北岸线存在孤岛"
+		for k in range(1, height - 1):
+			for x in [1, width - 2]:
+				var key := "%d:%d" % [x, k]
+				if not blocked.has(key) and not reachable.has(key):
+					return "东西岸线存在孤岛"
 	var unreachable := 0
 	for row in cfg.get("wastes", []):
 		var w: Dictionary = row

@@ -9,8 +9,6 @@ const SAND := preload("res://assets/ground/sand_plain.png")
 const STONE := preload("res://assets/props/desert_boulder.png")
 const PLANT := preload("res://assets/props/river_reeds.png")
 const EDGE := preload("res://assets/ground/waterways/shore_details.png")
-const FISH := preload("res://assets/wildlife/reef_fish.png")
-const KELP := preload("res://assets/flora/coastal_kelp_loose.png")
 const STATION := preload("res://assets/industry/wet_recovery_station.png")
 const BUBBLE := preload("res://assets/effects/dive_bubble_stamp.png")
 const FONT := preload("res://assets/fonts/fusion-pixel-12px-zh_hans.ttf")
@@ -44,10 +42,11 @@ func draw_coast(canvas: CanvasItem, sea, rect: Rect2, tick: int) -> void:
 				continue
 			if code == W.DEEP:
 				canvas.draw_texture_rect_region(BED, tile, Rect2(n % 8 * 16, 0, 16, 16), Color("617bbb"))
+				# 未放归时只有海床碎石和水纹。海藻、礁鱼由真实水域种群层绘制。
 				if n % 9 == 0:
-					canvas.draw_texture_rect(KELP, tile.grow(2), false, Color("6fc7ba"))
+					canvas.draw_texture_rect_region(EDGE, tile, Rect2(72, 0, 24, 24), Color("6599b5b0"))
 				if n % 37 == 0:
-					canvas.draw_texture_rect_region(FISH, Rect2(p + Vector2(sin(phase * 0.5) * 4, cos(phase)), Vector2(18, 18)), Rect2((tick / 6 + n) % 4 * 24, 0, 24, 24))
+					canvas.draw_rect(Rect2(p + Vector2(5 + sin(phase) * 3, 5 + n % 7), Vector2(6, 1)), Color("95c8e378"))
 			else:
 				canvas.draw_texture_rect(SEA if x < -20 else RIVER, tile, false, Color("83c5e9") if y < 20 else Color.WHITE)
 				if n % 4 == 0:

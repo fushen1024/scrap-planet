@@ -1,3 +1,41 @@
+# 废物星球 · Y 本地开发交接
+
+分支 `feat/field-station`。见 [野外集运站试玩与验收](docs/STAGE_Y_ACCEPTANCE.md)。最新本地 Android 预览为 0.8.0-preview.3（10），签名、摘要及待验条件见同一记录。下文为历史交接。
+
+---
+
+# 废物星球 · X 本地开发交接
+
+当时分支 `feat/kelp-farm`。先看 [近海采藻机试玩与验收](docs/STAGE_X_ACCEPTANCE.md)。下文为历史交接。
+
+---
+
+# 废物星球 · W 本地开发交接
+
+当时分支 `feat/auxiliary-links`。先读 [W 试玩与验收](docs/STAGE_W_ACCEPTANCE.md)，区分标准试玩、预置示例和原有工程。保留 V 及更早记录。
+
+---
+
+# 废物星球 · U / V 本地开发交接
+
+本副本从阶段 T 及未完的 U 接续，目前在 `feat/return-report`。见 [潜航清扫、离线报告和下一步](docs/STAGE_UV_ACCEPTANCE.md) 与 [阶段台账](docs/RELEASE_TRACEABILITY.md)。本地开发与桌面试玩独立，暂缓远端同步、旧工程合并及 Android 出包。
+
+---
+
+# 废物星球 V0.4.5 · 建筑迁址
+ 
+新版本在独立副本完成。工坊「回收」可迁移已有普通处理场；「自动 → 物流」可迁移选定物流仓。两者都先在地图上选址和预览费用，再确认。详见 [验收与隔离试玩方法](docs/V045_ACCEPTANCE.md)。
+ 
+---
+
+# 废物星球 V0.4.4 选种与连续世界
+
+这是独立开发副本，原工程仍保留。空档可以直接用种子 2024 开局，也可以点「选种」自定义；已有存档不会因切换界面而改种。默认 20 区地图不变。
+请先按 [V0.4.4 验收与隔离试玩指南](docs/V044_ACCEPTANCE.md) 使用测试数据，再决定是否迁移真实存档。本次没有发布 Android 包，也没有真机验证。
+
+---
+
+
 # 废物星球 V0.4.3 机队驻留与跨区配送试玩版交接
 
 2026-12-13 · 当前由胡文涵独立开发。运行 Godot 4.7.2 打开 [project.godot](project.godot)，按 F5 进入游戏。美术目录可单独打开 [art_review_index.tscn](scenes/art_review/art_review_index.tscn) 后按 F6。

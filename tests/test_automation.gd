@@ -95,6 +95,8 @@ func _desks() -> void:
 
 
 func _freight() -> void:
+	# 独立合成的仓路不应覆盖上一个生产世界的真实首制记录。
+	SaveManager.use_test_directory()
 	_new()
 	var old := sim.snapshot()
 	_check("占用与非法坐标不可建", not _do("depot", {"position": BASE}).ok and not _do("depot", {"position": Vector2.INF}).ok and old == sim.snapshot())
@@ -132,12 +134,15 @@ func _freight() -> void:
 	_check("腾仓只到账一次", sim.state.material_count("metal") == 99 and sim.state.logistics.depots[0].packet.is_empty())
 	var v5 := sim.snapshot()
 	v5.schema_version = 5
+	v5.erase("journal")
 	v5.erase("production")
 	v5.erase("depots")
 	_check("旧版迁移不生成免费设施", sim.restore(v5).ok and sim.state.logistics.depots.is_empty() and sim.state.industry.coins == 107)
 
 
 func _fleet() -> void:
+	# 机队夹具与上面的首卖进度是独立世界。
+	SaveManager.use_test_directory()
 	_new()
 	var cfg := ConfigLoader.load_level_config(0)
 	cfg.blocked_cells = []

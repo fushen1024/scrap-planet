@@ -88,7 +88,7 @@ func _barriers() -> void:
 	old.robot.x = 62.5
 	old.schema_version = 7
 	var clone := Simulation.new()
-	_check("v7 载货档升级", clone.restore(old).ok and clone.snapshot().schema_version == 10 and clone.state.cargo == sim.state.cargo)
+	_check("v7 载货档升级", clone.restore(old).ok and clone.snapshot().schema_version == WorldState.SCHEMA_VERSION and clone.state.cargo == sim.state.cargo)
 	_check("路中落盘", SaveManager.save(sim) and SaveManager.load_into(clone) and clone.state.robot.pos == sim.state.robot.pos)
 	var bad := sim.snapshot()
 	bad.robot.x = 64

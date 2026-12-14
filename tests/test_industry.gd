@@ -91,6 +91,8 @@ func _batches() -> void:
 
 
 func _recipes() -> void:
+	# 配方测试另起一局，不借用回收线已写有卸货记录的存档。
+	SaveManager.use_test_directory()
 	_new()
 	sim.state.add_materials({"metal": 100, "plastic": 100, "organic": 100})
 	var inputs_ok := true
@@ -183,8 +185,8 @@ func _migration() -> void:
 	old.facilities[0].erase("job")
 	old.facilities[0].erase("output")
 	old.materials = [{"id": "metal", "quantity": 13}]
-	_check(sim.restore(old).ok and sim.snapshot().schema_version == 10 and sim.state.material_count("metal") == 13
-		and sim.state.industry.coins == 0, "v4 无损迁移到 v10")
+	_check(sim.restore(old).ok and sim.snapshot().schema_version == WorldState.SCHEMA_VERSION and sim.state.material_count("metal") == 13
+		and sim.state.industry.coins == 0, "v4 无损迁移到当前版本")
 	var original := sim.snapshot()
 	var invalid := true
 	for key in ["output", "job", "rng", "coins", "products"]:

@@ -3,11 +3,12 @@ extends RefCounted
 ## 相邻区域的拓扑与自然地形。设备寻路和已付费管线长度保持不变。
 const Border := preload("res://systems/world/terrain_border.gd")
 const SIZE := Border.SIZE
-static var _network := {}
+static var _networks := {}
 static var _capacity := {}
 
 
-static func _build() -> void:
+static func _build(world_seed: int) -> Dictionary:
+	var network := {}
 	var levels := ConfigLoader.load_level_list()
 	for entry in levels:
 		_capacity[entry.id] = ConfigLoader.road_capacity(entry)
@@ -24,32 +25,47 @@ static func _build() -> void:
 				continue
 			var legacy := 20 if pair == Vector2i(11, 12) else 32
 			if not borders.has(pair):
-				borders[pair] = Border.profile(a, b, dir, legacy)
-			var center := Vector2(Border.cell_at(dir, legacy)) + Vector2.ONE * 0.5
+				borders[pair] = Border.profile(a, b, dir, legacy, world_seed)
+			var tangent := legacy
+			if world_seed != ConfigLoader.DEFAULT_WORLD_SEED:
+				# 只在现成地貌上选参考点，绝不为导航开凿固定入口。
+				var widest := Vector2i.ZERO
+				for span in borders[pair].approaches:
+					if span.y - span.x > widest.y - widest.x:
+						widest = span
+				tangent = (widest.x + widest.y) >> 1
+			var center := Vector2(Border.cell_at(dir, tangent)) + Vector2.ONE * 0.5
 			var edge := {"target": int(b.id), "name": str(b.name), "base": _capacity[b.id], "dir": dir,
 				"center": center, "edge": center + Vector2(dir) * 0.5}
 			edge.merge(borders[pair])
 			exits.append(edge)
-		_network[int(a.id)] = exits
+		network[int(a.id)] = exits
+	return network
 
 
-static func exits_for(id: int) -> Array:
-	if _network.is_empty():
-		_build()
-	return _network.get(id, []).duplicate(true)
+static func _for_seed(world_seed: int) -> Dictionary:
+	if not _networks.has(world_seed):
+		if _networks.size() >= 4:
+			_networks.erase(_networks.keys()[0])
+		_networks[world_seed] = _build(world_seed)
+	return _networks[world_seed]
+
+
+static func exits_for(id: int, world_seed := ConfigLoader.DEFAULT_WORLD_SEED) -> Array:
+	return _for_seed(world_seed).get(id, []).duplicate(true)
 
 
 ## 从已开放的相邻区中选择最少换区次数的路线。
 static func route(start: int, goal: int, unlocked: int, minimum_base := 0) -> Array:
 	if start == goal or goal < 1 or goal > unlocked:
 		return []
-	if _network.is_empty():
-		_build()
+	# 路径仅依赖解锁拓扑和基础容量；所有世界均保留相同的 30 对邻区。
+	var network := _for_seed(ConfigLoader.DEFAULT_WORLD_SEED)
 	var queue := [start]
 	var previous := {start: 0}
 	while not queue.is_empty():
 		var id: int = queue.pop_front()
-		for road in _network.get(id, []):
+		for road in network.get(id, []):
 			var dest: int = road.target
 			if dest > unlocked or previous.has(dest) or road.base < minimum_base:
 				continue

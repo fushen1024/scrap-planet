@@ -1,6 +1,32 @@
 # 废物星球模块接口契约
 
+## 阶段 Y · 野外集运站
+
+- 读视图查询 kind=field_station。工坊 industry 视图附带 field_station_bound，按需传 field_station=true。地图 field_station 展示 position、port、path、enabled、used、count、remaining、blocked、within_range，未建为空。used 与 count 分别按站内和在途占格计数。
+- kind=field_station_quote，request 含 action=build 和 position 格心。响应含 cells、ticks、price、path 和本次 quote_id，资金不足仍可预览。交货、暂停或恢复、拆除使用当前面板的 unload_quote、toggle_quote、remove_quote，统一提交 type=field_station、payload=完整报价。报价不可跨读档重用。
+- 事件使用 field_station_ 前缀加 built、unloaded、toggled、removed、delivery。专线只向所属区普通场送货，主场本步开工、辅助台分流之后再交付。暂停仅阻止发车，站内或在途有货拒绝拆除。
+- v34 可选 field_stations 仅在全局保存，子版本 1。sites 按区域编号保存站址、主场格、线路长度、建造步、启停、入料、在途货包和剩余步数。读档按原始地形复算路径，并核对精炼站、辅助台、物流仓占地。旧档默认无站。
+
+## 阶段 X · 近海采藻机
+
+- 查询 `sim.query({"kind":"kelp"}).farm` 或 `sim.query({"kind":"kelp_farm"})`。可跨区查看，安装与设置回第一区进行。
+- 商会 `merchant_buy` 提交 `farm.blueprint.quote`，商会为 `growers_guild`，商品为 `kelp_harvester`。安装 `install_kelp_farm` 使用所选品质的完整报价，如 `farm.quotes["precision_rotor/2"]`。
+- `set_kelp_farm` 的载荷包含 `world_seed`、`level_id=1`、`enabled`、`keep`（6–11）与 `quota`（3、6、12 或 -1 不限量）。
+- v33 增加可选的 `harvester_license.kelp_tick`，安装后保存顶层 `kelp_farm`。电网 `power.kelp_lines` 记录采藻负载。自动事件 `kelp_harvested` 带 `automatic=true`。离线报告的可选 `kelp_harvested` 为设备累计产量差，库存净变动见 `material_delta.kelp_biomass`，燃料消耗见 `fuel_used`。
+
+## 阶段 W · 辅助台专线
+
+- 已建台后，`sim.query({"kind": "auxiliary"}).link` 提供 `connected`、`enabled`、`cells`、`ticks`、`coins`、`price`、`path`、`feed`、`back`、`quote`、`remove_quote`。两向视图各有 `count`、`remaining`、`blocked`。地图只显示已接线的路径与运输状态。
+- 通过 `sim.submit({"type": "auxiliary", "payload": quote})` 提交当前完整报价。按状态执行 `connect`、`pause`、`resume`，拆线用独立的 `remove_quote`。成功事件为 `auxiliary_route`。运输步骤位于普通物流及辅助加工之后，交付事件 `auxiliary_delivery` 包含 `level_id`、`direction`、`items` 和 `automatic`。交付不直接入工坊库存。
+- 预留成功时 `WorldState.reserve_batch` 附带 `quantity` 件数，不足整包先取消。存档 v32 的 `auxiliaries.sites[区号].link` 只在已接线时存在。每区仅存一份；在途也算库存，返回时提示实际待卸项。详见 [W 规则和验收](STAGE_W_ACCEPTANCE.md)。
+
 本文件记录 V0.1 至 V0.4.3 单机玩法的模拟层、交互与存档约定。新增公共类型和字段时，维护该表及受影响的调用示例。[TDD](废物星球_TDD_技术设计文档_v0.1.docx) · [协作流程](COLLABORATION.md)
+
+## 独立开发版 U / V · 水面机和离线状态
+
+- U 沿用同一艘水面机。潜航改装通过水面机操作提交 `{"action":"upgrade", "rotor":"precision_rotor/品质编号"}`，先核对再确认。v31 持久化改装，V 不增加存档字段。
+- V 调用 `sim.query({"kind": &"return_status"})`。预览和未开局返回空字典，正常返回 `{"rows": Array}`。每行有三个字符串 `place`、`reason`、`action`。查询不推进时间，不转移物资，不写存档。
+- 有待处理项时离线报告带 `blockers` 数组。经校验的改装艇有实际拾取或卸货时才带 `deep_skimmer: true`。两项均可缺省，前端不将报告字段用作奖励凭据。详见 [U / V 验收](STAGE_UV_ACCEPTANCE.md)。
 
 ## 模块与状态归属
 

@@ -4,6 +4,7 @@ extends Control
 signal selected(simulation: Simulation)
 signal cancelled()
 
+const Settlement := preload("res://systems/progress/offline_settlement.gd")
 const LANDSCAPE := preload("res://assets/release/title_landscape.png")
 const MAIN_ICON := preload("res://assets/ui/save_main.png")
 const ARCHIVE_ICON := preload("res://assets/ui/save_backup.png")
@@ -16,15 +17,23 @@ const MINT := Color("8cecc5")
 const SAND := Color("ffda88")
 const SILVER := Color("a3bdca")
 const DANGER := Color("ffae88")
+const DEFAULT_SEED := ConfigLoader.DEFAULT_WORLD_SEED
+const MAX_SEED := ConfigLoader.MAX_WORLD_SEED
 
 var _face: FontFile = preload("res://assets/fonts/fusion-pixel-12px-zh_hans.ttf")
 var _rows := []
 var _in_game := false
 var _target := 0
+var _seed_text := ""
 var _action := ""
 var _notice := ""
 var _clock := 0.0
 var _busy := false
+var _job: Settlement
+var offline := preload("res://scenes/game/offline_report_panel.gd").new()
+var clock_rollback := false
+var archive := {}
+var _handoff_frame := -1
 
 
 func _ready() -> void:
@@ -44,9 +53,16 @@ func _process(delta: float) -> void:
 
 
 func open(in_game := false) -> void:
+	if _job != null:
+		_job.cancel()
+		_job = null
+	offline.reset()
+	clock_rollback = false
+	archive = {}
 	_in_game = in_game
 	_rows = SaveManager.slots()
 	_target = 0
+	_seed_text = ""
 	_action = ""
 	_notice = ""
 	_busy = false
@@ -54,11 +70,49 @@ func open(in_game := false) -> void:
 	queue_redraw()
 
 
+## 同进程返回必须以暂停时已写盘的同一会话为源。无有效时长不重建世界；
+## 有进度时只画结算层，不预读三档。原会话已封存，取消或失败后只能重新选档。
+func start_live_resume(sim: Simulation, lease: int) -> Dictionary:
+	if visible or _job != null:
+		return {"ok": false, "phase": &"failed", "code": &"busy", "error": "已有存档操作"}
+	var job := Settlement.new()
+	var result := job.begin_resume(sim, lease)
+	if result.phase == &"skipped":
+		return result
+	_in_game = false
+	_rows = []
+	clock_rollback = false
+	archive = {}
+	offline.reset()
+	offline.slot = SaveManager.active_slot
+	_job = job
+	_busy = true
+	show()
+	_handle_settlement(result)
+	return result
+
+
+func open_resume_conflict(message: String) -> void:
+	open(false)
+	_notice = message if not message.is_empty() else "存档已变化，请重新选择"
+	_handoff_frame = Engine.get_process_frames()
+
+
 func back() -> bool:
 	if not visible:
 		return false
+	if handoff_locked():
+		return true
+	if _busy:
+		if not _rows.is_empty() or offline.drawn:
+			_finish_offline()
+		return true
 	if not _notice.is_empty():
 		_notice = ""
+	elif _action == "new":
+		_action = ""
+		_target = 0
+		_seed_text = ""
 	elif not _action.is_empty():
 		_action = ""
 	elif _target:
@@ -73,11 +127,17 @@ func back() -> bool:
 
 
 func tap(point: Vector2) -> void:
-	if not visible or _busy or _rows.is_empty():
+	if not visible or handoff_locked() or (_rows.is_empty() and not _busy):
 		return
 	queue_redraw()
+	if _busy:
+		_offline_tap(point)
+		return
 	if not _notice.is_empty():
 		_notice = ""
+		return
+	if _action == "new":
+		_seed_tap(point)
 		return
 	if _target:
 		_manage_tap(point)
@@ -90,7 +150,11 @@ func tap(point: Vector2) -> void:
 			continue
 		match row.status:
 			"empty":
-				_start(row.slot, "new")
+				if seed_rect(row.slot).has_point(point):
+					_target = row.slot
+					_action = "new"
+				else:
+					_start(row.slot, "new")
 			"future":
 				_notice = "版本不兼容，存档已保护"
 			"damaged":
@@ -101,6 +165,31 @@ func tap(point: Vector2) -> void:
 				else:
 					_start(row.slot, "continue")
 		return
+
+
+func _seed_valid() -> bool:
+	if _seed_text.length() > 10 or not _seed_text.is_valid_int():
+		return false
+	var value := _seed_text.to_int()
+	return value >= 0 and value <= MAX_SEED
+
+
+## 数字只由触控键盘追加。保留第 11 位显示越界，不能把超长输入截成可提交的值。
+func _seed_tap(point: Vector2) -> void:
+	if seed_cancel_rect().has_point(point):
+		back()
+	elif seed_confirm_rect().has_point(point):
+		if _seed_valid():
+			_start(_target, "new", _seed_text.to_int())
+	elif random_rect().has_point(point):
+		_seed_text = str(RandomNumberGenerator.new().randi() & MAX_SEED)
+	elif erase_rect().has_point(point):
+		_seed_text = _seed_text.left(-1)
+	elif _seed_text.length() < 11:
+		for digit in 10:
+			if digit_rect(digit).has_point(point):
+				_seed_text += str(digit)
+				return
 
 
 func _manage_tap(point: Vector2) -> void:
@@ -118,15 +207,102 @@ func _manage_tap(point: Vector2) -> void:
 		_action = "restore"
 
 
-func _start(slot: int, action: String) -> void:
+func _start(slot: int, action: String, world_seed := DEFAULT_SEED) -> void:
 	_busy = true
-	var result := SaveManager.start_slot(slot, action)
+	if action == "continue":
+		offline.slot = slot
+		_job = Settlement.new()
+		_handle_settlement(_job.begin(slot))
+		return
+	var result := SaveManager.start_slot(slot, action, world_seed)
 	if result.ok:
 		hide()
 		selected.emit(result.simulation)
 		return
 	open(_in_game)
 	_notice = result.error
+
+
+## 继续使用独立候选；未成功落盘前既不切换 GameRoot，也不展示任何结算数据。
+func pump_offline() -> void:
+	if visible and _job != null and offline.phase == &"running" and offline.drawn:
+		_handle_settlement(_job.pump())
+
+
+func _handle_settlement(result: Dictionary) -> void:
+	queue_redraw()
+	if result.phase == &"running":
+		offline.update(result)
+		return
+	_job = null
+	if result.phase != &"done" or not result.ok:
+		open(_in_game)
+		if result.phase != &"cancelled":
+			_notice = result.error if not result.error.is_empty() else "结算失败，请重试"
+		_handoff_frame = Engine.get_process_frames()
+		return
+	clock_rollback = result.code == &"rollback"
+	archive = result.get("archive", {})
+	if result.report.is_empty():
+		offline.reset()
+		hide()
+	else:
+		offline.show_report(result.report)
+	selected.emit(result.simulation)
+
+
+func _finish_offline() -> void:
+	if offline.phase == &"running":
+		_handle_settlement(_job.cancel())
+	elif offline.phase == &"done" and offline.drawn:
+		_handoff_frame = Engine.get_process_frames()
+		offline.reset()
+		_busy = false
+		hide()
+
+
+func handoff_locked() -> bool:
+	return Engine.get_process_frames() == _handoff_frame
+
+
+func offline_cancel_rect() -> Rect2:
+	return offline.cancel_rect(size)
+
+
+func offline_accept_rect() -> Rect2:
+	return offline.accept_rect(size)
+
+
+func offline_prev_rect() -> Rect2:
+	return offline.prev_rect(size)
+
+
+func offline_next_rect() -> Rect2:
+	return offline.next_rect(size)
+
+
+func _offline_tap(point: Vector2) -> void:
+	if not offline.drawn:
+		return
+	if offline.phase == &"running":
+		if offline_cancel_rect().has_point(point):
+			_finish_offline()
+		return
+	if offline.open_issues(size, point):
+		queue_redraw()
+		return
+	if offline_accept_rect().has_point(point):
+		_finish_offline()
+	elif offline_prev_rect().has_point(point):
+		offline.turn(-1)
+	elif offline_next_rect().has_point(point):
+		offline.turn(1)
+
+
+func _exit_tree() -> void:
+	if _job != null:
+		_job.cancel()
+		_job = null
 
 
 ## 卡片最小高度 42。宽屏额外空间留给左侧游戏原画。
@@ -140,6 +316,43 @@ func slot_rect(slot: int) -> Rect2:
 	var panel := _panel()
 	var pitch := floorf((panel.size.y - 30) / 3.0)
 	return Rect2(panel.position + Vector2(0, 32 + pitch * (slot - 1)), Vector2(panel.size.x, pitch - 5))
+
+
+func seed_rect(slot: int) -> Rect2:
+	var rect := slot_rect(slot)
+	return Rect2(rect.end - Vector2(64, rect.size.y), Vector2(64, rect.size.y))
+
+
+## 固定在逻辑安全区内，不弹出会遮挡横屏内容的系统键盘。
+func _seed_dialog() -> Rect2:
+	var extent := Vector2(284, 164)
+	return Rect2(((size - extent) * 0.5).floor(), extent)
+
+
+func _key_rect(column: int, row: int) -> Rect2:
+	return Rect2(_seed_dialog().position + Vector2(144 + 45 * column, 10 + 37 * row), Vector2(40, 33))
+
+
+func digit_rect(digit: int) -> Rect2:
+	if digit == 0:
+		return _key_rect(1, 3)
+	return _key_rect((digit - 1) % 3, floori((digit - 1) / 3.0))
+
+
+func random_rect() -> Rect2:
+	return _key_rect(0, 3)
+
+
+func erase_rect() -> Rect2:
+	return _key_rect(2, 3)
+
+
+func seed_confirm_rect() -> Rect2:
+	return Rect2(_seed_dialog().position + Vector2(10, 84), Vector2(124, 33))
+
+
+func seed_cancel_rect() -> Rect2:
+	return Rect2(_seed_dialog().position + Vector2(10, 121), Vector2(124, 33))
 
 
 func manage_rect(slot: int) -> Rect2:
@@ -175,6 +388,8 @@ func cancel_rect() -> Rect2:
 
 func _draw() -> void:
 	if _rows.is_empty():
+		if offline.phase != &"":
+			offline.paint(self)
 		return
 	var panel := _panel()
 	_draw_landscape(int(panel.position.x) - 6)
@@ -184,7 +399,12 @@ func _draw() -> void:
 		_button(return_rect(), "返回", Color("2b4758"), CLOUD)
 	for row in _rows:
 		_draw_card(row)
-	if _target:
+	if offline.phase != &"":
+		offline.paint(self)
+		return
+	if _action == "new":
+		_draw_seed()
+	elif _target:
 		_draw_manage(_rows[_target - 1])
 	if not _notice.is_empty():
 		draw_rect(Rect2(Vector2.ZERO, size), Color("071524ba"))
@@ -243,10 +463,10 @@ func _draw_card(row: Dictionary) -> void:
 	draw_rect(Rect2(start + Vector2(30, -12), Vector2(1, 24)), rim)
 	var content := start + Vector2(36, 0)
 	if empty:
-		_text("新建存档", content + Vector2(0, 4), CLOUD)
-		var plus := Vector2(rect.end.x - 20, center.y)
-		draw_rect(Rect2(plus - Vector2(5, 1), Vector2(10, 2)), MINT)
-		draw_rect(Rect2(plus - Vector2(1, 5), Vector2(2, 10)), MINT)
+		_text("新建存档", content + Vector2(0, -3), CLOUD)
+		_text("默认种子 %d" % DEFAULT_SEED, content + Vector2(0, 12), SILVER)
+		var choice := seed_rect(number)
+		_button(choice.grow_individual(-3, -5, -6, -5), "选种", Color("24544f"), MINT)
 		return
 	if locked:
 		_text("版本不兼容" if row.status == "future" else "存档异常", content + Vector2(0, -3), DANGER)
@@ -266,6 +486,31 @@ func _draw_card(row: Dictionary) -> void:
 		draw_rect(Rect2(menu + Vector2(i - 1, -1), Vector2(3, 3)), CLOUD)
 
 
+func _draw_seed() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color("06121dcc"))
+	var box := _seed_dialog()
+	_plate(box, INK, Color("668897"))
+	var anchor := box.position + Vector2(72, 0)
+	var valid := _seed_valid()
+	var invalid := not _seed_text.is_empty() and not valid
+	_center("存档 %02d · 世界种子" % _target, anchor + Vector2(0, 22), SAND)
+	_plate(Rect2(box.position + Vector2(10, 31), Vector2(124, 30)), NIGHT, DANGER if invalid else MINT)
+	if _seed_text.is_empty():
+		_center("请输入数字", anchor + Vector2(0, 50), SILVER)
+	else:
+		_center(_seed_text, anchor + Vector2(0, 50), DANGER if invalid else CLOUD)
+	_center("0 至 %d" % MAX_SEED, anchor + Vector2(0, 76), DANGER if invalid else SILVER)
+	for digit in 10:
+		_button(digit_rect(digit), str(digit), Color("2b4758"), CLOUD)
+	_button(random_rect(), "随机", Color("24544f"), MINT)
+	_button(erase_rect(), "退格", Color("67493e"), DANGER)
+	if valid:
+		_button(seed_confirm_rect(), "创建存档", SAND, NIGHT)
+	else:
+		_button(seed_confirm_rect(), "超出范围" if invalid else "创建存档", Color("1c3241"), DANGER if invalid else SILVER)
+	_button(seed_cancel_rect(), "取消", Color("2b4758"), CLOUD)
+
+
 func _draw_manage(row: Dictionary) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("06121dcc"))
 	var box := _dialog()
@@ -274,12 +519,15 @@ func _draw_manage(row: Dictionary) -> void:
 	draw_texture(ARCHIVE_ICON, p + Vector2(12, 9))
 	var title := "管理存档 %02d" % _target
 	if _action == "restore":
-		title = "恢复存档 %02d 的旧进度？" % _target
+		title = "恢复存档 %02d？" % _target
+		_center("种子 %d" % row.previous.world_seed, p + Vector2(205, 22), MINT)
 	elif _action == "replace":
 		title = "重新开始存档 %02d？" % _target
+		_center("默认种子 %d" % DEFAULT_SEED, p + Vector2(205, 22), MINT)
 	_text(title, p + Vector2(34, 22), SAND)
 	draw_rect(Rect2(p + Vector2(12, 29), Vector2(246, 1)), Color("375565"))
 	if _action.is_empty():
+		_center("种子 %d" % row.world_seed, p + Vector2(205, 22), MINT)
 		_text("%s · 已开%d区 · 清扫机%d台" % [row.name, row.unlocked, row.devices], p + Vector2(12, 43), CLOUD)
 		_text("保存于 " + _date(row.saved_at), p + Vector2(12, 58), SILVER)
 		_button(replace_rect(), "重新开始", Color("67493e"), DANGER)

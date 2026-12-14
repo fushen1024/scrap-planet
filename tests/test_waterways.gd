@@ -161,6 +161,9 @@ func _remote_test() -> void:
 
 
 func _run() -> void:
+	# 上一步的独立远区回收档不能与从头摇杆航行的世界互相覆盖。
+	_remote_test()
+	SaveManager.use_test_directory()
 	game = load("res://scenes/game/game.tscn").instantiate()
 	root.add_child(game)
 	game.set_process(false)
@@ -170,7 +173,6 @@ func _run() -> void:
 		for frame in 230:
 			await process_frame
 	await _frame()
-	_remote_test()
 	_check("既有地图内陆水格仅装备后开放，清扫机不能下水", _old_shores())
 	_check("64 个种子重建、逐级可达和原路返航", _generate())
 	_check("无材料不可制作", not _send("water_module", {"module":"float"}).ok)

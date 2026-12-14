@@ -1,8 +1,8 @@
 # 废物星球 · 独立开发路线图
 
-更新于 2026-12-13 · 项目负责人：胡文涵 · Android 单机 · Godot 4.7.2 / GDScript
+更新于 2026-12-14 · 项目负责人：胡文涵 · Android 单机 · Godot 4.7.2 / GDScript
 
-**当前为 V0.4.3 试玩版。** 可以安排清扫机留在原区工作，在工坊调度普通废品跨区送往另一座处理场。已开放[操作说明与验收记录](V043_ACCEPTANCE.md)，上版[选档和自然地形](V042_ACCEPTANCE.md)沿用。下一步优先复测安卓长屏与性能，再做选种和分块生成。
+**本地开发进度已到阶段 Y。** 见 [野外集运站与分布式建设](STAGE_Y_ACCEPTANCE.md)、[近海采藻机与试玩指南](STAGE_X_ACCEPTANCE.md)、[辅助台物流](STAGE_W_ACCEPTANCE.md) 和 [阶段台账](RELEASE_TRACEABILITY.md)。以下路线图保留早期版本的计划与目标。
 
 | 要了解什么 | 从哪里开始 |
 | --- | --- |

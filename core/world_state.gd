@@ -4,17 +4,49 @@ extends RefCounted
 ## 权威世界状态。所有资源变化都经由 Simulation 提交，UI 只读取 query() 返回的副本。
 ## 字段与 docs/INTERFACES.md 的「V0.1 只读视图与存档」一节保持一致。
 
-const SCHEMA_VERSION := 10
+const SCHEMA_VERSION := 34
+const MAX_TICK := 2147483647
 const Water := preload("res://systems/world/waterways.gd")
 var water := Water.new()
+const WaterSkimmer := preload("res://core/water_skimmer.gd")
+var skimmer := WaterSkimmer.new()
 const Logistics := preload("res://core/logistics.gd")
 var logistics := Logistics.new()
+const SortingNetwork := preload("res://core/sorting_network.gd")
+var ports := SortingNetwork.new()
 const Industry := preload("res://core/industry.gd")
 var industry := Industry.new()
+const Merchants := preload("res://core/merchants.gd")
+var merchants := Merchants.new()
+const Power := preload("res://core/power_system.gd")
+var power := Power.new()
+const Remediation := preload("res://systems/eco/industrial_remediation.gd")
+var remediation := Remediation.new()
+const Planet := preload("res://systems/eco/planet_tracker.gd")
+var planet := Planet.new()
+const Journal := preload("res://systems/progress/milestone_journal.gd")
+var journal := Journal.new()
+const RecoveryOrder := preload("res://systems/economy/recovery_order.gd")
+var recovery := RecoveryOrder.new()
+const FiberHarvesters := preload("res://systems/eco/fiber_harvesters.gd")
+var harvesters := FiberHarvesters.new()
+const KelpFarm := preload("res://systems/eco/kelp_farm.gd")
+var kelp_farm := KelpFarm.new()
+const RenewableRefineries := preload("res://core/renewable_refineries.gd")
+var refineries := RenewableRefineries.new()
+const AuxiliaryRecycling := preload("res://core/auxiliary_recycling.gd")
+var auxiliary := AuxiliaryRecycling.new()
+const FieldStation := preload("res://core/field_station.gd")
+var field_station := FieldStation.new()
+const Ecology := preload("res://systems/eco/ecology.gd")
+var ecology := Ecology.new()
 const GENERATOR_VERSION := 1
 
 var tick: int = 0
 var map_id: String = "test_map_64"
+## 整局身份从配置初始化。seed_value 是本区实际生成种子，可能经过重试。
+var world_seed := ConfigLoader.DEFAULT_WORLD_SEED
+var generator_version := GENERATOR_VERSION
 var seed_value: int = 0
 
 ## 机器人：{ id: String, pos: Vector2, radius: float }
@@ -26,6 +58,8 @@ var wastes: Dictionary = {}
 ## 处理场：facility_id -> { id, pos: Vector2, input_limit: int, input: Dictionary }
 ## input 为 item_id -> quantity 的聚合库存
 var facilities: Dictionary = {}
+## 场址校验所需的固定建筑与地标，按世界种子从地图重建，不写入存档。
+var site_features := []
 
 ## 仅在一次同步交料事务内有效，不跨步持有，也不写入快照。
 var _reservations := {}
@@ -92,6 +126,8 @@ func _init() -> void:
 ## 从配置初始化：地图瓦片、垃圾、处理场、容量表
 func setup(config: Dictionary) -> void:
 	map_id = str(config.get("map_id", "test_map_64"))
+	world_seed = int(config.get("world_seed", ConfigLoader.DEFAULT_WORLD_SEED))
+	generator_version = int(config.get("generator_version", ConfigLoader.generator_version(world_seed)))
 	seed_value = int(config.get("seed", 0))
 	tick = 0
 	base_capacity = int(config.get("cargo_capacity", 12))
@@ -115,17 +151,41 @@ func setup(config: Dictionary) -> void:
 
 	wastes.clear()
 	facilities.clear()
+	site_features = config.get("buildings", []).duplicate(true) + config.get("landmarks", []).duplicate(true)
 	_reservations.clear()
 	devices.clear()
 	cargo = {}
 	materials = {}
 	industry = Industry.new()
+	merchants = Merchants.new()
+	power = Power.new()
+	remediation = Remediation.new()
+	planet = Planet.new()
+	planet.setup(world_seed)
+	journal = Journal.new()
+	journal.setup(world_seed)
+	recovery = RecoveryOrder.new()
+	recovery.setup(world_seed)
+	harvesters = FiberHarvesters.new()
+	harvesters.setup(world_seed)
+	kelp_farm = KelpFarm.new()
+	refineries = RenewableRefineries.new()
+	refineries.setup(world_seed)
+	auxiliary = AuxiliaryRecycling.new()
+	auxiliary.setup(world_seed)
+	field_station = FieldStation.new()
+	field_station.setup(world_seed)
+	ecology = Ecology.new()
 	water = Water.new()
 	water.bind_map(config)
+	skimmer = WaterSkimmer.new()
+	skimmer.setup(world_seed)
 	for key in Water.GOODS:
 		item_units[key] = Water.GOODS[key].units
 		item_materials[key] = Water.GOODS[key].materials.duplicate()
 	logistics = Logistics.new()
+	ports = SortingNetwork.new()
+	ports.setup(world_seed)
 	industry.rng = 1 + posmod(seed_value + 93719, 2147483646)
 	_waste_index.clear()
 
@@ -316,7 +376,10 @@ func reserve_batch(source: Dictionary, facility: Dictionary) -> Dictionary:
 	_reservations[_ticket_id] = {
 		"source": source, "facility": facility, "space": initial_free - free, "moved": moved,
 	}
-	return {"ticket": _ticket_id, "accepted": true}
+	var quantity := 0
+	for row in moved:
+		quantity += row.quantity
+	return {"ticket": _ticket_id, "accepted": true, "quantity": quantity}
 
 
 func cancel_batch(ticket: int) -> void:
@@ -553,6 +616,8 @@ func collection_view(filter: Dictionary = {}) -> Dictionary:
 		"active_buffs": buff_rows(),
 		"level_id": level_id,
 		"level_name": level_name,
+		"bench_level": industry.bench_level,
+		"bench_here": industry.bench_here(self),
 	}
 
 
@@ -651,7 +716,8 @@ func region_save(include_residents := true) -> Dictionary:
 		})
 
 	var region := {
-		"generator_version": GENERATOR_VERSION, "map_id": map_id, "depots": logistics.snapshot(),
+		"world_seed": world_seed, "generator_version": generator_version,
+		"map_id": map_id, "depots": logistics.snapshot(),
 		"level_id": level_id, "seed": seed_value,
 		"waste": waste_rows, "initial_waste_count": initial_waste_count,
 		"facilities": facility_rows, "pickups": pickup_save_rows(),
@@ -676,6 +742,12 @@ func to_save() -> Dictionary:
 	var result := region_save(false)
 	result.merge({
 		"schema_version": SCHEMA_VERSION, "industry": industry.snapshot(),
+		"merchants": merchants.snapshot(tick), "trade": merchants.trade_snapshot(tick),
+		"power": power.snapshot(), "ecology": ecology.snapshot(),
+		"remediation": remediation.snapshot(), "planet": planet.snapshot(), "journal": journal.snapshot(),
+		"recovery": recovery.snapshot(),
+		"harvester_license": merchants.license_snapshot(), "harvesters": harvesters.snapshot(),
+		"refineries": refineries.snapshot(),
 		"production": industry.production.snapshot(), "water": water.snapshot(),
 		"base_capacity": base_capacity,
 		"tick": tick,
@@ -695,6 +767,22 @@ func to_save() -> Dictionary:
 		"hp_max": hp_max,
 		"temp_capacity": temp_capacity,
 	})
+	# 无分拣的档不产生额外空账；实体线路与货箱只在全局快照保存一次。
+	var sorting := ports.snapshot()
+	if not sorting.get("lines", []).is_empty():
+		result["ports"] = sorting
+	var farm := kelp_farm.snapshot()
+	if not farm.is_empty():
+		result["kelp_farm"] = farm
+	var aux := auxiliary.snapshot()
+	if not aux.get("sites", {}).is_empty():
+		result["auxiliaries"] = aux
+	var stations := field_station.snapshot()
+	if not stations.get("sites", {}).is_empty():
+		result["field_stations"] = stations
+	var vessel := skimmer.snapshot()
+	if not vessel.is_empty():
+		result["skimmer"] = vessel
 	return result
 
 

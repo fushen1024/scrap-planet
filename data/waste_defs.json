@@ -388,6 +388,9 @@
  "material_names": {
   "metal": "金属",
   "plastic": "塑料",
-  "organic": "有机"
+  "organic": "有机",
+  "plant_fiber": "植物纤维",
+  "bio_resin": "生物树脂",
+  "kelp_biomass": "海藻原料"
  }
 }

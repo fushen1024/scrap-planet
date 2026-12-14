@@ -2,6 +2,7 @@ extends RefCounted
 
 ## 首区向西的连续水道。负横坐标保留原地图每个陆地格、废品 ID 和闸口。
 const Recycling := preload("res://core/recycling.gd")
+const Work := preload("res://core/powered_work.gd")
 const WIDTH := 48
 const SHORE := Vector2(2.5, 26.5)
 const WET := "facility_wet"
@@ -20,7 +21,8 @@ const SURFACE := 1
 const DEEP := 2
 const ROCK := 3
 const REEF := 4
-const TERRAIN_SEED := 2024
+const TERRAIN_SEED := ConfigLoader.DEFAULT_WORLD_SEED
+var world_seed := TERRAIN_SEED
 
 var equipment := 0
 var active := false
@@ -38,21 +40,34 @@ var open_land := {}
 var edge_rocks := {}
 var _edge_water := {}
 var _navigation: TestMap
+var _dock_grid: AStarGrid2D
+var _dock_gear := 0
 var _blocked: Array = []
 var _paths := {}
 const _STRIDE := Roads.SIZE + 2
 const _OFFSETS := [1, _STRIDE, -1, -_STRIDE]
 var _grid := PackedInt32Array()
+var _skimmer_bank_seed := -1
 
 
 func bind_map(cfg: Dictionary) -> void:
+	# 载入非首区存档时同样要知道水域所用种子，不能用本区重试后的 seed。
+	var chosen := int(cfg.get("world_seed", TERRAIN_SEED))
+	if chosen != world_seed:
+		world_seed = chosen
+		tiles.clear()
+		finds.clear()
+		taken.clear()
 	active = cfg.get("map_id") == "level_1"
+	if active:
+		_skimmer_bank_seed = -1
 	rows = cfg.get("terrain_rows", []).duplicate()
-	roads = Roads.exits_for(cfg.level_id) if cfg.has("level_index") and rows.size() == Roads.SIZE else []
+	roads = Roads.exits_for(cfg.level_id, world_seed) if cfg.has("level_index") and rows.size() == Roads.SIZE else []
 	open_land.clear()
 	edge_rocks.clear()
 	_edge_water.clear()
 	_navigation = null
+	_dock_grid = null
 	_paths.clear()
 	_grid.clear()
 	_blocked = cfg.get("blocked_cells", [])
@@ -60,7 +75,7 @@ func bind_map(cfg: Dictionary) -> void:
 		Roads.Border.apply(cfg, rows, roads, open_land, edge_rocks, _edge_water)
 	hint = ""
 	if active and tiles.is_empty():
-		generate(TERRAIN_SEED)
+		generate(world_seed)
 
 
 ## 仅玩家的旱路导航使用这个副本。设备和物流继续访问原始 TestMap。
@@ -132,7 +147,38 @@ func path_to_edge(map: TestMap, pos: Vector2, road: Dictionary) -> Array:
 	return points
 
 
-func generate(world_seed: int) -> void:
+## 返航不使用陆地导航副本：有负坐标、装备门槛、礁石和真实登陆点。
+## 只在第一次请求时建立当前装备的格网。机器人半径不足半格，四邻格中心间
+## 可沿直线移动，不从两个礁石间斜穿；终点始终位于岸上，不停在隔岸交互范围。
+func route_to_station(map: TestMap, pos: Vector2, radius: float) -> Dictionary:
+	if not active or equipment < SURFACE or not can_stand(map, pos, radius):
+		return {}
+	if _dock_grid == null or _dock_gear != equipment:
+		_dock_gear = equipment
+		_dock_grid = AStarGrid2D.new()
+		_dock_grid.region = Rect2i(-WIDTH, 0, WIDTH + map.width, map.height)
+		_dock_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+		_dock_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+		_dock_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+		_dock_grid.update()
+		for y in map.height:
+			for x in range(-WIDTH, map.width):
+				var cell := Vector2i(x, y)
+				var code := terrain(cell)
+				if code > equipment or (code == LAND and not open_land.has(cell) and map.is_cell_blocked(cell)):
+					_dock_grid.set_point_solid(cell)
+	var cells := _dock_grid.get_id_path(Vector2i(pos.floor()), Vector2i(SHORE))
+	if cells.is_empty():
+		return {}
+	var path := []
+	for i in range(1, cells.size()):
+		path.append(Vector2(cells[i]) + Vector2.ONE * 0.5)
+	return {"goal": 1, "hops": [], "path": path}
+
+
+func generate(seed_value: int) -> void:
+	_dock_grid = null
+	world_seed = seed_value
 	var rng := RandomNumberGenerator.new()
 	rng.seed = world_seed
 	lake_x = rng.randi_range(-14, -10)
@@ -176,6 +222,50 @@ func generate(world_seed: int) -> void:
 func _add(cell: Vector2i, item: String) -> void:
 	var id := "water_%d_%d" % [cell.x, cell.y]
 	finds[id] = {"id": id, "item_id": item, "position": Vector2(cell) + Vector2.ONE * 0.5}
+
+
+## 只读西水原图。玩家换区后 terrain() 改为当地地貌，不能拿它替远处的水机寻路。
+## 只返回实际浅水、深水或不可航；地形本身不授予设备深潜能力。
+func skimmer_depth(cell: Vector2i) -> int:
+	if cell.x <= -WIDTH or cell.x > 0 or cell.y <= 0 or cell.y >= Roads.SIZE - 1 \
+			or tiles.size() != (WIDTH + 1) * Roads.SIZE:
+		return ROCK
+	var depth := tiles[cell.y * (WIDTH + 1) - cell.x]
+	return depth if depth == SURFACE or depth == DEEP else ROCK
+
+
+## 原水面机仍然只通行浅水，不因玩家获得潜水模块而自动升级。
+func skimmer_cell(cell: Vector2i) -> bool:
+	return skimmer_depth(cell) == SURFACE
+
+
+static func _shore_clear(terrain_rows: Array, blocked: Array) -> bool:
+	var y := int(SHORE.y)
+	if terrain_rows.size() != Roads.SIZE or not terrain_rows[y] is String or terrain_rows[y].length() != Roads.SIZE:
+		return false
+	var original := TestMap.new()
+	original.setup(Roads.SIZE, Roads.SIZE, blocked)
+	for point in [SHORE + Vector2.LEFT, SHORE]:
+		if not original.can_stand(point, 0.4) or terrain_rows[y][int(point.x)] not in [".", ",", "u", "g"]:
+			return false
+	return true
+
+
+## 专用浮泊位距岸站两格；只校验首区原有干岸，不修改玩家站点、交货半径或导航网。
+func skimmer_dock() -> Vector2:
+	var berth := SHORE + Vector2.LEFT * 2.0
+	if not is_same(station.get("id"), WET) or not is_same(station.get("pos"), SHORE) \
+			or world_seed < 0 or not skimmer_cell(Vector2i(berth)):
+		return Vector2.INF
+	if _skimmer_bank_seed != world_seed:
+		# 首区绑定后同时核对现场和原图。远区直接读档只核对首区原图。
+		var cfg := ConfigLoader.load_level_config(0, world_seed)
+		if cfg.get("map_id") != "level_1" or cfg.get("world_seed") != world_seed \
+				or cfg.map_width != Roads.SIZE or cfg.map_height != Roads.SIZE \
+				or not _shore_clear(cfg.terrain_rows, cfg.blocked_cells) or (active and not _shore_clear(rows, _blocked)):
+			return Vector2.INF
+		_skimmer_bank_seed = world_seed
+	return berth
 
 
 func terrain(cell: Vector2i) -> int:
@@ -256,11 +346,42 @@ func collect(world, radius: float, events: Array) -> void:
 				"waste_id": id, "item_id": row.item_id, "quantity": 1, "position": target}})
 
 
-func step(world, events: Array) -> void:
-	var produced := Recycling.step(world, station)
+## 只证明真实水站此刻因出料空间不足卡住。断电中的在制任务、过期的堵仓标记
+## 和尚未尝试开工的输入都不能当成稳定状态。外层仍须证明期间没有收货或增益到期。
+func skimmer_station_stalled(world: WorldState) -> bool:
+	return _blocked_input(world) and Recycling.plan(world, station).is_empty()
+
+
+func _blocked_input(world: WorldState) -> bool:
+	if not is_same(station.get("blocked"), true) or world == null or world.water != self \
+			or world.world_seed != world_seed or not skimmer_dock().is_finite() \
+			or not station.job.is_empty() or station.input.is_empty():
+		return false
+	for id in station.input:
+		if not GOODS.has(id) or not station.input[id] is int or station.input[id] < 1:
+			return false
+	return world.facility_input_used(station) <= station.input_limit
+
+
+## active 只表示玩家是否在首区；离开后共享水站仍按同一份供电进度运行。
+func prepare(world) -> bool:
+	# 上一步的产量加成到期后，同一批次可能已能装下。只清除失效的等待标记，
+	# 实际预留、倍率和进度仍由原来的水站开工流程统一决定。
+	if _blocked_input(world) and not Recycling.plan(world, station).is_empty():
+		station.blocked = false
+	return Recycling.prepare(world, station)
+
+
+func consume(world, events: Array, work_units: int) -> void:
+	var produced := Recycling.consume(world, station, work_units)
 	if not produced.is_empty():
 		events.append({"type": &"batch_completed", "tick": world.tick,
 			"payload": {"facility_id": WET, "materials": produced}})
+
+
+func step(world, events: Array) -> void:
+	prepare(world)
+	consume(world, events, Work.SCALE)
 
 
 func area(pos: Vector2) -> String:
@@ -283,20 +404,24 @@ func view(world) -> Dictionary:
 	var count := 0
 	for id in GOODS:
 		count += world.cargo.get(id, 0)
-	return {"home": active, "gear": equipment, "form": form(p), "area": area(p), "finds": items,
+	var info := {"home": active, "gear": equipment, "form": form(p), "area": area(p), "finds": items,
 		"wet_count": count, "hint": hint, "lake_x": lake_x, "remaining": finds.size() - taken.size(),
 		"near": active and p.distance_to(SHORE) <= 1.8, "station": Recycling.view(world, station)}
+	if active and p.x < 1:
+		info.seed = world_seed
+		info.tiles = tiles.duplicate()
+	return info
 
 
 func snapshot() -> Dictionary:
 	var ids := taken.keys()
 	ids.sort()
-	return {"version": 1, "seed": TERRAIN_SEED, "equipment": equipment, "taken": ids,
+	return {"version": 1, "seed": world_seed, "equipment": equipment, "taken": ids,
 		"input": station.input.duplicate(), "job": station.job.duplicate(true), "output": station.output.duplicate()}
 
 
-func restore(data: Variant, world) -> bool:
-	if not data is Dictionary or data.get("version") != 1 or data.get("seed") != TERRAIN_SEED:
+func restore(data: Variant, world, allow_partial := false) -> bool:
+	if not data is Dictionary or data.get("version") != 1 or data.get("seed") != world_seed:
 		return false
 	var gear = data.get("equipment")
 	if not (gear is float or gear is int) or not (gear >= 0 and gear <= 2 and int(gear) == gear):
@@ -305,7 +430,7 @@ func restore(data: Variant, world) -> bool:
 		return false
 	equipment = int(data.equipment)
 	if tiles.is_empty():
-		generate(TERRAIN_SEED)
+		generate(world_seed)
 	for id in data.taken:
 		if not finds.has(id) or taken.has(id):
 			return false
@@ -318,4 +443,4 @@ func restore(data: Variant, world) -> bool:
 		if not GOODS.has(key) or not (n is float or n is int) or not (n >= 1 and n <= 6 and int(n) == n):
 			return false
 		station.input[key] = int(n)
-	return world.facility_input_used(station) <= station.input_limit and Recycling.restore(world, station, data)
+	return world.facility_input_used(station) <= station.input_limit and Recycling.restore(world, station, data, allow_partial)

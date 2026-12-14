@@ -3,6 +3,7 @@ extends RefCounted
 ## 每条单向线从本区普通场向物流仓输送。物流仓接入工坊库存，每线最多一包在途。
 const A := preload("res://data/automation_rules.gd")
 const R := preload("res://data/industry_rules.gd")
+const Construction := preload("res://core/base_construction.gd")
 var depots := []
 
 
@@ -18,8 +19,8 @@ func _new(pos: Vector2) -> Dictionary:
 	return {"pos": pos, "connected": false, "remaining": 0, "packet": {}, "path": [], "blocked": false}
 
 
-func _path(world, map, position: Vector2) -> Array:
-	var start: Vector2 = world.facilities.values()[0].pos
+## 预览处理场搬迁时，按候选起点寻路，不改动现有设施或已接通的线路。
+func route_from(map, start: Vector2, position: Vector2) -> Array:
 	var route: Array = map.find_path(Vector2i(start), Vector2i(position), false)
 	if route.is_empty():
 		return []
@@ -29,26 +30,27 @@ func _path(world, map, position: Vector2) -> Array:
 	return points
 
 
-func preview(world, map, pos: Vector2, placing := true) -> Dictionary:
+func preview(world, map, pos: Vector2, placing := true, moving := -1) -> Dictionary:
 	if not pos.is_finite() or not map.can_stand(pos, 0.4) or pos.floor() + Vector2.ONE * 0.5 != pos:
 		return {}
 	var base: Vector2 = world.facilities.values()[0].pos
 	if pos.distance_to(base) < 2.0 or pos.distance_to(base + Vector2(3, 0)) < 1.5:
 		return {}
-	for d in depots:
-		if pos.distance_to(d.pos) < 2.0:
+	for i in depots.size():
+		if i != moving and pos.distance_to(depots[i].pos) < 2.0:
 			return {}
+	# 仅恢复旧仓时兼容旧版静态占位。迁址与建仓共用同一套实时选址规则。
 	if placing:
-		if world.water.active and pos.distance_to(world.water.SHORE) < 2.0:
+		if not Construction.valid_depot_site(world, map, pos):
 			return {}
-		if depots.size() >= A.MAX_DEPOTS or pos.distance_to(world.robot.pos) < 0.9:
+		if (moving < 0 and depots.size() >= A.MAX_DEPOTS) or pos.distance_to(world.robot.pos) < 0.9:
 			return {}
 		for device in world.devices.values():
 			if pos.distance_to(device.pos) < 0.9:
 				return {}
 		if not world.query_wastes_near(pos, 0.9).is_empty():
 			return {}
-	var path := _path(world, map, pos)
+	var path := route_from(map, base, pos)
 	if path.is_empty():
 		return {}
 	return {"path": path, "price": (path.size() - 1) * A.PRICE_PER_CELL, "position": pos}
@@ -57,7 +59,7 @@ func preview(world, map, pos: Vector2, placing := true) -> Dictionary:
 func quote(world, map, index: int) -> Dictionary:
 	if index < 0 or index >= depots.size() or depots[index].connected:
 		return {}
-	var path := _path(world, map, depots[index].pos)
+	var path := route_from(map, world.facilities.values()[0].pos, depots[index].pos)
 	if path.is_empty():
 		return {}
 	return {"path": path, "price": (path.size() - 1) * A.PRICE_PER_CELL, "index": index}
@@ -87,7 +89,52 @@ func connect_depot(world, map, p: Dictionary) -> StringName:
 	return &""
 
 
-func step(world, events: Array) -> void:
+func _busy(d: Dictionary) -> bool:
+	return d.remaining > 0 or d.blocked or not d.packet.is_empty()
+
+
+func relocation(world, map, index: int, pos: Vector2) -> Dictionary:
+	if index < 0 or index >= depots.size():
+		return {}
+	var d: Dictionary = depots[index]
+	# 独立的再生站线路绑定原仓位。即便两条线均为空闲，也要先断开该专线。
+	if world.ports.bound_depot(world.level_id, index) or world.refineries.bound_depot(world.level_id) == index \
+			or pos == d.pos or _busy(d):
+		return {}
+	var site := preview(world, map, pos, true, index)
+	if site.is_empty():
+		return {}
+	return {"level_id": world.level_id, "world_seed": world.world_seed, "target": "depot",
+		"index": index, "from": d.pos, "position": pos, "connected": d.connected,
+		"path": site.path, "route_price": site.price, "price": site.price if d.connected else 0}
+
+
+func move_depot(world, map, p: Dictionary) -> StringName:
+	if not p.get("index") is int or not p.get("position") is Vector2 or not p.get("price") is int \
+			or not p.get("path") is Array or not p.get("route_price") is int \
+			or not p.get("level_id") is int or not p.get("world_seed") is int:
+		return &"invalid_payload"
+	if p.index < 0 or p.index >= depots.size():
+		return &"quote_changed"
+	var d: Dictionary = depots[p.index]
+	if world.ports.bound_depot(world.level_id, p.index) or world.refineries.bound_depot(world.level_id) == p.index or _busy(d):
+		return &"depot_busy"
+	var offer := relocation(world, map, p.index, p.position)
+	if offer.is_empty():
+		return &"invalid_placement"
+	if offer != p:
+		return &"quote_changed"
+	if world.industry.coins < offer.price:
+		return &"insufficient_coins"
+	# 最后一次性换址换线。只使用重新计算的路径，避免 UI 修改报价时连带改写运输状态。
+	world.industry.coins -= offer.price
+	d.pos = offer.position
+	if d.connected:
+		d.path = offer.path
+	return &""
+
+
+func step(world, events: Array, managed: Dictionary = {}) -> void:
 	if depots.is_empty():
 		return
 	var f: Dictionary = world.facilities.values()[0]
@@ -112,6 +159,8 @@ func step(world, events: Array) -> void:
 			d.packet.clear()
 		var left := A.PACKET
 		for key in R.MATERIALS:
+			if managed.has(key):
+				continue
 			var n := mini(int(f.output.get(key, 0)), left)
 			if n <= 0 or world.material_count(key) >= A.AUTO_STOCK:
 				continue

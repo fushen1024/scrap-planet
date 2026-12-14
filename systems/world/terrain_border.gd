@@ -42,12 +42,19 @@ static func _runs(kind: String) -> Array[Vector2i]:
 
 
 ## L 为陆地，W 为浅水，R 为岩石。陆地两边各自延伸成草坡、沙丘和砾石滩。
-static func profile(a: Dictionary, b: Dictionary, dir: Vector2i, legacy: int) -> Dictionary:
+static func profile(a: Dictionary, b: Dictionary, dir: Vector2i, legacy: int,
+		world_seed := ConfigLoader.DEFAULT_WORLD_SEED) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
-	var seed_value := int(a.id) * 7919 + int(b.id) * 193 + 2024
+	var seed_value := mini(a.id, b.id) * 7919 + maxi(a.id, b.id) * 193 + world_seed
 	rng.seed = seed_value
-	var kind := _shore("L".repeat(SIZE), a, dir)
-	kind = _shore(kind, b, -dir)
+	var kind := "L".repeat(SIZE)
+	if world_seed == ConfigLoader.DEFAULT_WORLD_SEED:
+		kind = _shore(_shore(kind, a, dir), b, -dir)
+	else:
+		# 从同一世界坐标采样两侧水湾，内陆重试不会让边界偏移。
+		var bay := RegionGenerator.inlet(Vector2i(a.grid_x, a.grid_y), dir, world_seed)
+		for k in range(bay.x - bay.y, bay.x + bay.y + 1):
+			kind[k] = "W"
 	# 相邻的四区交点用山石收束，防止斜向跨进尚未解锁的区域。
 	var first := rng.randi_range(3, 5)
 	var last := SIZE - rng.randi_range(3, 5)
@@ -68,8 +75,9 @@ static func profile(a: Dictionary, b: Dictionary, dir: Vector2i, legacy: int) ->
 	# 保留地形生成时两边都接壤旱地的范围，导航不将玩家引到湿地的小死角。
 	var approaches := kind
 	# V0.4.1 可停在原路面任一格。老档恢复后保留原位和相邻旱地。
-	for k in range(legacy - 1, legacy + 2):
-		kind[k] = "L"
+	if world_seed == ConfigLoader.DEFAULT_WORLD_SEED:
+		for k in range(legacy - 1, legacy + 2):
+			kind[k] = "L"
 	var green: bool = a.biome in GREEN or b.biome in GREEN
 	var ground := ""
 	for k in SIZE:

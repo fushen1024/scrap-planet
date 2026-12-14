@@ -15,7 +15,26 @@ const PLACE_NO := preload("res://assets/logistics/placement_blocked.png")
 const AUTO_RULES := preload("res://data/automation_rules.gd")
 var layout_preview := {}
 var _coast := preload("res://scenes/game/water_view.gd").new()
+const SKIMMER := preload("res://assets/equipment/water_skimmer.png")
+const SKIMMER_BUBBLES := preload("res://assets/effects/dive_bubble_stamp.png")
+const SKIMMING := [
+	preload("res://assets/equipment/states/water_skimmer_work_1.png"),
+	preload("res://assets/equipment/states/water_skimmer_work_2.png"),
+	preload("res://assets/equipment/states/water_skimmer_work_3.png"),
+]
+const AUXILIARY := preload("res://assets/industry/advanced_recovery_plant.png")
+const FIELD_HUB := preload("res://assets/industry/freight_transfer_hub.png")
+const FIELD_TINT := Color("ff9db4")
+const FIELD_RAIL := Vector2(5, -5)
+const REFINERY := preload("res://assets/industry/renewable_refiner.png")
+const RESIN := preload("res://assets/materials/bio_resin.png")
+const Sites := preload("res://core/refinery_sites.gd")
+const HARVESTER := preload("res://assets/industry/riparian_harvester.png")
+const HabitatVisuals := preload("res://scenes/game/habitat_visuals.gd")
+var _habitat := HabitatVisuals.new()
+var _water_habitat := HabitatVisuals.new()
 const BENCH := preload("res://assets/industry/fabrication_workbench.png")
+const BENCH_II := preload("res://assets/industry/levels/fabrication_workbench_2.png")
 const LIGHTS := preload("res://assets/industry/station_status.png")
 const FACILITY_SPRITE := Vector2(64.0, 48.0)
 const WALK_FPS := 8.0
@@ -111,6 +130,26 @@ var _art: ArtCache
 var _frontier := []
 var _banks := []
 
+## 只缓存每块地表的选图和恢复比例；污染、种子和地图均以该视图的模拟为准。
+## 8×8 格一块。427×192 长屏含裁剪余量最多约 5×3 块，另留回头路。
+const CHUNK_SIZE := 8
+const MAX_TERRAIN_CHUNKS := 24
+
+
+class TerrainChunk extends RefCounted:
+	var surfaces: Array[Texture2D] = []
+	var underlays: Array[Texture2D] = []
+	var recovery := PackedFloat64Array()
+
+	func _init() -> void:
+		surfaces.resize(CHUNK_SIZE * CHUNK_SIZE)
+		underlays.resize(CHUNK_SIZE * CHUNK_SIZE)
+		recovery.resize(CHUNK_SIZE * CHUNK_SIZE)
+		recovery.fill(-1.0)  # 从未污染过，不叠脏污或恢复植被。
+
+
+var _terrain_chunks: Dictionary[Vector2i, TerrainChunk] = {}
+
 
 func _init() -> void:
 	if _shared_art != null:
@@ -126,6 +165,7 @@ func setup(simulation: Simulation, world_config: Dictionary) -> void:
 	_terrain_rows = sim.state.water.rows
 	_terrain_legend = world_config.get("terrain_legend", {})
 	_pollution_version = -1
+	_terrain_chunks.clear()
 	_flashes.clear()
 	_pulls.clear()
 	_tile_tex.clear()
@@ -136,6 +176,12 @@ func setup(simulation: Simulation, world_config: Dictionary) -> void:
 	if _tile_variants.is_empty():
 		_build_tile_variants()
 	_prepare_frontier()
+	var beds := sim.query({"kind": &"habitat_sites"})
+	if world_config.get("map_id") in ["level_1", "level_2"]:
+		_habitat.setup(world_config, _terrain_rows, _blocked_cells, _scenery)
+	else:
+		_habitat.bind_profile(beds.get("land", {}), sim.state.water, false)
+	_water_habitat.bind_profile(beds.get("water", {}), sim.state.water, true)
 
 
 func _build_blocked_set() -> void:
@@ -516,9 +562,22 @@ func _draw() -> void:
 	_draw_terrain(rect)
 	_draw_water_motion(rect)
 	_draw_scenery(rect)
+	if _habitat.active and _habitat.sites.is_empty():
+		_habitat.draw_on(self, view.populations, rect, _clock)
 	_coast.draw_coast(self, sim.state.water, rect, sim.state.tick)
+	_water_habitat.draw_sites(self, view.get("water_populations", {}), rect)
+	_draw_kelp_float(view.get("kelp_farm", {}), rect)
 	_draw_wastes(view.water.finds, rect)
+	if view.water.home:
+		_draw_skimmer(view.get("skimmer", {}), rect)
 	_draw_frontier(rect)
+	_habitat.draw_sites(self, view.populations, rect)
+	# 真实安装后的栖地附件，仅作地表标记；不增加实体碰撞，也不暗示正在运行。
+	var harvester: Dictionary = view.get("harvester", {})
+	if not harvester.is_empty():
+		var anchor: Vector2 = harvester.site * TILE
+		if rect.grow(32).has_point(anchor):
+			draw_texture(HARVESTER, anchor - Vector2(23, 28))
 	if not navigation.is_empty():
 		for i in navigation.size():
 			var dot: Vector2 = navigation[i] * TILE
@@ -527,9 +586,19 @@ func _draw() -> void:
 				draw_circle(dot, 2, Color("ffdd73"))
 				if i > 0:
 					draw_circle((dot + navigation[i - 1] * TILE) * 0.5, 1, Color("ffe68e"))
-	_route(layout_preview.get("path", []), Color("ffd076"), true)
+	_draw_auxiliary_line(view.get("auxiliary", {}).get("link", {}))
+	_draw_sorting(view.get("sorting", {}))
 	_draw_routes(view.get("depots", []))
-	_draw_facilities(view.get("facilities", []), rect, view.get("processing", {}))
+	var field: Dictionary = view.get("field_station", {})
+	if not field.is_empty():
+		var color := Color("ff805e") if field.blocked else FIELD_TINT
+		_route(field.path, color if field.enabled or field.blocked else Color("8c9ba9"), not field.enabled, FIELD_RAIL)
+	_draw_station(view.get("refinery", {}))
+	_draw_auxiliary(view.get("auxiliary", {}))
+	var workbench := _bench_texture(view)
+	_draw_facilities(view.get("facilities", []), rect, view.get("processing", {}), workbench)
+	_draw_bins(view.get("sorting", {}))
+	_draw_field_station(field, rect)
 	_draw_wastes(view.get("waste", []), rect)
 	_draw_pickups(view.get("pickups", []), rect)
 	if preview_only:
@@ -541,7 +610,7 @@ func _draw() -> void:
 	_draw_pulls()
 	_draw_flashes()
 	_draw_weather()
-	_draw_layout()
+	_draw_layout(workbench)
 
 
 func _build_scenery() -> void:
@@ -730,6 +799,8 @@ func _refresh_pollution(view: Dictionary) -> void:
 	if pv == _pollution_version:
 		return
 	_pollution_version = pv
+	# 邻区拾取同样会改变污染。平滑核跨区块取样，版本变化后按需重建。
+	_terrain_chunks.clear()
 	_pollution = sim.copied_pollution()
 	_baseline = sim.copied_pollution_baseline()
 
@@ -824,55 +895,78 @@ func _visible_world_rect() -> Rect2:
 	return Rect2(center - half - Vector2(TILE, TILE), size + Vector2(TILE, TILE) * 2.0)
 
 
+## 按访问顺序淘汰；不要把依赖局部污染的区块放入主区和邻区共享的 ArtCache。
+func _terrain_chunk(key: Vector2i) -> TerrainChunk:
+	var chunk: TerrainChunk = _terrain_chunks.get(key)
+	if chunk != null:
+		_terrain_chunks.erase(key)
+	else:
+		chunk = _build_terrain_chunk(key * CHUNK_SIZE)
+		if _terrain_chunks.size() >= MAX_TERRAIN_CHUNKS:
+			_terrain_chunks.erase(_terrain_chunks.keys()[0])
+	_terrain_chunks[key] = chunk
+	return chunk
+
+
+func _build_terrain_chunk(origin: Vector2i) -> TerrainChunk:
+	var chunk := TerrainChunk.new()
+	for y in range(origin.y, mini(origin.y + CHUNK_SIZE, _terrain_rows.size())):
+		var row: String = _terrain_rows[y]
+		for x in range(origin.x, mini(origin.x + CHUNK_SIZE, row.length())):
+			var index := (y - origin.y) * CHUNK_SIZE + x - origin.x
+			var ch := row[x]
+			var baseline := _baseline_at(x, y)
+			var blocked := _blocked_cells.has(Vector2i(x, y))
+			var value := _smoothed_pollution(x, y) if baseline > 0.02 else 0.0
+			var variant := int(_hash01(x * 7 + 3, y * 13 + 5) * 7.0)
+			var tex := _tile_texture(ch, value, baseline, _hash01(x, y), blocked, variant)
+			chunk.surfaces[index] = tex
+			if baseline > 0.02:
+				chunk.recovery[index] = _recovery_ratio(value, baseline)
+				if ch != "#" and not blocked:
+					chunk.underlays[index] = _tile_tex.get(ch, tex)
+	return chunk
+
+
 func _draw_terrain(rect: Rect2) -> void:
 	if _terrain_rows.is_empty():
 		return
-	var row_count: int = _terrain_rows.size()
-	var col_count: int = str(_terrain_rows[0]).length()
+	var x0 := maxi(0, floori(rect.position.x / TILE))
+	var y0 := maxi(0, floori(rect.position.y / TILE))
+	var x1 := mini(str(_terrain_rows[0]).length() - 1, ceili(rect.end.x / TILE))
+	var y1 := mini(_terrain_rows.size() - 1, ceili(rect.end.y / TILE))
+	if x1 < x0 or y1 < y0:
+		return
 
-	var x0: int = maxi(0, int(floor(rect.position.x / TILE)))
-	var y0: int = maxi(0, int(floor(rect.position.y / TILE)))
-	var x1: int = mini(col_count - 1, int(ceil(rect.end.x / TILE)))
-	var y1: int = mini(row_count - 1, int(ceil(rect.end.y / TILE)))
-
+	# 装饰会越过相邻格，保持原先逐行从左到右的覆盖顺序，不逐块绘制。
+	var chunk: TerrainChunk
 	for y in range(y0, y1 + 1):
-		var row: String = str(_terrain_rows[y])
+		var offset := (y % CHUNK_SIZE) * CHUNK_SIZE
 		for x in range(x0, x1 + 1):
-			if x >= row.length():
-				continue
-			var ch := row[x]
-			var p := _smoothed_pollution(x, y)
-			var base_line := _baseline_at(x, y)
-			var dither := _hash01(x, y)
-			var is_blocked: bool = _blocked_cells.has(Vector2i(x, y))
-			var variant := int(_hash01(x * 7 + 3, y * 13 + 5) * 7.0)
-			var tex := _tile_texture(ch, p, base_line, dither, is_blocked, variant)
+			if x == x0 or x % CHUNK_SIZE == 0:
+				chunk = _terrain_chunk(Vector2i(x, y) / CHUNK_SIZE)
+			var index := offset + x % CHUNK_SIZE
+			var tex := chunk.surfaces[index]
 			if tex == null:
 				continue
 			var cell := Rect2(Vector2(x * TILE, y * TILE), Vector2(TILE, TILE))
-			var ratio := _recovery_ratio(p, base_line)
-
-			# 恢复中的瓦片用半透明叠上去，避免硬切
-			if base_line > 0.02 && ch != "#" && not is_blocked:
-				draw_texture_rect(_tile_tex.get(ch, tex), cell, false, _ground_tint)
+			var ratio := chunk.recovery[index]
+			var underlay := chunk.underlays[index]
+			if underlay != null:
+				draw_texture_rect(underlay, cell, false, _ground_tint)
 				var blend := clampf(0.45 + ratio * 0.55, 0.0, 1.0)
 				draw_texture_rect(tex, cell, false, Color(_ground_tint.r, _ground_tint.g, _ground_tint.b, blend))
 			else:
 				draw_texture_rect(tex, cell, false, _ground_tint)
 			if _ground_overlay.a > 0.0:
 				draw_rect(cell, _ground_overlay, true)
-
-			# 脏污叠加：还没清干净的地方偏土黄发暗
-			if base_line > 0.02 && ratio < 0.85:
+			if ratio >= 0.0 and ratio < 0.85:
 				var a: float = (1.0 - ratio) * 0.30
 				draw_rect(cell, Color(0.30, 0.22, 0.10, a), true)
-
-			# 恢复得好的地方长出草和动物
-			if base_line > 0.02 && ratio > 0.82:
+			if ratio > 0.82 and not _habitat.active:
 				_draw_recovery_decor(x, y, cell)
 
 
-## 地标与装饰：以底部中心对齐到世界坐标，超出视野的直接跳过
 ## 水面流动：在静水格上叠两道缓慢横移的亮线，
 ## 代价只是一格两条细线，但整片水域会"活"起来
 func _draw_water_motion(rect: Rect2) -> void:
@@ -909,6 +1003,7 @@ func _draw_water_motion(rect: Rect2) -> void:
 					Color(0.86, 0.95, 1.0, alpha), 1.0)
 
 
+## 地标与装饰：以底部中心对齐到世界坐标，超出视野的直接跳过
 func _draw_scenery(rect: Rect2) -> void:
 	for item in _scenery:
 		var row: Dictionary = item
@@ -920,6 +1015,11 @@ func _draw_scenery(rect: Rect2) -> void:
 			draw_texture_rect(tex, dest, false)
 
 
+## 只有真实首区有这台升级设备。用同一帧的只读视图为现场和迁址虚影选择贴图。
+func _bench_texture(collection: Dictionary) -> Texture2D:
+	return BENCH_II if collection.get("bench_here", false) and collection.get("bench_level", 1) == 2 else BENCH
+
+
 static func bench_rect(pos: Vector2) -> Rect2:
 	return Rect2(pos + Vector2(34, -60), Vector2(48, 36))
 
@@ -928,15 +1028,52 @@ static func bench_tag(pos: Vector2) -> Rect2:
 	return Rect2(pos + Vector2(82, -39), Vector2(38, 12))
 
 
+## 右侧小地图会压住旧的长名称。只缩短二级铭牌，保留完整点按范围。
+func _bench_badge(pos: Vector2) -> Rect2:
+	return Rect2(bench_tag(pos).position, Vector2(15, 12))
+
+
 static func plant_rect(pos: Vector2) -> Rect2:
 	return Rect2(pos - Vector2(FACILITY_SPRITE.x * 0.5, FACILITY_SPRITE.y), FACILITY_SPRITE)
 
 
-func _route(path: Array, color: Color, preview: bool) -> void:
+## 分拣两源各自错开 3 像素，中心仍留给普通场直送和树脂专线；格长只取真实线路。
+func _draw_sorting(board: Dictionary) -> void:
+	for line in board.get("lines", []):
+		var wet: bool = line.source == "wet"
+		var offset := Vector2.ONE * (3.0 if wet else -3.0)
+		var tint := Color("73b9ff") if wet else Color("ffc15c")
+		if not line.enabled:
+			tint = Color("84919e")
+		elif line.reason == &"full":
+			tint = Color("ff805e")
+		_route(line.path, tint, false, offset)
+		if line.packet > 0:
+			var progress: float = line.length * (1.0 - float(line.remaining) / line.ticks)
+			var i := clampi(floori(progress), 0, line.path.size() - 2)
+			var point: Vector2 = line.path[i].lerp(line.path[i + 1], progress - i)
+			var box := Rect2(point * TILE + offset - Vector2(5, 5), Vector2(10, 10))
+			draw_rect(box.grow(1), tint)
+			draw_texture_rect(CRATE, box, false)
+
+
+func _draw_bins(board: Dictionary) -> void:
+	for bin in board.get("bins", {}).values():
+		var box := Rect2(bin.position * TILE - Vector2(13, 11), Vector2(26, 12))
+		var filled: bool = bin.used > 0
+		draw_rect(box, Color("132437"))
+		draw_rect(box, Color("ffcf78") if filled else Color("77a5b0"), false, 1)
+		draw_texture_rect(CRATE, Rect2(box.position + Vector2(1, 1), Vector2(11, 10)), false)
+		draw_string(ThemeDB.fallback_font, box.position + Vector2(12, 9), str(bin.used),
+			HORIZONTAL_ALIGNMENT_CENTER, 13, 10, Color("ffdd91") if filled else Color("c2d2dc"))
+
+
+func _route(path: Array, color: Color, preview: bool, offset := Vector2.ZERO) -> void:
 	for i in range(1, path.size()):
-		var a: Vector2 = path[i - 1] * TILE
-		var b: Vector2 = path[i] * TILE
+		var a: Vector2 = path[i - 1] * TILE + offset
+		var b: Vector2 = path[i] * TILE + offset
 		if preview:
+			draw_dashed_line(a, b, Color("422c21"), 4, 4)
 			draw_dashed_line(a, b, color, 2, 4)
 		else:
 			draw_line(a, b, Color("152535"), 4)
@@ -949,10 +1086,15 @@ func _route(path: Array, color: Color, preview: bool) -> void:
 
 func _draw_routes(rows: Array) -> void:
 	for d in rows:
-		var pos: Vector2 = d.pos * TILE
 		if d.connected:
 			_route(d.path, Color("ff805e") if d.blocked else Color("6dedde"), false)
-		draw_texture_rect(DEPOT, Rect2(pos - Vector2(16, 25), Vector2(32, 28)), false)
+	# 重叠段让新线虚线盖在旧线之上，间隙仍能看到旧线。
+	_route(layout_preview.get("path", []), Color("ffd076"), true)
+	for line in layout_preview.get("routes", []):
+		_route(line.path, Color("ffd076"), true)
+	for d in rows:
+		var pos: Vector2 = d.pos * TILE
+		draw_texture_rect(DEPOT, _depot_rect(pos), false)
 		if d.blocked:
 			draw_texture_rect(LINK_BLOCKED, Rect2(pos - Vector2(7, 35), Vector2(14, 14)), false)
 		if not d.packet.is_empty():
@@ -962,9 +1104,215 @@ func _draw_routes(rows: Array) -> void:
 			draw_texture_rect(CRATE, Rect2(at * TILE - Vector2(6, 6), Vector2(12, 12)), false)
 
 
-func _draw_layout() -> void:
+static func _depot_rect(pos: Vector2) -> Rect2:
+	return Rect2(pos - Vector2(16, 25), Vector2(32, 28))
+
+
+func _site_frame(box: Rect2, tint: Color) -> void:
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2.ONE]:
+		var point: Vector2 = box.get_center() + box.size * 0.5 * corner
+		var edges := PackedVector2Array([point - Vector2(corner.x * 6, 0), point, point - Vector2(0, corner.y * 6)])
+		draw_polyline(edges, Color("122237"), 4)
+		draw_polyline(edges, tint, 2)
+
+
+static func refinery_rect(position_tiles: Vector2) -> Rect2:
+	var box := Sites.footprint(position_tiles)
+	return Rect2(Vector2(box.position.x * TILE, box.end.y * TILE - 34), Vector2(48, 34))
+
+
+static func auxiliary_rect(position_tiles: Vector2) -> Rect2:
+	var box := Sites.footprint(position_tiles)
+	return Rect2(Vector2(box.position.x * TILE, box.end.y * TILE - 29), Vector2(48, 29))
+
+
+## 首株属于固定保护范围，浮台系在该锚点。只渲染，不改变水面、通航和触控。
+func _draw_kelp_float(row: Dictionary, visible_rect: Rect2) -> void:
+	if row.is_empty():
+		return
+	var pos: Vector2 = (row.site * TILE).round()
+	if not visible_rect.grow(32).has_point(pos):
+		return
+	var lit: bool = row.enabled and row.running
+	var phase := sim.state.tick
+	var origin := pos + Vector2(-10, -13 + roundi(sin(float(phase) * 0.09)))
+	var ink := Color("152e42")
+	var lamp := Color("72ffc1") if lit else (Color("ffbd63") if row.enabled else Color("96a7b8"))
+	draw_rect(Rect2(pos + Vector2(-11, 0), Vector2(22, 3)), Color("122f5377"))
+	draw_rect(Rect2(origin + Vector2(1, 9), Vector2(18, 5)), ink)
+	draw_rect(Rect2(origin + Vector2(2, 10), Vector2(16, 2)), Color("3895a6"))
+	for dx in [0, 15]:
+		draw_rect(Rect2(origin + Vector2(dx, 7), Vector2(5, 8)), ink)
+		draw_rect(Rect2(origin + Vector2(dx + 1, 8), Vector2(3, 6)), Color("ed9945"))
+		draw_rect(Rect2(origin + Vector2(dx + 1, 9), Vector2(3, 2)), Color("ffeaab"))
+	draw_rect(Rect2(origin + Vector2(5, 4), Vector2(10, 8)), ink)
+	draw_rect(Rect2(origin + Vector2(6, 5), Vector2(8, 5)), Color("46768b"))
+	draw_rect(Rect2(origin + Vector2(7, 6), Vector2(6, 3)), ink)
+	draw_rect(Rect2(origin + Vector2(8, 1), Vector2(4, 4)), ink)
+	draw_rect(Rect2(origin + Vector2(9, 2), Vector2(2, 2)), lamp)
+	for i in 3:
+		var tooth := posmod(i * 2 + (floori(phase / 4.0) if lit else 0), 6)
+		draw_rect(Rect2(origin + Vector2(7 + tooth, 6), Vector2(1, 2)), Color("aff3dc"))
+	if lit:
+		draw_rect(Rect2(origin + Vector2(-1, 16), Vector2(22, 3)), ink)
+		draw_rect(Rect2(origin + Vector2(0, 17), Vector2(floori(row.progress * 20), 1)), lamp)
+
+
+## 与面板同色，实线去辅台，另一侧反向回主场。停发时已有包仍按实际进度移动。
+func _draw_auxiliary_line(link: Dictionary) -> void:
+	if link.is_empty() or link.path.size() < 2:
+		return
+	for feed in [true, false]:
+		var lane: Dictionary = link.feed if feed else link.back
+		var path: Array = link.path
+		if not feed:
+			path = path.duplicate()
+			path.reverse()
+		var offset := Vector2.ONE * (2.5 if feed else -2.5)
+		var tint := Color("8ce9ba") if feed else Color("ffca75")
+		if lane.blocked:
+			tint = Color("ff805e")
+		_route(path, tint if link.enabled or lane.blocked else Color("788793"), not link.enabled, offset)
+		if lane.count <= 0:
+			continue
+		var progress := (path.size() - 1) * clampf(1.0 - float(lane.remaining) / link.ticks, 0.0, 1.0)
+		var i := clampi(floori(progress), 0, path.size() - 2)
+		var point: Vector2 = path[i].lerp(path[i + 1], progress - i)
+		var box := Rect2((point * TILE + offset).round() - Vector2(5, 5), Vector2(10, 10))
+		draw_rect(box.grow(1), tint)
+		draw_texture_rect(LINK_BLOCKED if lane.blocked else CRATE, box, false)
+
+
+func _draw_auxiliary(row: Dictionary) -> void:
+	if row.is_empty():
+		return
+	var rect := auxiliary_rect(row.position)
+	draw_texture_rect(AUXILIARY, rect, false)
+	# 独立铭牌与下沿交领口。灯只标本台在制、堵仓和可取状态，不显示虚构物流。
+	var badge := Rect2(rect.position + Vector2(4, -15), Vector2(40, 15))
+	draw_rect(badge, Color("102538"))
+	draw_rect(badge, Color("7fd9ff"), false, 1)
+	draw_string(ThemeDB.fallback_font, badge.position + Vector2(3, 11), "辅台", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("b1e6ff"))
+	var lamp := Color("77879a")
+	if row.blocked:
+		lamp = Color("ff826f")
+	elif row.used > 0:
+		lamp = Color("ffcf78")
+	elif row.remaining > 0:
+		lamp = Color("7fd9ff")
+	draw_rect(Rect2(badge.position + Vector2(29, 5), Vector2(6, 6)), lamp)
+	var port := Rect2(row.port * TILE - Vector2(7, 7), Vector2(14, 14))
+	draw_rect(port, Color("1025389a"))
+	_site_frame(port, Color("94ffba") if row.within_range else Color("7fd9ff"))
+
+
+static func field_station_rect(position_tiles: Vector2) -> Rect2:
+	var site := Sites.footprint(position_tiles)
+	return Rect2(site.position * TILE, site.size * TILE)
+
+
+## 屋顶显示专线，站前进度条只计站内货。暂停后末班包仍按实际剩余步数行驶。
+func _draw_field_station(row: Dictionary, visible_rect: Rect2) -> void:
+	if row.is_empty():
+		return
+	if row.count > 0 and row.path.size() >= 2:
+		var progress: float = (row.path.size() - 1) * clampf(1.0 - float(row.remaining) / row.ticks, 0.0, 1.0)
+		var i := clampi(floori(progress), 0, row.path.size() - 2)
+		var point: Vector2 = row.path[i].lerp(row.path[i + 1], progress - i)
+		var box := Rect2((point * TILE + FIELD_RAIL).round() - Vector2(5, 5), Vector2(10, 10))
+		draw_rect(box.grow(2), Color("172538"))
+		draw_rect(box.grow(1), Color("ff805e") if row.blocked else FIELD_TINT)
+		draw_texture_rect(LINK_BLOCKED if row.blocked else CRATE, box, false)
+	var rect := field_station_rect(row.position)
+	if not visible_rect.intersects(rect.grow(TILE)):
+		return
+	var origin := rect.position
+	var ink := Color("152537")
+	var plate := Rect2(origin + Vector2(2, 2), Vector2(44, 14))
+	draw_rect(plate, ink)
+	draw_rect(plate, FIELD_TINT, false, 1)
+	draw_string(ThemeDB.fallback_font, plate.position + Vector2(3, 11), "集运",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffcfda"))
+	if row.blocked:
+		draw_texture_rect(LINK_BLOCKED, Rect2(origin + Vector2(29, 3), Vector2(12, 12)), false)
+	elif not row.enabled:
+		for x in [31, 36]:
+			draw_rect(Rect2(origin + Vector2(x, 6), Vector2(3, 6)), Color("ffd888"))
+	else:
+		for i in 3:
+			var active: bool = row.count > 0 and floori(sim.state.tick / 4.0) % 3 == i
+			draw_rect(Rect2(origin + Vector2(28 + i * 5, 7), Vector2(3, 4)),
+				Color("93ffd8") if active else Color("9b6379"))
+	draw_texture_rect(FIELD_HUB, Rect2(origin + Vector2(0, 15), Vector2(48, 25)), false)
+	draw_rect(Rect2(origin + Vector2(7, 22), Vector2(34, 2)), FIELD_TINT)
+	if row.used > 0:
+		draw_texture_rect(CRATE, Rect2(origin + Vector2(9, 26), Vector2(12, 12)), false)
+	var gauge := Rect2(origin + Vector2(6, 39), Vector2(36, 5))
+	draw_rect(gauge, ink)
+	if row.used > 0:
+		var filled := ceili(34.0 * row.used / row.capacity)
+		draw_rect(Rect2(gauge.position + Vector2.ONE, Vector2(filled, 3)),
+			Color("ff8268") if row.used == row.capacity else FIELD_TINT)
+	var port := Rect2(Sites.port(row.position) * TILE - Vector2(7, 7), Vector2(14, 14))
+	draw_rect(port, Color("102538bb"))
+	_site_frame(port, Color("94ffba") if row.within_range else FIELD_TINT)
+
+
+func _station_preview() -> void:
+	var pos: Vector2 = layout_preview.position
+	var valid: bool = layout_preview.valid
+	var tint := Color("83ffcb") if valid else Color("ff7766")
+	var site := Sites.footprint(pos)
+	var area := Rect2(site.position * TILE, site.size * TILE)
+	draw_rect(area, Color(tint, 0.24))
+	if layout_preview.target == "field_station":
+		_route(layout_preview.get("path", []), FIELD_TINT if valid else tint, true, FIELD_RAIL)
+		draw_texture_rect(FIELD_HUB, Rect2(area.position + Vector2(0, 15), Vector2(48, 25)), false, Color(tint, 0.73))
+	else:
+		var aux: bool = layout_preview.target == "auxiliary"
+		draw_texture_rect(AUXILIARY if aux else REFINERY, auxiliary_rect(pos) if aux else refinery_rect(pos), false, Color(tint, 0.63))
+	for i in 3:
+		for j in 3:
+			draw_rect(Rect2(area.position + Vector2(i, j) * TILE, Vector2.ONE * TILE), Color(tint, 0.7), false, 1)
+	_site_frame(area, tint)
+	draw_texture_rect(PLACE_OK if valid else PLACE_NO, Rect2(Sites.port(pos) * TILE - Vector2(8, 8), Vector2(16, 16)), false)
+
+
+func _draw_station(row: Dictionary) -> void:
+	if row.is_empty():
+		return
+	var route: Dictionary = row.route
+	if not route.is_empty():
+		_route(route.path, Color("ff805e") if row.blocked else Color("d8a4ff"), false)
+		if row.packet > 0:
+			var progress: float = route.length * (1.0 - float(row.remaining) / route.ticks)
+			var i := clampi(floori(progress), 0, route.path.size() - 2)
+			var at: Vector2 = route.path[i].lerp(route.path[i + 1], progress - i)
+			var box := Rect2(at * TILE - Vector2(7, 7), Vector2(14, 14))
+			draw_rect(box, Color("291b39"))
+			draw_rect(box, Color("d8a4ff"), false, 1)
+			draw_texture_rect(LINK_BLOCKED if row.blocked else RESIN, box, false)
+	var rect := refinery_rect(row.position)
+	draw_texture_rect(REFINERY, rect, false)
+	# 树脂铭牌只跟随真站。小灯指示开关，不把“已开”画成“正在产出”。
+	var badge := rect.position + Vector2(0, -8)
+	draw_rect(Rect2(badge, Vector2(25, 14)), Color("121e30"))
+	draw_rect(Rect2(badge, Vector2(25, 14)), Color("d8a4ff"), false, 1)
+	draw_texture_rect(RESIN, Rect2(badge + Vector2.ONE, Vector2(12, 12)), false)
+	draw_rect(Rect2(badge + Vector2(16, 4), Vector2(6, 6)), Color("6cf6ba") if row.enabled else Color("8193a6"))
+
+
+func _draw_layout(workbench: Texture2D) -> void:
 	if layout_preview.is_empty():
 		return
+	if layout_preview.get("target") in ["refinery", "auxiliary", "field_station"]:
+		_station_preview()
+		return
+	var facility: bool = layout_preview.get("target", "") == "facility"
+	if layout_preview.has("from"):
+		var original: Vector2 = layout_preview["from"] * TILE
+		var old := plant_rect(original) if facility else _depot_rect(original)
+		_site_frame(old.grow(1), Color("ffcf78"))
 	if layout_preview.has("position"):
 		var pos: Vector2 = layout_preview.position * TILE
 		if layout_preview.has("radius"):
@@ -972,12 +1320,21 @@ func _draw_layout() -> void:
 			draw_circle(pos, radius, Color("67dab62a"))
 			draw_arc(pos, radius, 0, TAU, 96, Color("8bffdd"), 1.5)
 		elif layout_preview.get("valid", true):
-			draw_texture_rect(DEPOT, Rect2(pos - Vector2(16, 25), Vector2(32, 28)), false, Color(1, 1, 1, 0.75))
+			var ghost := Color(0.8, 1, 0.93, 0.78)
+			if facility:
+				if _facility_tex:
+					draw_texture_rect(_facility_tex, plant_rect(pos), false, ghost)
+				draw_texture_rect(workbench, bench_rect(pos), false, ghost)
+				_site_frame(plant_rect(pos), Color("8fffd2"))
+			else:
+				draw_texture_rect(DEPOT, _depot_rect(pos), false, ghost)
+				if layout_preview.has("from"):
+					_site_frame(_depot_rect(pos), Color("8fffd2"))
 		var marker := PLACE_OK if layout_preview.get("valid", true) else PLACE_NO
 		draw_texture_rect(marker, Rect2(pos - Vector2(8, 8), Vector2(16, 16)), false)
 
 
-func _draw_facilities(facilities: Array, rect: Rect2, line: Dictionary) -> void:
+func _draw_facilities(facilities: Array, rect: Rect2, line: Dictionary, workbench: Texture2D) -> void:
 	if _facility_tex == null:
 		return
 	for row in facilities:
@@ -992,7 +1349,7 @@ func _draw_facilities(facilities: Array, rect: Rect2, line: Dictionary) -> void:
 			Color(0.42, 0.80, 0.96, 0.10 + 0.04 * pulse))
 		draw_texture_rect(_facility_tex, dest, false, _facility_tint)
 		var bench := bench_rect(pos)
-		draw_texture_rect(BENCH, bench, false)
+		draw_texture_rect(workbench, bench, false)
 		var light := 0
 		if line.get("blocked", false):
 			light = 0
@@ -1006,10 +1363,19 @@ func _draw_facilities(facilities: Array, rect: Rect2, line: Dictionary) -> void:
 		draw_texture_rect_region(LIGHTS, lamp, Rect2(light * 6, 0, 6, 8))
 		if line.get("blocked", false):
 			draw_rect(Rect2(lamp.position + Vector2(2, 2), Vector2(5, 4)), Color("ff6944"))
-		if not sim.is_gate_active():
-			var tag := bench_tag(pos)
-			draw_rect(tag, Color("162736db"))
-			draw_string(ThemeDB.fallback_font, tag.position + Vector2(4, 9), "制造台", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("acf2cf"))
+		if not sim.is_gate_active() and not layout_preview.has("from"):
+			if workbench == BENCH_II:
+				# 像素罗马数字 II，避免不同平台回退字体改变窄牌字宽。
+				var badge := _bench_badge(pos)
+				draw_rect(badge, Color("162736ed"))
+				for x in [4, 9]:
+					draw_rect(Rect2(badge.position + Vector2(x, 2), Vector2(2, 8)), Color("ffdd73"))
+				for y in [2, 9]:
+					draw_rect(Rect2(badge.position + Vector2(3, y), Vector2(9, 1)), Color("ffdd73"))
+			else:
+				var tag := bench_tag(pos)
+				draw_rect(tag, Color("162736db"))
+				draw_string(ThemeDB.fallback_font, tag.position + Vector2(4, 9), "制造台", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("acf2cf"))
 		# 名字条：玩家不用再找哪个是处理场
 		var label := "处理场"
 		var fnt := ThemeDB.fallback_font
@@ -1032,6 +1398,32 @@ func _draw_wastes(wastes: Array, rect: Rect2) -> void:
 		var dest := Rect2(pos - Vector2(WASTE_SPRITE, WASTE_SPRITE) * 0.5, Vector2(WASTE_SPRITE, WASTE_SPRITE))
 		if rect.intersects(dest):
 			draw_texture_rect(tex, dest, false)
+
+
+static func skimmer_rect(position_tiles: Vector2) -> Rect2:
+	return Rect2(position_tiles * TILE - Vector2(12, 9), Vector2(24, 18))
+
+
+func _draw_skimmer(row: Dictionary, visible_area: Rect2) -> void:
+	if row.is_empty():
+		return
+	var box := skimmer_rect(row.position)
+	if not visible_area.intersects(box.grow(10)):
+		return
+	var hull: Texture2D = SKIMMING[sim.state.tick % SKIMMING.size()] if row.phase == "picking" else SKIMMER
+	draw_texture_rect(hull, box, false, Color("91dfff") if row.submerged else Color.WHITE)
+	if row.submerged:
+		# 只在实际深水格冒泡，浅水的去程与带货返河都恢复浮航图。
+		for i in 3:
+			var rise := posmod(sim.state.tick + i * 12, 36)
+			var corner := box.position + Vector2(17 + roundf(sin(rise * 0.25) * 2), 3 - floorf(rise * 0.6))
+			draw_texture_rect(SKIMMER_BUBBLES, Rect2(corner, Vector2(8, 8)), false, Color(1, 1, 1, 1.0 - rise / 36.0))
+	# 船上金条仅随实货，红条表示泊口堵塞，蓝框为空舱。
+	var meter := Rect2(box.position + Vector2(5, -4), Vector2(14, 4))
+	draw_rect(meter, Color("152f44"))
+	draw_rect(meter, Color("9cd8e9"), false, 1)
+	if not row.cargo.is_empty():
+		draw_rect(meter.grow(-1), Color("ff7856") if row.phase == "blocked" else Color("ffcf78"))
 
 
 func _draw_devices(devices: Array, rect: Rect2) -> void:

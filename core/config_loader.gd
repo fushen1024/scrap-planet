@@ -8,6 +8,9 @@ const MAP_PATH := "res://data/v0_1_test_map.json"
 const WASTE_PATH := "res://data/waste_defs.json"
 const BUFF_PATH := "res://data/buffs.json"
 const LEVELS_PATH := "res://data/levels.json"
+const DEFAULT_WORLD_SEED := 2024
+const MAX_WORLD_SEED := 2147483647
+const MAX_CACHED_LEVELS := 60  # 三个完整世界；多次替换存档也不无限占用内存。
 static var _levels := {}
 static var _catalog := []
 
@@ -118,14 +121,23 @@ static func road_capacity(entry: Dictionary) -> int:
 	return int(_read_json(entry.map).get("cargo_capacity", 12))
 
 
-## 读取某一块地的完整配置，并挂上增益定义与垃圾定义
-static func load_level_config(level_index: int) -> Dictionary:
-	if not _levels.has(level_index):
-		_levels[level_index] = _build_level_config(level_index)
-	return _levels[level_index].duplicate(true)
+static func generator_version(world_seed: int) -> int:
+	return 1 if world_seed == DEFAULT_WORLD_SEED else 2
 
 
-static func _build_level_config(level_index: int) -> Dictionary:
+## 世界种子不随访问、预览、读档顺序改变。seed 单独记录本区域重试后的实际种子。
+static func load_level_config(level_index: int, world_seed := DEFAULT_WORLD_SEED) -> Dictionary:
+	if world_seed < 0 or world_seed > MAX_WORLD_SEED:
+		return {}
+	var key := Vector3i(world_seed, generator_version(world_seed), level_index)
+	if not _levels.has(key):
+		if _levels.size() >= MAX_CACHED_LEVELS:
+			_levels.erase(_levels.keys()[0])
+		_levels[key] = _build_level_config(level_index, world_seed)
+	return _levels[key].duplicate(true)
+
+
+static func _build_level_config(level_index: int, world_seed: int) -> Dictionary:
 	var list := load_level_list()
 	if list.is_empty():
 		return load_test_map()
@@ -136,6 +148,11 @@ static func _build_level_config(level_index: int) -> Dictionary:
 	var gen: Dictionary = entry.get("generated", {})
 	if not gen.is_empty():
 		var params: Dictionary = gen.duplicate(true)
+		if world_seed != DEFAULT_WORLD_SEED:
+			# 对每区独立混合原始配置的盐值，避免同一个随机流受访问次序影响。
+			params.seed = ((world_seed ^ int(gen.seed)) * 1103515245 + 12345) & MAX_WORLD_SEED
+			params.world_seed = world_seed
+			params.grid = Vector2i(entry.grid_x, entry.grid_y)
 		# 每块地可以用自己的垃圾池，突出主题
 		if params.has("waste_pool"):
 			params["item_ids"] = params["waste_pool"]
@@ -162,6 +179,8 @@ static func _build_level_config(level_index: int) -> Dictionary:
 	cfg["facility_sprite"] = str(entry.get("facility_sprite", ""))
 	cfg["buff_defs"] = load_buff_defs()
 	cfg["buff_config"] = load_buff_config()
+	cfg["world_seed"] = world_seed
+	cfg["generator_version"] = generator_version(world_seed)
 	cfg["level_id"] = int(entry["id"])
 	cfg["level_name"] = str(entry["name"])
 	cfg["level_index"] = idx
