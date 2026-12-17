@@ -1190,7 +1190,7 @@ func _step_automation(first_event := 0, offline := false) -> bool:
 	return true
 
 
-## 仅供离线事务持有的候选副本使用。失败整份丢弃，事件按小片移交，不保留 12 小时的日志。
+## 仅供离线事务持有的候选副本使用。失败整份丢弃，事件按小片移交，不保留整个离线窗口的日志。
 func _advance_automation(first: int, last: int) -> Dictionary:
 	if first != state.tick or last <= first or last - first > OFFLINE_SLICE \
 			or last > WorldState.MAX_TICK or not _pending_events.is_empty():
@@ -1211,10 +1211,10 @@ func _automation_idle_until(limit: int) -> int:
 	var now := state.tick
 	if limit <= now or limit > WorldState.MAX_TICK or limit - now > OfflinePolicy.MAX_SECONDS * STEPS_PER_SECOND \
 			or not _pending_events.is_empty() \
-			or not state.devices.is_empty() or not _endpoints.is_empty() or not state.pickups.is_empty() \
+			or not _endpoints.is_empty() or not state.pickups.is_empty() \
 			or _sweeper_transit.count() > 0 or _field_busy() \
 			or not state.logistics.depots.is_empty() or state.ports.needs_home() \
-			or not _remote.can_idle_skip(_regions):
+			or not _offline_local_devices_still() or not _remote.can_idle_skip(_regions):
 		return now
 	for id in state.active_buffs:
 		if not state.buff_defs.get(id, {}).get("until_event", false):
@@ -1235,6 +1235,30 @@ func _automation_idle_until(limit: int) -> int:
 		var interval := WorldState.Merchants.AUTO_TICKS
 		return mini(limit, now + interval - now % interval)
 	return limit
+
+
+## Only a native, empty local machine exactly at its home can be omitted.
+## In either eligible _tick_device branch the only assignment would be the
+## same idle mode. Offline never supplies held_dock or launches a field job.
+## The existing guards still own industry, remote, power and trading horizons.
+func _offline_local_devices_still() -> bool:
+	if state.devices.is_empty():
+		return true
+	if _preview_level or _outside_unvisited_center() or _field_sweeper!=null \
+			or not _reserved.is_empty() or state.facilities.size()!=1:
+		return false
+	var home = _first_facility().get("pos")
+	if not home is Vector2 or not home.is_finite():
+		return false
+	for device: Dictionary in state.devices.values():
+		if not device.get("paused") is bool or (not device.paused and not state.wastes.is_empty()) \
+				or device.get("pos")!=home or device.get("mode")!="idle" \
+				or not is_same(device.get("cargo_used"),0) or device.get("cargo")!={} \
+				or device.get("target_id")!="" or device.get("path")!=[] or device.get("path_target")!="" \
+				or not is_same(device.get("work"),0) or device.get("avoid",{})!={} \
+				or not is_same(device.get("stuck_ticks",0),0):
+			return false
+	return true
 
 
 func _advance_idle(first: int, last: int) -> Dictionary:

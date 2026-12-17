@@ -47,6 +47,7 @@ const BENCH_II := preload("res://assets/industry/levels/fabrication_workbench_2.
 const LIGHTS := preload("res://assets/industry/station_status.png")
 const FACILITY_SPRITE := Vector2(64.0, 48.0)
 const WALK_FPS := 8.0
+const ROBOT_TICK := 1.0 / Simulation.STEPS_PER_SECOND
 
 const GROUND_DIR := "res://assets/ground/"
 const WASTE_DIR := "res://assets/waste/"
@@ -87,6 +88,10 @@ var _robot_frame := 0
 var _walk_time := 0.0
 var _moving := false
 var _last_pos := Vector2.ZERO
+var _robot_from := Vector2.ZERO
+var _robot_pose := Vector2.ZERO
+var _robot_sample_tick := -1
+var _robot_sample_age := 0.0
 var _has_last := false
 
 ## 吸附闪光：每项 { pos: Vector2, t: float }
@@ -314,9 +319,15 @@ func setup(simulation: Simulation, world_config: Dictionary, virgin: VirginPrevi
 		_pulls.clear()
 		_weather_mix.clear()
 		_has_last = false
+		_robot_sample_tick = -1
+		_robot_sample_age = 0.0
+		_robot_dir = "east"
+		_stop_robot_animation()
 	else:
 		# 过缝仍在同一次连续驾驶中，移动中和正在吸附的物体用同一格偏移。
 		_last_pos += local_shift
+		_robot_from += local_shift
+		_robot_pose += local_shift
 		for flash in _flashes:
 			flash.pos += local_shift
 		for pull in _pulls:
@@ -852,30 +863,50 @@ func _draw_flashes() -> void:
 		draw_texture_rect_region(_flash_tex, dest, src)
 
 
-func _update_robot_anim(delta: float) -> void:
-	if sim == null:
-		return
-	var view := sim.query({"kind": &"collection"})
-	var robot: Dictionary = view.get("robot", {})
-	var pos: Vector2 = robot.get("position", Vector2.ZERO)
+func _stop_robot_animation() -> void:
+	_moving = false
+	_walk_time = 0.0
+	_robot_frame = 0
 
-	if _has_last:
-		var d: Vector2 = pos - _last_pos
-		if d.length() > 0.001:
+
+func _update_robot_anim(delta: float) -> void:
+	if sim == null or sim.state == null:
+		return
+	var tick := sim.state.tick
+	var pos: Vector2 = sim.state.robot.pos
+	if not _has_last or tick < _robot_sample_tick \
+			or (tick == _robot_sample_tick and pos != _last_pos):
+		# New slot, reset, or a reposition outside the movement tick.
+		_last_pos = pos
+		_robot_from = pos
+		_robot_sample_age = 0.0
+		_stop_robot_animation()
+	elif tick != _robot_sample_tick:
+		# A repeated sample on a render frame is not a stationary simulation tick.
+		var d := pos - _last_pos
+		_robot_from = _last_pos if tick == _robot_sample_tick + 1 and d.length_squared() <= 1.0 else pos
+		_robot_sample_age = 0.0
+		if d.length_squared() > 0.000001 and d.length_squared() <= 1.0:
 			_moving = true
-			_walk_time += delta
 			if absf(d.x) > absf(d.y):
 				_robot_dir = "east" if d.x > 0.0 else "west"
 			else:
 				_robot_dir = "south" if d.y > 0.0 else "north"
-			_robot_frame = int(_walk_time * WALK_FPS) % 4
 		else:
-			_moving = false
-			_walk_time = 0.0
-			_robot_frame = 0
-
-	_last_pos = pos
+			_stop_robot_animation()
+		_last_pos = pos
+	else:
+		_robot_sample_age += delta
+		if _robot_sample_age >= ROBOT_TICK * 2.0:
+			_stop_robot_animation()
+	_robot_sample_tick = tick
 	_has_last = true
+	# Draw at most one tick behind and never predict into a blocked tile.
+	# The same pose is used for pointer bounds; collision still uses Simulation.
+	_robot_pose = _robot_from.lerp(_last_pos, clampf(_robot_sample_age / ROBOT_TICK, 0.0, 1.0))
+	if _moving:
+		_walk_time += delta
+		_robot_frame = int(_walk_time * WALK_FPS) % 4
 
 
 func _draw() -> void:
@@ -1502,25 +1533,9 @@ func bench_hit(pos: Vector2) -> Rect2:
 	return tag
 
 
-## 地名只影响普通铭牌的画法。台内候选本就可点，原来的点击范围仍归制造台。
+## 一级铭牌属于台面；不按镜头、地名行或安全区改变位置。旧台外点击范围单独保留。
 func bench_label(pos: Vector2) -> Rect2:
-	var tag := bench_hit(pos)
-	if not is_instance_valid(hud) or tag != bench_tag(pos):
-		return tag
-	var plate := hud.level_plate()
-	var canvas := get_global_transform_with_canvas()
-	if not plate.has_area() or not plate.intersects(canvas * tag):
-		return tag
-	# 安全区缩放只作用于 HUD。台内放不下时保留原位，不把遮挡转给上一行。
-	var safe := hud.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, hud.size)
-	var status := hud.status_plate()
-	var inset := _bench_inset(pos)
-	for y in [inset.position.y, bench_rect(pos).end.y - tag.size.y]:
-		inset.position.y = y
-		var box := canvas * inset
-		if safe.encloses(box) and not plate.intersects(box) and not status.intersects(box):
-			return inset
-	return tag
+	return _bench_inset(pos)
 
 
 ## 右侧小地图会压住旧的长名称。只缩短二级铭牌，保留完整点按范围。
@@ -2086,7 +2101,7 @@ func _draw_devices(devices: Array, rect: Rect2) -> void:
 func robot_viewport_rect() -> Rect2:
 	if not _has_last or preview_only:
 		return Rect2()
-	return get_global_transform_with_canvas() * _robot_rect(_last_pos)
+	return get_global_transform_with_canvas() * _robot_rect(_robot_pose)
 
 
 static func _robot_rect(position_tiles: Vector2) -> Rect2:
@@ -2097,7 +2112,8 @@ static func _robot_rect(position_tiles: Vector2) -> Rect2:
 func _draw_robot(robot: Dictionary) -> void:
 	if robot.is_empty():
 		return
-	var rect := _robot_rect(robot.get("position", Vector2.ZERO))
+	var pos: Vector2 = robot.get("position", Vector2.ZERO)
+	var rect := _robot_rect(_robot_pose if _has_last and pos == _last_pos else pos)
 
 	if _coast.draw_vehicle(self, sim.state.water.form(robot.position), rect, _robot_dir, _moving, sim.state.tick):
 		return

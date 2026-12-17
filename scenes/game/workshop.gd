@@ -1221,7 +1221,9 @@ func _fleet() -> String:
 		var field_enabled := is_same(data.get("field_sweep_available"), true)
 		_button(202, 94, 98, "整区野外清扫" if field_enabled else "野外清扫未开放",
 				layout_requested.emit.bind("field_sweep", d.id), false, field_enabled)
-	_text(76, 109, 224, "%s  %s  %.1f格/秒" % ["驻留" if stationed else "随行", zone, A.SPEED[d.grade]], MINT if stationed else DIM)
+	# Keep motion in the left column, clear of the field-assignment button.
+	_text(76, 109, 124, "%s · %.1f格/秒" % ["驻留" if stationed else "随行", A.SPEED[d.grade]], MINT if stationed else DIM)
+	_text(10, 156, 290, "范围 · %s" % zone, MINT if assigned else DIM, false, 10)
 	var caption := "指定新地形" if cleared else ("改为标准派工" if assigned else "大地图选区")
 	var may_reassign: bool = not assigned or assignment.get("status") in [&"complete", &"paused", &"exterior_empty", &"uncertain"]
 	_button(10, 121, 163 if d.zone.is_empty() else 83, caption if modern else "本区指定作业",

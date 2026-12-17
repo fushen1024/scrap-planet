@@ -2,6 +2,9 @@ extends RefCounted
 
 ## G11 / 07.1：只规划一次离线窗口，不读系统时钟、不运行模拟、不发放资源。
 const Rules := preload("res://data/collection_rules.gd")
+## 用户的新离线结算窗口；冷读档与前台恢复共用同一份计划。
+const CREDIT_SECONDS := 2 * 60 * 60
+## 独立于用户上限的内部模拟边界，维持大跨度内核的兼容与校验。
 const MAX_SECONDS := 12 * 60 * 60
 # 与 SaveManager._summary 的 Unix 秒范围、SaveCodec._player 的 tick 上限一致。
 const MAX_WALL_TIME := 253402300799
@@ -22,7 +25,7 @@ static func plan(last_wall_time: Variant, now: Variant, sim_tick: Variant) -> Di
 	var current := int(now)
 	var previous := current if last_wall_time == null else int(last_wall_time)
 	var elapsed := maxi(0, current - previous)
-	var credited := mini(MAX_SECONDS, elapsed)
+	var credited := mini(CREDIT_SECONDS, elapsed)
 	var target := int(sim_tick) + credited * Rules.STEPS_PER_SECOND
 	if target > MAX_TICK:
 		return {"ok": false, "code": &"tick_overflow"}

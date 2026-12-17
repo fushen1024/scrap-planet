@@ -27,6 +27,8 @@ var _target := 0
 var _seed_text := ""
 var _action := ""
 var _restart_source := {}
+# Only true during the synchronous selected signal for an explicitly fresh slot.
+var new_world_handoff := false
 var _notice := ""
 var _clock := 0.0
 var _busy := false
@@ -240,7 +242,9 @@ func _start(slot: int, action: String, world_seed := DEFAULT_SEED) -> void:
 		result = SaveManager.start_slot(slot, action, world_seed)
 	if result.ok:
 		hide()
+		new_world_handoff = action in ["new", "replace"]
 		selected.emit(result.simulation)
+		new_world_handoff = false
 		return
 	open(_in_game)
 	_notice = result.error

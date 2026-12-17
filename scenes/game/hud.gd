@@ -22,7 +22,14 @@ signal planet_requested
 signal survey_requested
 signal kelp_requested
 signal slots_requested
+signal tutorial_requested(lesson: int)
 signal option_requested(index: int)
+
+const Guide := preload("res://scenes/game/tutorial_guide_panel.gd")
+var _tutorial_enabled := false
+var _tutorial_seen := {}
+var _tutorial_hint := &""
+var _tutorial_time := 0.0
 
 var feedback_options := [true, true]
 var placing := false
@@ -130,12 +137,16 @@ var _atlas_data := {}
 const Geo := preload("res://systems/world/world_geography.gd")
 const Chart := preload("res://scenes/game/water_chart.gd")
 const RADAR := 48
+const RADAR_PAGES_PER_FRAME := 3
+const RADAR_SLICE_USEC := 1100
 var field_items := []
 var _geo: Geo
 var _anchor_id := 0
 var _center_visited := false
 var _radar: ImageTexture
 var _radar_origin := Vector2i.ZERO
+var _radar_job := {}
+var _radar_retry_at := 0
 ## 到达区域提示
 var _banner_title := ""
 var _banner_guide := false
@@ -192,6 +203,12 @@ func set_feedback(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _tutorial_hint.is_empty():
+		_tutorial_time -= delta
+		if _tutorial_time <= 0.0:
+			_clear_tutorial_hint()
+	if _geo != null and not _region_open and _pump_radar():
+		queue_redraw()
 	if _region_open and _atlas.pump():
 		queue_redraw()
 	if _hp_flash > 0.0:
@@ -212,6 +229,75 @@ func show_region_banner(title: String, subtitle: String, tint: Color, guide_hint
 	_banner_color = tint
 	_banner_t = 0.0
 	queue_redraw()
+
+
+func prepare_tutorial_hints(journal: Dictionary, fresh: bool) -> void:
+	_tutorial_seen.clear()
+	_clear_tutorial_hint()
+	_tutorial_enabled = journal.get("guide_enabled", false)
+	var earned: Array = journal.get("earned", [])
+	for mapped in [["waste_collected", &"collected"], ["cargo_unloaded", &"unloaded"],
+			["device_crafted", &"fleet"]]:
+		if earned.has(mapped[0]) or earned.has(StringName(mapped[0])):
+			_tutorial_seen[mapped[1]] = true
+	if fresh:
+		offer_tutorial_hint(&"welcome")
+
+
+func set_tutorial_hints_enabled(enabled: bool) -> void:
+	_tutorial_enabled = enabled
+	if not enabled:
+		_clear_tutorial_hint()
+
+
+func offer_tutorial_hint(id: StringName) -> void:
+	if not _tutorial_enabled or not Guide.POPUP_HINTS.has(id) or _tutorial_seen.has(id):
+		return
+	_tutorial_seen[id] = true
+	_tutorial_hint = id
+	_tutorial_time = 16.0 if id == &"welcome" else 12.0
+	queue_redraw()
+
+
+func _clear_tutorial_hint() -> void:
+	_tutorial_hint = &""
+	_tutorial_time = 0.0
+	queue_redraw()
+
+
+func tutorial_hint_id() -> StringName:
+	return _tutorial_hint
+
+
+func tutorial_hint_rect() -> Rect2:
+	if _tutorial_hint.is_empty() or _region_open or placing or _stats_open:
+		return Rect2()
+	return Rect2(floorf((size.x - 154.0) * 0.5), 27, 154, 75)
+
+
+func tutorial_hint_button(learn: bool) -> Rect2:
+	var card := tutorial_hint_rect()
+	if not card.has_area():
+		return Rect2()
+	return Rect2(card.position + Vector2(82 if learn else 7, 47), Vector2(65, 23))
+
+
+func _draw_tutorial_hint() -> void:
+	var box := tutorial_hint_rect()
+	if not box.has_area() or _font == null:
+		return
+	var hint: Array = Guide.POPUP_HINTS[_tutorial_hint]
+	draw_rect(Rect2(box.position + Vector2(2, 3), box.size), Color("081525bc"))
+	draw_rect(box, Color("122c39fa"))
+	draw_rect(box, Color("7dbea8"), false, 1.0)
+	draw_rect(Rect2(box.position, Vector2(box.size.x, 2)), Color("a3e2bf"))
+	draw_string(_font, box.position + Vector2(7, 15), "新手提示 · " + hint[0],
+		HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 14.0, 12, Color("acf0ce"))
+	for i in range(2):
+		draw_string(_font, box.position + Vector2(7, 29 + 12 * i), hint[1 + i],
+			HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 14.0, 10, Color("edf9eb"))
+	_draw_action(tutorial_hint_button(false), "跳过")
+	_draw_action(tutorial_hint_button(true), "看教程", Color("256858"))
 
 
 func dismiss_guide() -> void:
@@ -549,6 +635,7 @@ func _draw() -> void:
 		draw_circle(kelp_mark, 11.0, Color("8affd5"), false, 2)
 	_draw_cargo()
 	_draw_action(workshop_rect(), _workshop_label)
+	_draw_action(live_slots_rect(), "存档")
 	_draw_materials()
 	_draw_hp()
 	_draw_status()
@@ -564,6 +651,7 @@ func _draw() -> void:
 			_draw_action(layer_rect(), "下潜" if dive else "上浮", Color("39567d") if dive else Color("286d76"))
 	_draw_kelp()
 	_draw_region_banner()
+	_draw_tutorial_hint()
 	if _stats_open:
 		_draw_stats_panel()
 
@@ -579,6 +667,10 @@ func _layer_action() -> StringName:
 	if _water.get("can_dive", false):
 		return &"dive"
 	return &""
+
+
+func live_slots_rect() -> Rect2:
+	return Rect2(162, 4, 38, 22)
 
 
 func workshop_rect() -> Rect2:
@@ -852,6 +944,8 @@ func set_geography(geo: Geo, id: int) -> void:
 	_anchor_id = id
 	_site_map = null
 	_radar = null
+	_radar_job = {}
+	_radar_retry_at = 0
 	queue_redraw()
 
 
@@ -1023,6 +1117,8 @@ func cargo_hint() -> String:
 	if not kelp.is_empty() and _water.has("tiles") and _route_path.is_empty() and _water.hint.is_empty():
 		var offset: Vector2 = kelp.target - _robot_pos
 		return "点右下角查看采收" if kelp.ready else "藻床 · %s %.1f 格" % [_bearing(offset), offset.length()]
+	if _banner_guide and _tutorial_hint == &"welcome" and tutorial_hint_rect().has_area():
+		return ""
 	return _banner_sub if _banner_guide and is_banner_playing() else _hint
 
 
@@ -1131,7 +1227,8 @@ func _status_caption() -> String:
 
 func _status_rect(text: String) -> Rect2:
 	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	return Rect2(size.x - width - 12.0, 5.0, width + 8.0, 16.0)
+	var left := maxf(live_slots_rect().end.x + 4.0, size.x - width - 12.0)
+	return Rect2(left, 5.0, maxf(0.0, size.x - 4.0 - left), 16.0)
 
 
 func status_plate() -> Rect2:
@@ -1145,7 +1242,7 @@ func _draw_status() -> void:
 	var plate := _status_rect(text)
 	draw_rect(plate, Color(0.08, 0.10, 0.14, 0.80), true)
 	draw_string(_font, plate.position + Vector2(4.0, 12.0), text,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, HUD_FONT, Color(0.86, 0.91, 0.96))
+		HORIZONTAL_ALIGNMENT_LEFT, maxf(0.0, plate.size.x - 8.0), HUD_FONT, Color(0.86, 0.91, 0.96))
 
 	var lv_text := _level_caption()
 	if not lv_text.is_empty():
@@ -1191,32 +1288,88 @@ func _draw_buffs() -> void:
 		x += CHIP_SIZE + 3.0
 
 
-## 视野雷达只缓存当前窗口。负数位置、跨经线与真实极地都走地理页，不夹回中心。
-func _draw_radar(origin: Vector2) -> void:
+## Sample the same composed terrain used by TerrainLayer. Areas outside the
+## legacy polar bounds are a UI mask, not terrain or collision data.
+func _new_radar_job(first: Vector2i) -> Dictionary:
+	var image := Image.create(RADAR, RADAR, false, Image.FORMAT_RGB8)
+	image.fill(Color("283642"))
+	var start := _geo.anchor(_anchor_id) + first
+	var finish := start + Vector2i.ONE * RADAR
+	var height := _geo.world_size.y
+	for y in RADAR:
+		if start.y + y >= 0 and start.y + y < height:
+			continue
+		for x in RADAR:
+			var tone := Color("364854") if ((x + y) % 6) < 2 else Color("24313d")
+			image.set_pixel(x, y, tone)
+	var keys: Array[Vector2i] = []
+	for page_y in range(maxi(start.y, 0) >> 3, ((mini(finish.y, height) - 1) >> 3) + 1):
+		for page_x in range(start.x >> 3, ((finish.x - 1) >> 3) + 1):
+			keys.append(Vector2i(page_x, page_y))
+	var center := start + Vector2i.ONE * (RADAR >> 1)
+	var center_key := Vector2i(center.x >> 3, center.y >> 3)
+	keys.sort_custom(func(a: Vector2i, b: Vector2i):
+		return a.distance_squared_to(center_key) < b.distance_squared_to(center_key))
+	return {"first": first, "start": start, "image": image, "keys": keys, "index": 0, "missing": false}
+
+
+func _paint_radar_page(job: Dictionary) -> void:
+	var key: Vector2i = job.keys[job.index]
+	job.index += 1
+	var cells := _geo.surface_page(key)
+	if cells.size() != Geo.PAGE * Geo.PAGE:
+		job.missing = true
+		return
+	var delta: Vector2i = key * Geo.PAGE - job.start
+	for i in cells.size():
+		var slot := delta + Vector2i(i % Geo.PAGE, i >> 3)
+		if slot.x >= 0 and slot.x < RADAR and slot.y >= 0 and slot.y < RADAR:
+			job.image.set_pixelv(slot, cells[i].color)
+
+
+func _pump_radar() -> bool:
 	var center := (_robot_pos / Geo.PAGE).round() * Geo.PAGE
 	var first := Vector2i(center) - Vector2i.ONE * (RADAR >> 1)
-	var window := Rect2(Vector2(first), Vector2.ONE * RADAR)
-	if _radar == null or first != _radar_origin:
-		_radar_origin = first
-		var image := Image.create(RADAR, RADAR, false, Image.FORMAT_RGB8)
-		image.fill(Color("101922"))
-		for page in _geo.visible_pages(_anchor_id, window):
-			var page_delta: Vector2i = page.offset - first
-			for y in Geo.PAGE:
-				for x in Geo.PAGE:
-					var pixel := page_delta + Vector2i(x, y)
-					if pixel.x >= 0 and pixel.y >= 0 and pixel.x < RADAR and pixel.y < RADAR:
-						image.set_pixel(pixel.x, pixel.y, _map_color(page.depth[y * Geo.PAGE + x], page.rows[y][x]))
-		if _radar == null:
-			_radar = ImageTexture.create_from_image(image)
-		else:
-			_radar.update(image)
+	var now := Time.get_ticks_usec()
+	if not _radar_job.is_empty():
+		# Keep making progress while driving. Rebuild immediately only if a
+		# relocation put the marker outside the in-flight pane's safe area.
+		var pending := Rect2(Vector2(_radar_job.first), Vector2.ONE * RADAR)
+		if not pending.grow(-4).has_point(_robot_pos):
+			_radar_job = {}
+	if _radar_job.is_empty():
+		if _radar != null and first == _radar_origin and (_radar_retry_at == 0 or now < _radar_retry_at):
+			return false
+		_radar_job = _new_radar_job(first)
+	for _i in RADAR_PAGES_PER_FRAME:
+		if _radar_job.index >= _radar_job.keys.size() or (_i > 0 and Time.get_ticks_usec() - now >= RADAR_SLICE_USEC):
+			break
+		_paint_radar_page(_radar_job)
+	if _radar_job.index < _radar_job.keys.size():
+		return false
+	var image: Image = _radar_job.image
+	if _radar == null:
+		_radar = ImageTexture.create_from_image(image)
+	else:
+		_radar.update(image)
+	_radar_origin = _radar_job.first
+	_radar_retry_at = Time.get_ticks_usec() + 500000 if _radar_job.missing else 0
+	_radar_job = {}
+	return true
+
+
+func _draw_radar(origin: Vector2) -> void:
 	var box := Rect2(origin, Vector2.ONE * MINIMAP_SIZE)
+	if _radar == null:
+		return
 	draw_texture_rect(_radar, box, false)
 	draw_rect(box, Color("739e95"), false)
+	var window := Rect2(Vector2(_radar_origin), Vector2.ONE * RADAR)
 	var ratio := MINIMAP_SIZE / RADAR
-	var offset := origin - Vector2(first) * ratio
+	var offset := origin - Vector2(_radar_origin) * ratio
 	var player := offset + _robot_pos * ratio
+	if not box.grow(-3.0).has_point(player):
+		return
 	var path := PackedVector2Array([player])
 	for point in _route_path:
 		if not window.has_point(point):
@@ -1413,6 +1566,16 @@ func try_tap(local_pos: Vector2) -> bool:
 	if _region_open:
 		_atlas_action(_atlas.tap(local_pos))
 		return true
+	if tutorial_hint_button(true).has_point(local_pos):
+		var lesson: int = Guide.POPUP_HINTS[_tutorial_hint][3]
+		_clear_tutorial_hint()
+		tutorial_requested.emit(lesson)
+		return true
+	if tutorial_hint_button(false).has_point(local_pos):
+		_clear_tutorial_hint()
+		return true
+	if tutorial_hint_rect().has_point(local_pos):
+		return true
 	if Rect2(PANEL_ORIGIN, Vector2(86, 24)).has_point(local_pos):
 		cargo_requested.emit()
 		return true
@@ -1421,6 +1584,9 @@ func try_tap(local_pos: Vector2) -> bool:
 		return true
 	if _survey_active() and survey_rect().has_point(local_pos):
 		survey_requested.emit()
+		return true
+	if live_slots_rect().has_point(local_pos):
+		slots_requested.emit()
 		return true
 	if workshop_rect().has_point(local_pos):
 		workshop_requested.emit()

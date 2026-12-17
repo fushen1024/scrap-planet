@@ -3,6 +3,7 @@ extends RefCounted
 ## 只展示结算进度和提交后的净变化，不持有候选世界，不发放物资。
 const Rules := preload("res://data/industry_rules.gd")
 const Fuel := preload("res://data/power_rules.gd")
+const Policy := preload("res://systems/progress/offline_policy.gd")
 const CLOCK := preload("res://assets/ui/return_clock.png")
 const CAP := preload("res://assets/ui/return_cap.png")
 const VERIFIED := preload("res://assets/ui/save_verified.png")
@@ -229,7 +230,7 @@ func _progress(menu, origin: Vector2) -> void:
 	var ratio := clampf(float(completed_ticks) / maxi(total_ticks, 1), 0.0, 1.0)
 	menu._text("计入 " + _duration(), origin + Vector2(122, 50), menu.CLOUD)
 	menu.draw_texture(CAP, origin + Vector2(121, 59))
-	menu._text("已达 12 小时上限" if capped else "最多计入 12 小时", origin + Vector2(142, 72), menu.SAND if capped else menu.SILVER)
+	menu._text(_limit_text(true), origin + Vector2(142, 72), menu.SAND if capped else menu.SILVER)
 	menu._plate(Rect2(origin + Vector2(15, 88), Vector2(225, 11)), menu.NIGHT, Color("375565"))
 	menu.draw_rect(Rect2(origin + Vector2(17, 90), Vector2(floorf(221 * ratio), 7)), menu.MINT)
 	menu._center("%d%%" % floori(100 * ratio), origin + Vector2(269, 98), menu.MINT)
@@ -273,8 +274,18 @@ func _caption() -> String:
 		return "%s 到普通场%d 到箱%d待领" % [span, yard, sorted] if sorted > 0 else "%s  到普通场%d趟" % [span, yard]
 	if sorted > 0:
 		return "%s%s  分拣送到仓箱%d趟，需现场领取" % ["封顶" if capped else "计入", _duration(), sorted]
-	var limit := "已达 12 小时上限" if capped else "上限 12 小时"
-	return "计入 %s  ·  %s" % [_duration(), limit]
+	return "计入 %s  ·  %s" % [_duration(), _limit_text()]
+
+
+## 进行中使用新版政策；完成的历史报告按当时实际入账的封顶时长显示。
+func _limit_text(running := false) -> String:
+	if not running and not capped and credited_seconds > Policy.CREDIT_SECONDS:
+		return "历史结算"
+	var seconds := credited_seconds if capped and not running and credited_seconds > 0 else Policy.CREDIT_SECONDS
+	var amount := "%d 小时" % floori(seconds / 3600.0) if seconds % 3600 == 0 else _duration()
+	if capped:
+		return "已达 %s上限" % amount
+	return ("最多计入 " if running else "上限 ") + amount
 
 
 ## 只描述结算结束时的状态，不能据此推算堵塞时长。

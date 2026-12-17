@@ -1752,7 +1752,7 @@ static func _commit_slot(slot: int, sim: Simulation, archive: bool, checkpoint: 
 		wall = _checked[_file(slot, SAVE)].wall if known else int(previous.get("last_wall_time", 0))
 	else:
 		wall = _checked[_file(slot, BACKUP)].wall if known_backup else int(backup.get("last_wall_time", 0))
-	# 常规保存维护该世界的最高水位；离线事务只结至准备时刻，绝不截断为 12 小时。
+	# 常规保存维护该世界的最高水位；离线事务只结至准备时刻；真实检查点不被可计收益的时长上限截断。
 	if checkpoint != 0 and checkpoint <= wall:
 		return false
 	data.last_wall_time = checkpoint if checkpoint != 0 else maxi(wall, data.saved_at)

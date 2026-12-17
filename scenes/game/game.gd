@@ -84,6 +84,9 @@ const SAVE_DEADLINE_EPSILON := 1e-9
 var _feedback_timer := 0.0
 var _placing := false
 var _slot_confirm_pending := false
+var _slots_return_to_map := false
+var _system_back_exit_deadline_msec := -1
+var _last_android_back_msec := -1
 var _layout_kind := ""
 var _site_camera := Vector2.INF
 var _layout_value: Variant
@@ -92,6 +95,8 @@ var _sweeper_request := -1
 var _sweeper_preview := {}
 var _field_sweep_source := {}
 const FEEDBACK_LIFE := 1.8
+const SYSTEM_BACK_CONFIRM_MSEC := 1800
+const SYSTEM_BACK_COALESCE_MSEC := 75
 
 ## 自动化冒烟测试开关：命令行加 `-- --autotest` 启动后，
 ## 机器会自动走向最近的垃圾，验证「摇杆 → 命令 → 模拟 → 事件 → HUD」整条链路。
@@ -155,6 +160,9 @@ func _ready() -> void:
 
 
 func _open_slots() -> void:
+	_system_back_exit_deadline_msec = -1
+	if _hud == null or _slots.visible or not _status.ready:
+		return
 	_joystick.release_all()
 	sim.reset_move_input()
 	# 这次保存若刚补签了首次档案，不能让选档层立刻遮掉它。
@@ -164,6 +172,7 @@ func _open_slots() -> void:
 	_stream.cancel(sim)
 	_telemetry.reset_frames()
 	_telemetry.flush()
+	_slots_return_to_map = _hud.is_region_open()
 	_cancel_overlay()
 	_slots.open(true)
 
@@ -171,7 +180,10 @@ func _open_slots() -> void:
 func _cancel_slots() -> void:
 	_slots.hide()
 	_skip_resume_frame = true
-	_open_region_select()
+	var restore_map := _slots_return_to_map
+	_slots_return_to_map = false
+	if restore_map:
+		_open_region_select()
 
 
 ## 正式切换只相信这一代模拟，不提升可由外部访问的邻区配置。
@@ -189,6 +201,8 @@ func _bind_current_land(current: Dictionary = {}) -> void:
 
 
 func _start_session(selected: Simulation) -> void:
+	_system_back_exit_deadline_msec = -1
+	_slots_return_to_map = false
 	if _layout_kind == "solar":
 		_cancel_overlay()
 	_clear_live_sleep()
@@ -263,6 +277,8 @@ func _start_session(selected: Simulation) -> void:
 	_update_camera(true)
 	_push_minimap_terrain()
 	_announce_region("start")
+	var tutorial := sim.query({"kind": &"guide"})
+	_hud.prepare_tutorial_hints(tutorial, _slots.new_world_handoff and not _slots.visible)
 	if not _slots.archive.is_empty():
 		_restored_archive = _slots.archive
 		_slots.archive = {}
@@ -332,6 +348,7 @@ func _build_hud() -> void:
 	layer.add_child(_hud)
 	_world_view.hud = _hud
 	_hud.workshop_requested.connect(_open_workshop.bind(0))
+	_hud.tutorial_requested.connect(_open_tutorial_hint)
 	_hud.cargo_requested.connect(_open_workshop.bind(4))
 	_workshop = Workshop.new()
 	_workshop.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -839,6 +856,12 @@ func _open_workshop(tab := 0) -> void:
 	_refresh_workshop()
 
 
+func _open_tutorial_hint(lesson: int) -> void:
+	_open_workshop(0)
+	_workshop.guide.open_hint(lesson)
+	_refresh_workshop()
+
+
 func _preview_dispatch(request: Dictionary) -> void:
 	if _workshop.visible and _workshop.tab == 10 and request.get("kind") == &"freight_quote":
 		_workshop.show_freight_quote(sim.query(request))
@@ -865,7 +888,7 @@ func _refresh_workshop() -> void:
 		if not ports.pending.is_empty() or bin.get("used", 0) > 0:
 			var operation := ports.request(ports.pending.get("action", "collect"))
 			view["sorting_check"] = sim.query({"kind": "sorting_quote", "request": operation})
-	if _workshop.planet.active:
+	if _workshop.planet.active or _workshop.guide.active:
 		var journal := sim.query({"kind": "journal"})
 		# 已确认的历史和成就才可供回看，尚未落盘的首达不能替代档案。
 		journal.archive = _restored_archive
@@ -926,8 +949,10 @@ func _set_guide(command: Dictionary) -> void:
 	elif not _save_game():
 		var restored := SaveManager.rollback_unwritten(sim, before)
 		_workshop.notice = "保存失败，保留原设置" if restored else "保存失败，请重载"
-	elif _workshop.guide.active:
-		_workshop.guide.changed(command.payload.enabled)
+	else:
+		_hud.set_tutorial_hints_enabled(command.payload.enabled)
+		if _workshop.guide.active:
+			_workshop.guide.changed(command.payload.enabled)
 		if not command.payload.enabled:
 			_hud.dismiss_guide()
 	_refresh_workshop()
@@ -2319,10 +2344,21 @@ func _press(point: Vector2, index: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	_handle_game_input(event, OS.has_feature("android"))
+
+
+func _handle_game_input(event: InputEvent, android: bool) -> void:
 	if not _has_focus or _app_paused or _live_sleep_pending:
+		return
+	# Android sends a companion key event as well as WM_GO_BACK_REQUEST.
+	# Leave the hardware press to the notification, without clearing its timer.
+	if android and event is InputEventKey and (event.keycode == KEY_BACK or event.physical_keycode == KEY_BACK):
+		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
+	if event.is_pressed():
+		_system_back_exit_deadline_msec = -1
 	if _slots.visible:
 		if event.is_action_pressed("ui_cancel"):
 			if not _slots.back():
@@ -2338,7 +2374,7 @@ func _input(event: InputEvent) -> void:
 			_workshop.queue_redraw()
 		return
 	if event.is_action_pressed("ui_cancel"):
-		_exit_overlay()
+		_back_from_live_play()
 		return
 	if _hud.is_zone_atlas_open() or (_hud.is_region_open() and not _placing and not _workshop.visible):
 		# 也转发安全区外的松手和系统 cancel。打开地图的旧触点没有对应按下，不参与点选。
@@ -2666,6 +2702,15 @@ func _code_to_text(code: String) -> String:
 		_: return "操作失败"
 
 
+func _back_from_live_play() -> void:
+	if _hud == null:
+		return
+	if _hud.is_region_open() or _placing or _workshop.visible:
+		_exit_overlay()
+	else:
+		_open_slots()
+
+
 func _exit_overlay() -> void:
 	if _hud.is_zone_atlas_open():
 		_zone_map_closed()
@@ -2852,6 +2897,19 @@ func _bind_after_crossing(shift: Vector2, crossed: Array[int] = []) -> void:
 
 func _on_sim_event(event: Dictionary, shift_tail := Vector2.ZERO, source := 0) -> void:
 	var type := str(event.get("type", ""))
+	if _hud != null:
+		match type:
+			"waste_collected":
+				_hud.offer_tutorial_hint(&"collected")
+			"cargo_unloaded":
+				_hud.offer_tutorial_hint(&"unloaded")
+			"device_crafted":
+				_hud.offer_tutorial_hint(&"fleet")
+			"water_layer_changed":
+				_hud.offer_tutorial_hint(&"water")
+			"center_visited":
+				if event.payload.get("level_id", 0) != 1:
+					_hud.offer_tutorial_hint(&"atlas")
 	# 驻留生产事件按实际发生地撤销显示副本。不能用当前玩家所在位置猜测异地到货端。
 	if type in ["field_station_delivery", "field_station_toggled", "auxiliary_delivery",
 			"sorting_sent", "sorting_arrived", "refinery_finished", "refinery_sent", "refinery_arrived",
@@ -3207,19 +3265,45 @@ func _on_sim_event(event: Dictionary, shift_tail := Vector2.ZERO, source := 0) -
 
 # ---------------------------------------------------------------- 生命周期
 
+## Returns a quit request only after a successful save when leaving live play.
+## Keeping the request separate lets the regression test drive Android's
+## ordering without shutting down the headless test runner.
+func _system_back_requests_quit(android: bool, now_msec := -1) -> bool:
+	if _live_sleep_pending or not _has_focus or _app_paused:
+		return false
+	var now := Time.get_ticks_msec() if now_msec < 0 else now_msec
+	if android:
+		# Some Android back dispatch routes emit two WM callbacks for the same tap.
+		# Suppress the duplicate before changing menus or considering an exit.
+		if _last_android_back_msec >= 0 and now - _last_android_back_msec < SYSTEM_BACK_COALESCE_MSEC:
+			return false
+		_last_android_back_msec = now
+	if _slots != null and _slots.visible:
+		_system_back_exit_deadline_msec = -1
+		return not _slots.back()
+	if not android or _hud == null or not _status.ready \
+			or _hud.is_region_open() or _placing or _workshop.visible:
+		_system_back_exit_deadline_msec = -1
+		_back_from_live_play()
+		return false
+	if _system_back_exit_deadline_msec >= now:
+		_system_back_exit_deadline_msec = -1
+		_joystick.release_all()
+		sim.reset_move_input()
+		return _save_game()
+	_system_back_exit_deadline_msec = now + SYSTEM_BACK_CONFIRM_MSEC
+	_show_feedback("再按一次返回桌面")
+	return false
+
+
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _live_sleep_pending or not _has_focus or _app_paused:
-				return
-			if _slots != null and _slots.visible:
-				if not _slots.back():
-					get_tree().quit()
-			elif _hud != null and (_hud.is_region_open() or _placing or _workshop.visible):
-				_exit_overlay()
-			elif _save_game():
+			if _system_back_requests_quit(OS.has_feature("android")):
 				get_tree().quit()
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
+			_system_back_exit_deadline_msec = -1
+			_last_android_back_msec = -1
 			var was_active := _has_focus and not _app_paused
 			if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 				_has_focus = false
