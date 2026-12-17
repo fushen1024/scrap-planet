@@ -1,72 +1,103 @@
 class_name WasteIndex
 extends RefCounted
 
-## 垃圾的空间哈希索引。按网格分桶，避免每次吸附都全表扫描。
-## 只存 id 与位置，位置变动频率很低（垃圾是静态的），因此不需要重排。
-
+## 每个 WorldState 只保存自己的陆地废品索引。实体、数量和预约不属于索引。
+## 保留原 4 格细桶的候选顺序；每个 8×8 技术页包含两行两列细桶。
 const CELL_SIZE := 4.0
+const PAGE_LIMIT := 12
 
-## cell_key(String) -> Array[String]
-var _buckets: Dictionary = {}
-## waste_id -> 所属 cell_key，删除时用
-var _owner: Dictionary = {}
-
-
-func _cell_key(pos: Vector2) -> String:
-	var cx := int(floor(pos.x / CELL_SIZE))
-	var cy := int(floor(pos.y / CELL_SIZE))
-	return "%d:%d" % [cx, cy]
+## 冷目录按插入顺序保存本页的编号。反查只记录所属细桶，不缓存物品。
+var _members: Dictionary[Vector2i, PackedStringArray] = {}
+var _owner: Dictionary[String, Vector2i] = {}
+## 热表的前四项是各桶的开尾下标，其后是冷目录中的序号；不跨世界复用。
+var _pages: Dictionary[Vector2i, PackedInt32Array] = {}
+var _recent: Array[Vector2i] = []
 
 
 func insert(waste_id: String, pos: Vector2) -> void:
-	var key := _cell_key(pos)
-	if not _buckets.has(key):
-		_buckets[key] = []
-	_buckets[key].append(waste_id)
-	_owner[waste_id] = key
+	# 有效配置的 ID 唯一。异常覆盖也须与 WorldState.add_waste 的单一行一致。
+	if _owner.has(waste_id):
+		remove(waste_id)
+	var cell := Vector2i(floori(pos.x / CELL_SIZE), floori(pos.y / CELL_SIZE))
+	var page := Vector2i(cell.x >> 1, cell.y >> 1)
+	if not _members.has(page):
+		_members[page] = PackedStringArray()
+	elif _pages.erase(page):
+		_recent.erase(page)
+	_members[page].append(waste_id)
+	_owner[waste_id] = cell
 
 
 func remove(waste_id: String) -> void:
 	if not _owner.has(waste_id):
 		return
-	var key: String = _owner[waste_id]
+	var cell := _owner[waste_id]
 	_owner.erase(waste_id)
-	if not _buckets.has(key):
-		return
-	var bucket: Array = _buckets[key]
-	var idx := bucket.find(waste_id)
-	if idx >= 0:
-		bucket.remove_at(idx)
-	if bucket.is_empty():
-		_buckets.erase(key)
+	var page := Vector2i(cell.x >> 1, cell.y >> 1)
+	if _pages.erase(page):
+		_recent.erase(page)
+	var ids := _members[page]
+	ids.remove_at(ids.find(waste_id))
+	if ids.is_empty():
+		_members.erase(page)
 
 
 func clear() -> void:
-	_buckets.clear()
+	_members.clear()
 	_owner.clear()
+	_pages.clear()
+	_recent.clear()
 
 
-## 返回圆形范围内所有 waste_id（未排序，排序由调用方负责）
+## 只做粗筛。按原桶的行、列、插入序返回独立数组，本轮取走废品不影响遍历。
 func query(center: Vector2, radius: float) -> Array:
 	var result: Array = []
-	if radius <= 0.0:
+	if radius <= 0.0 or _members.is_empty():
 		return result
-
-	var min_cx := int(floor((center.x - radius) / CELL_SIZE))
-	var max_cx := int(floor((center.x + radius) / CELL_SIZE))
-	var min_cy := int(floor((center.y - radius) / CELL_SIZE))
-	var max_cy := int(floor((center.y + radius) / CELL_SIZE))
-	var r2 := radius * radius
-
+	var min_cx := floori((center.x - radius) / CELL_SIZE)
+	var max_cx := floori((center.x + radius) / CELL_SIZE)
+	var min_cy := floori((center.y - radius) / CELL_SIZE)
+	var max_cy := floori((center.y + radius) / CELL_SIZE)
 	for cy in range(min_cy, max_cy + 1):
 		for cx in range(min_cx, max_cx + 1):
-			var key := "%d:%d" % [cx, cy]
-			if not _buckets.has(key):
+			var page := Vector2i(cx >> 1, cy >> 1)
+			if not _members.has(page):
 				continue
-			for waste_id in _buckets[key]:
-				result.append(waste_id)
+			var ids := _members[page]
+			if not _pages.has(page):
+				_admit(page, ids)
+			elif _recent.back() != page:
+				_recent.erase(page)
+				_recent.append(page)
+			var table := _pages[page]
+			var bucket := ((cy & 1) << 1) | (cx & 1)
+			var start := 4 if bucket == 0 else table[bucket - 1]
+			for i in range(start, table[bucket]):
+				result.append(ids[table[i]])
 	return result
 
 
 func size() -> int:
 	return _owner.size()
+
+
+## 两遍稳定分桶，只读本页 n 个编号，分配 4+n 个整数。淘汰只释放细桶。
+func _admit(page: Vector2i, ids: PackedStringArray) -> void:
+	if _recent.size() == PAGE_LIMIT:
+		_pages.erase(_recent.pop_front())
+	var table := PackedInt32Array()
+	table.resize(4 + ids.size())
+	for id in ids:
+		var cell := _owner[id]
+		table[((cell.y & 1) << 1) | (cell.x & 1)] += 1
+	table[0] += 4
+	for i in range(1, 4):
+		table[i] += table[i - 1]
+	var cursor := Vector4i(4, table[0], table[1], table[2])
+	for i in ids.size():
+		var cell := _owner[ids[i]]
+		var bucket := ((cell.y & 1) << 1) | (cell.x & 1)
+		table[cursor[bucket]] = i
+		cursor[bucket] += 1
+	_pages[page] = table
+	_recent.append(page)

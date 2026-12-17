@@ -1,11 +1,13 @@
 extends RefCounted
 
-## 首区现有制造台的一次性改造。只保存玩家亲选的档位与原始报价，不自行推算可用库存。
+## 首区现有制造台的升级与拆除。只保存玩家亲选的档位与原始报价，不自行推算可用库存。
 const Production := preload("res://core/production.gd")
 const Rules := preload("res://data/industry_rules.gd")
 const BASE_TICKS := preload("res://data/automation_rules.gd").PRODUCTION_TICKS
 var active := false
 var pending := {}
+var retiring := {}
+var acknowledged := false
 var selected := -1
 var _region := 0
 
@@ -22,7 +24,7 @@ func open(view: Dictionary) -> void:
 
 func close() -> void:
 	active = false
-	pending = {}
+	_cancel()
 	selected = -1
 
 
@@ -35,6 +37,9 @@ func expire_if_changed(view: Dictionary) -> bool:
 		return false
 	if view.current_region != _region:
 		close()
+		return true
+	if not retiring.is_empty() and retiring != view.get("bench_retire_quote", {}):
+		_cancel()
 		return true
 	# 库存、位置、存档会话或已安装等级有变化时不得自动换档、按新报价扣件。
 	if not pending.is_empty() and pending != view.bench_quotes.get(_key(selected), {}):
@@ -53,6 +58,25 @@ func _review(quote: Dictionary) -> void:
 
 func _cancel() -> void:
 	pending = {}
+	retiring = {}
+	acknowledged = false
+
+
+func _review_retirement(quote: Dictionary) -> void:
+	_cancel()
+	retiring = quote.duplicate(true)
+
+
+func _accept_loss() -> void:
+	acknowledged = not retiring.is_empty()
+
+
+func _retire(panel) -> void:
+	if not active or not acknowledged or retiring.is_empty() or expire_if_changed(panel.data):
+		return
+	var quote := retiring
+	_cancel()
+	panel._send("retire_workbench", quote)
 
 
 func _confirm(panel) -> void:
@@ -74,11 +98,43 @@ static func _duration(ticks: int) -> String:
 
 
 static func line_status(view: Dictionary) -> String:
-	if (view.production.running or not view.production.job.is_empty()) and view.power.efficiency < 1.0:
-		return "供电不足 · 回收页查看全局供电"
+	if not view.production.job.is_empty() and view.power.efficiency < 1.0:
+		if view.power.efficiency <= 0.0:
+			return "停电保留进度 · 回收页查看供电"
+		return "缺电减速 · 效率%d%%" % floori(view.power.efficiency * 100.0)
 	if view.bench_ticks != view.next_bench_ticks:
 		return "本批 %d 步 · 新批 %d 步" % [view.bench_ticks, view.next_bench_ticks]
 	return "满速每件 " + _duration(view.next_bench_ticks)
+
+
+func _installed(panel, view: Dictionary) -> String:
+	if not view.bench_here or view.get("bench_retire_quote", {}).is_empty():
+		var reason := "请到河岸·西段查看改装"
+		if view.bench_here:
+			reason = "暂不可拆除 · 请重新核对"
+			if view.ecology.remediation.get("installed", false):
+				reason = "已装整站滤芯 · 保留改装"
+			elif view.production.running:
+				reason = "先在产线点「本批后停机」"
+			elif not view.production.job.is_empty():
+				reason = "等待本批完工 · 停电时先通电"
+		panel._text(10, 111, 291, "全区共用一条自动产线", panel.LIGHT, true)
+		panel._text(10, 136, 291, reason, panel.GOLD, true)
+		return "供电不足时加工会变慢或暂停"
+	var quote: Dictionary = view.bench_retire_quote
+	if retiring.is_empty():
+		panel._text(10, 108, 291, "拆除改装可移除本台负荷，不返套件", panel.LIGHT, true)
+		panel._text(10, 139, 134, "保留工作台 I", panel.MINT, true)
+		panel._button(158, 124, 142, "核对拆除", _review_retirement.bind(quote))
+	elif not acknowledged:
+		panel._text(10, 108, 291, "套件永久损失 · 不退币料 · 图纸保留", panel.GOLD, true)
+		panel._button(10, 124, 142, "接受损失", _accept_loss)
+		panel._button(158, 124, 142, "取消", _cancel)
+	else:
+		panel._text(10, 108, 291, "降为 I 级 · 每件 %d 步 · 再升级需新套件" % BASE_TICKS, panel.GOLD, true)
+		panel._button(10, 124, 142, "取消", _cancel)
+		panel._button(158, 124, 142, "确认拆除", _retire.bind(panel), true)
+	return "拆后本区仍有 %d 项负荷" % quote.remaining_load if quote.remaining_load else "拆后本区工业负荷归零"
 
 
 func paint(panel) -> String:
@@ -86,7 +142,7 @@ func paint(panel) -> String:
 	var installed: bool = view.bench_level == 2
 	panel._icon(panel._bench_icon(), 10, 34, 54)
 	var level := "II  ·  已满级" if installed else "I  →  II"
-	panel._text(71, 48, 232, "01 区工作台  " + level, panel.MINT)
+	panel._text(71, 48, 232, "西段工作台  " + level, panel.MINT)
 	var speed := "新批满速  " + _duration(view.next_bench_ticks)
 	if not installed:
 		speed = "新批满速  %d 步  →  %s" % [BASE_TICKS, _duration(Production.UPGRADED_TICKS)]
@@ -98,14 +154,15 @@ func paint(panel) -> String:
 	panel._text(71, 84, 232, progress, panel.DIM)
 	panel.draw_rect(Rect2(10, 89, 291, 1), Color("496076"))
 
-	if installed or not view.bench_here:
+	if installed:
+		return _installed(panel, view)
+	if not view.bench_here:
 		panel._text(10, 111, 291, "全区共用一条自动产线", panel.LIGHT, true)
-		var status := "已安装，无需再消耗套件" if installed else "产线可远程操作 · 请到 01 区升级"
-		panel._text(10, 136, 291, status, panel.MINT if installed else panel.GOLD, true)
+		panel._text(10, 136, 291, "产线可远程操作 · 升级请到西段工作台", panel.GOLD, true)
 		return "供电不足时加工会变慢或暂停"
 	panel._icon(panel.PRODUCTS.factory_kit, 11, 122, 24)
 	if not pending.is_empty():
-		panel._text(10, 108, 291, "消耗 %s制造台套件 ×1 · 不可撤销" % Rules.GRADES[selected], panel.GOLD, true)
+		panel._text(10, 108, 291, "消耗 %s制造台套件 ×1 · 不返套件" % Rules.GRADES[selected], panel.GOLD, true)
 		panel._text(35, 139, 46, "可用 %d" % pending.available, panel.DIM, true, 10)
 		panel._button(83, 124, 114, "确认升级", _confirm.bind(panel), true)
 		panel._button(201, 124, 99, "取消", _cancel)

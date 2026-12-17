@@ -21,7 +21,7 @@ const RULES := {
 	"batch_completed": {"category": "salvage", "name": "变废为材", "description": "让处理场完成一批回收"},
 	"output_collected": {"category": "salvage", "name": "材料到手", "description": "亲自领取处理场的产物"},
 	"manufactured": {"category": "industry", "name": "试制成功", "description": "在工坊亲手制造一件成品"},
-	"device_crafted": {"category": "mechanics", "name": "清扫搭档", "description": "制造一台自动清扫机"},
+	"device_crafted": {"category": "mechanics", "name": "清扫搭档", "description": "靠近处理场，造一台陆地清扫机"},
 	"manual_sale": {"category": "industry", "name": "开张了", "description": "手动卖出一笔材料或成品"},
 	"order": {"category": "industry", "name": "如约交货", "description": "交齐一份商会订单并收到货款"},
 	"auto_finished": {"category": "industry", "name": "照图开工", "description": "让自动产线按图纸完成一件成品"},
@@ -95,9 +95,35 @@ static func _order(data: Dictionary, tick: int) -> bool:
 	return data.price == total
 
 
+## 海藻不在常规货架。只识别园艺商会按当轮单价付讫的西水回执，不从库存或报价倒推。
+static func _kelp_sale(data: Dictionary, tick: int) -> String:
+	if tick < 0 or not is_same(data.get("action"), "sell") or not is_same(data.get("merchant_id"), M.KELP.merchant_id) \
+			or not is_same(data.get("zone"), "west_water") or not is_same(data.get("level_id"), 1) \
+			or not _positive(data.get("quantity")) or not is_same(data.get("coin_delta"), data.price):
+		return ""
+	@warning_ignore("integer_division")
+	var epoch: int = tick / M.VISIT_TICKS
+	var docked: bool = M.MERCHANTS[epoch % M.MERCHANTS.size()] == M.KELP.merchant_id
+	var unit: int = M.KELP.docked if docked else M.KELP.remote
+	if not is_same(data.get("docked"), docked) or data.price != unit * data.quantity:
+		return ""
+	if data.has("automatic"):
+		# 自动批售只在结算窗口发生，不能把改过标志的手动单据当成自动成交。
+		if data.size() == 10 and is_same(data.automatic, true) and tick > 0 and tick % M.AUTO_TICKS == 0:
+			return "auto_sale"
+		return ""
+	if data.size() == 12 and data.quantity == 1 and _positive(data.get("available")) \
+			and is_same(data.get("epoch"), epoch) and data.get("world_seed") is int \
+			and data.world_seed >= 0 and data.world_seed <= ConfigLoader.MAX_WORLD_SEED:
+		return "manual_sale"
+	return ""
+
+
 static func _trade(data: Dictionary, tick: int) -> String:
 	if data.has("quote_id") or not _positive(data.get("price")):
 		return ""
+	if is_same(data.get("id"), M.KELP.id):
+		return _kelp_sale(data, tick)
 	if data.get("id") == "plant_fiber":
 		# 只认常驻纤维售点的单件实收，不让报价、伪造自动成交或商会外来字段通过。
 		if data.size() == 4 and is_same(data.get("action"), "sell") and is_same(data.get("quantity"), 1) \

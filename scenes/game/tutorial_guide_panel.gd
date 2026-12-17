@@ -1,6 +1,9 @@
 extends RefCounted
 
-## 教学动画只画示意，不提交移动、拾取或卸货。成就、能力和历史均来自当前存档。
+## 教学动画只画示意，不提交移动、拾取、卸货或造机。成就、能力和历史均来自当前存档。
+const Collection := preload("res://data/collection_rules.gd")
+const FIRST_COST := Collection.RECIPES[Collection.RECIPE_SWEEPER].cost
+const SITE := preload("res://assets/logistics/placement_clear.png")
 const Rules := preload("res://data/milestone_rules.gd")
 const CATEGORIES := ["salvage", "mechanics", "industry", "ecology", "rebirth"]
 const ICONS := [
@@ -22,8 +25,9 @@ const SAND := preload("res://assets/ground/sand_gravel.png")
 const ROAD := preload("res://assets/ground/asphalt_plain.png")
 const LESSONS := [
 	["移动", "在左下方按住摇杆，朝废品拖动。", "拖得越远，移动越快。松手停止。"],
-	["吸附", "靠近废品，它会自动进入货舱。", "左上角显示用量。舱满时先去卸货。"],
+	["吸附", "靠近废品，它会自动进入货舱。", "满载仍能移动。点地图，普通货回场，水域货回水域站。"],
 	["卸货", "靠近处理场，点亮起的右下角卸货键。", "等加工结束，到工坊 → 回收 → 全部收取。"],
+	["造清扫机", "收取材料后，靠近处理场点右下角「造清扫机」。", "点可达的空地放置陆地清扫机。取消不扣材料。"],
 ]
 const PER_PAGE := 3
 var active := false
@@ -134,6 +138,9 @@ func _demonstrate(panel) -> void:
 	for row in 3:
 		for col in 18:
 			panel.draw_texture(ROAD if row == 1 else SAND, Vector2(12 + 16 * col, 58 + 16 * row))
+	if step == 3:
+		_sweeper(panel, progress)
+		return
 	panel.draw_texture(STICK, Vector2(18, 64))
 	var travel := roundi(sin(progress * PI) * 10) if step == 0 else 0
 	panel.draw_texture(THUMB, Vector2(28 + travel, 74))
@@ -154,6 +161,23 @@ func _demonstrate(panel) -> void:
 		panel.draw_texture(FINISH if progress > 0.98 else UNLOAD, Vector2(268, 74))
 		if progress > 0.82:
 			panel.draw_texture(CAN, Vector2(199, 70))
+
+
+func _sweeper(panel, progress: float) -> void:
+	# 续造会涨价，示意只标基础配方，不冒充玩家当前报价。
+	panel.draw_rect(Rect2(16, 62, 104, 40), panel.DARK)
+	panel._text(16, 76, 104, "首台用料", panel.GOLD, true)
+	for i in 2:
+		var x := 19 + i * 51
+		var id: String = panel.R.MATERIALS[i]
+		panel.draw_texture(panel.MATERIALS[i], Vector2(x, 81))
+		panel._text(x + 17, 94, 32, "%s%d" % [panel.R.NAMES[i], FIRST_COST[id]], panel.LIGHT, false, 10)
+	panel.draw_texture(panel.FACTORY, Vector2(166, 58))
+	var near := smoothstep(0.0, 0.5, progress)
+	panel.draw_texture(ROBOT, Vector2(roundi(lerpf(121, 142, near)), 71))
+	if progress >= 0.5:
+		panel.draw_rect(Rect2(245, 66, 32, 32), panel.MINT, false, 2)
+		panel.draw_texture(SITE if progress < 0.85 else panel.ROBOT_ICON, Vector2(251, 72))
 
 
 func _abilities(panel, journal: Dictionary) -> void:
@@ -197,6 +221,8 @@ func _achievements(panel, journal: Dictionary) -> void:
 		var status := "尚未达成"
 		if has:
 			var where := "全星球" if archived else where_label(entry.level_id)
+			if id == "waste_collected" and entry.level_id == 0:
+				where = "野外"
 			status = "%s · 第 %d 步" % [where, entry.tick]
 		panel._text(140, y + 15, 161, status, panel.GOLD if has else panel.DIM, true, 10)
 		panel._text(40, y + 31, 262, rule.description, panel.DIM, false, 10)

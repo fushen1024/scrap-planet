@@ -24,6 +24,9 @@ const KELP := {"merchant_id": "growers_guild", "id": "kelp_biomass", "docked": 4
 const AUTO_TICKS := 150
 const HARVESTER := {"merchant_id": "growers_guild", "id": "riparian_harvester", "name": "河岸采收机图纸", "price": 50}
 const KELP_HARVESTER := {"merchant_id": "growers_guild", "id": "kelp_harvester", "name": "近海采藻机图纸", "price": 40}
+## 购买的是可修改配比的生产图纸，不进入货包、成品或安装许可目录。
+const UNION_BEARING := {"merchant_id": "salvage_union", "id": "union_bearing", "name": "同盟轴承", "price": 10,
+	"recipe": {"product": "bearing", "amounts": [3, 1, 0], "model": 1}}
 const PACK_SIZE := 4
 const SUPPLIES := {
 	"salvage_union": {"metal": {"price": 39, "packs": 2}, "plastic": {"price": 35, "packs": 1}},

@@ -34,9 +34,10 @@ const EV_DEVICE_COLLECTED := &"device_collected"
 const EV_BUFF_GAINED := &"buff_gained"
 const EV_BUFF_EXPIRED := &"buff_expired"
 const EV_LEVEL_CLEARED := &"level_cleared"
-const EV_LEVEL_GATE_REACHED := &"level_gate_reached"
 const EV_UPGRADED := &"upgraded"
 const SaveCodec := preload("res://systems/progress/save_codec.gd")
+const RemoteLand := preload("res://systems/world/remote_land.gd")
+const ArrivalCache := preload("res://systems/world/arrival_cache.gd")
 const EV_OVERLOADED := &"overloaded"
 
 # ---------------------------------------------------------------- 命令类型
@@ -44,13 +45,32 @@ const CMD_SET_MOVE_INPUT := &"set_move_input"
 const CMD_UNLOAD_CARGO := &"unload_cargo"
 const CMD_CRAFT_DEVICE := &"craft_device"
 const CMD_UPGRADE := &"upgrade"
+var _storage_schema := WorldState.SCHEMA_VERSION
+const SweeperTransit := preload("res://systems/world/sweeper_dispatch.gd")
+const SweeperRoute := preload("res://systems/world/sweeper_route.gd")
+const SweeperRelay := preload("res://systems/world/sweeper_relay.gd")
+const SWEEPER_QUOTE_USEC := 5000000
+const SWEEPER_CONFIRM_USEC := 60000000
+var _sweeper_transit := SweeperTransit.new()
+var _sweeper_search: SweeperRoute
+var _sweeper_center_job: ArrivalCache.Calculation
+var _sweeper_quote := {}
+var _sweeper_serial := 0
+const FIELD_SCHEMA := 45
+const RELEASE_FIELD_SWEEP := true
+const FIELD_PROTOCOL := 3
+var _field_protocol := 0
+var _field_cross := {}
+const FIELD_QUOTE_USEC := 5000000
+var _field_sweeper: RefCounted
+var _field_ask := {}
+var _field_offline := {}
 
 const Rules := preload("res://data/collection_rules.gd")
 const STEPS_PER_SECOND := Rules.STEPS_PER_SECOND
 const ROBOT_SPEED := Rules.ROBOT_SPEED
 const PICKUP_RADIUS := Rules.PICKUP_RADIUS
 const UNLOAD_RANGE := Rules.UNLOAD_RANGE
-const GATE_RANGE := Rules.GATE_RANGE
 const DEVICE_IGNORE_NEAR_BASE := Rules.DEVICE_IGNORE_NEAR_BASE
 const UPGRADE_NAMES := Rules.UPGRADE_NAMES
 const UPGRADE_MAX_LEVEL := Rules.UPGRADE_MAX_LEVEL
@@ -59,6 +79,8 @@ const RECIPE_SWEEPER := Rules.RECIPE_SWEEPER
 var state := WorldState.new()
 # 邻区副本只保留当地已装标记，不持有全局治理、历史、库存或报价。
 var _preview_level := 0
+# 候选只在同步调度的对应阶段放行一次。null 不代表停电；停电是整型 0。
+var _production_grant: Variant = null
 var _preview_filter := false
 var _preview_harvester := {}
 var _preview_refinery := {}
@@ -74,8 +96,9 @@ var _buff_config: Dictionary = {}
 var _buff_timer := 0.0
 var _pickup_lifetime_ticks := 900
 
-## 地块闸口：清干净后出现，走上去进下一块地
-var unlocked_level := 1
+## 驾驶按地理接壤面；到访和快移独立于驻留、旧版货运路网编号。
+var _legacy_unlocked := 0
+var _waypoints := {}
 var _regions: Dictionary = {}
 # 驻留设备仍占用全局编号和造价阶梯。只有切区或读档会改变这份远区索引。
 var _parked := {}
@@ -105,37 +128,125 @@ const Construction := preload("res://core/base_construction.gd")
 var _land := {}
 var _device_grid := AStarGrid2D.new()
 const Recycling := preload("res://core/recycling.gd")
+const MerchantRules := preload("res://data/merchant_rules.gd")
 const IndustryRules := preload("res://data/industry_rules.gd")
 
 
+# 只由正式存档会话持有。驻机同样调用 _activate，不能用是否预览判断。
+var _session_land := {}
+var _arrivals := ArrivalCache.new()
+var _profiling := false
+var _durations := {}
+var _hits := 0
+var _misses := 0
+
+
+func _reset_arrivals(candidate: WorldState) -> void:
+	_arrivals.prime(candidate)
+	_durations = {}
+	_hits = 0
+	_misses = 0
+
+
+func _started() -> int:
+	return Time.get_ticks_usec() if _profiling else -1
+
+
+func _elapsed(name: String, start: int) -> void:
+	if start >= 0:
+		_durations[name] = int(_durations.get(name, 0)) + Time.get_ticks_usec() - start
+
+
+## 主场景显式启用后才累计微秒。只交出聚合量，不暴露玩家、地名或坐标。
+func _arrival_metrics(request: Dictionary) -> Dictionary:
+	if _preview_level or (request.has("enabled") and not request.enabled is bool):
+		return {}
+	if request.has("enabled"):
+		_profiling = request.enabled
+	var result := {"durations": _durations, "hits": _hits, "misses": _misses, "pending": _arrivals.pending()}
+	_durations = {}
+	_hits = 0
+	_misses = 0
+	return result
+
+
+func _prepare_arrival(request: Dictionary) -> Dictionary:
+	var region = request.get("region")
+	var motion = request.get("motion")
+	var budget = request.get("budget_usec", ArrivalCache.SLICE_USEC)
+	if not _manual_world() or state.robot.is_empty() or not (region is Rect2 or region is Rect2i) \
+			or not motion is Vector2 or not budget is int:
+		return {}
+	var start := _started()
+	if not _arrivals.bind_world(state, get_meta(&"save_generation", 0)):
+		return {}
+	var bounds: Rect2 = region if region is Rect2 else Rect2(region)
+	var result := _arrivals.prepare(state, bounds, motion, budget)
+	_elapsed("arrival_prepare", start)
+	return result
+
+
+func session_land_view() -> Dictionary:
+	return _session_land.duplicate(true)
+
+
 func setup(world_config: Dictionary) -> void:
+	_storage_schema = WorldState.SCHEMA_VERSION
+	_sweeper_transit = SweeperTransit.new()
+	_sweeper_transit.bind_tick(0)
 	_preview_level = 0
 	_regions = {}
 	_freight = Freight.new()
 	_endpoints.clear()
 	var fresh := WorldState.new()
 	fresh.setup(world_config)
-	_remote = RemoteBases.new(get_script(), fresh.world_seed)
-	unlocked_level = fresh.level_id
+	_reset_arrivals(fresh)
+	_remote = RemoteBases.new(get_script(), fresh.world_seed, fresh.generator_version, fresh.world_size)
+	_legacy_unlocked = 0
+	_waypoints = {}
 	_activate(fresh, world_config)
+	_arrive()
+	state.industry.bind_mall(state, self)
 
 
-func _activate(candidate: WorldState, world_config: Dictionary, ecology_bound := false) -> void:
+func _activate(candidate: WorldState, world_config: Dictionary, ecology_bound := false,
+		terrain: TestMap = null, keep_land := true, preserve_field := false) -> void:
+	if not preserve_field:
+		_reset_field_runtime()
+	_session_land = world_config.duplicate(true) if keep_land and not _preview_level \
+			and ConfigLoader.is_global(candidate.generator_version) else {}
+	cancel_sweeper_quote()
 	state = candidate
+	state.power.bind_active(state, self)
 	if not _preview_level:
+		state.industry.bind_bench(state)
 		state.merchants.bind_active(state)
-		state.power.bind_active(state)
+		state.industry.bind_salvage(state)
 		state.ports.bind_active(state)
-		state.auxiliary.bind_active(state)
+		state.refineries.bind_active(state)
+		state.auxiliary.bind_active(state, self)
 		state.field_station.bind_active(state)
 		state.skimmer.bind_active(state)
 	_parked.clear()
-	for region in _regions.values():
-		for resident in region.get("residents", []):
+	var active_key := str(state.level_id)
+	# 跨区机器可能已交给热驻地，而该区的冻结副本还没写回。
+	# 每个热区都以当前权威机队为准；不能在玩家切去第三地时释放其编号。
+	for key in _regions:
+		if key == active_key or (_remote != null and _remote.running.has(key)):
+			continue
+		for resident in _regions[key].get("residents", []):
 			_parked[resident.id] = true
-	map.setup(int(world_config.get("map_width", 64)),
-		int(world_config.get("map_height", 64)),
-		world_config.get("blocked_cells", []))
+	if _remote != null:
+		for key in _remote.running:
+			if key != active_key:
+				for resident_id in _remote.running[key].devices:
+					_parked[resident_id] = true
+	if terrain != null:
+		map = terrain
+	else:
+		map.setup(int(world_config.get("map_width", 64)),
+			int(world_config.get("map_height", 64)),
+			world_config.get("blocked_cells", []))
 	_move_input = Vector2.ZERO
 	_pending_events.clear()
 
@@ -157,34 +268,135 @@ func _activate(candidate: WorldState, world_config: Dictionary, ecology_bound :=
 		state.ecology.bind_active(state)
 
 
-## 地块只保存本区变化，材料、升级全局共享，驻留清扫机随区域保存。
-func load_level(world_config: Dictionary, debug_jump := false) -> Dictionary:
-	return _change_level(world_config, debug_jump, Vector2.INF)
+## 保留旧入口的参数形状，但不信任调用方提供的地表或调试授权。
+func load_level(world_config: Dictionary, _debug_jump := false) -> Dictionary:
+	var id = world_config.get("level_id")
+	if not id is int or world_config.get("world_seed") != state.world_seed \
+			or world_config.get("generator_version") != state.generator_version \
+			or world_config.get("world_size", Vector2i.ZERO) != state.world_size:
+		return _fail(ERR_INVALID_PAYLOAD)
+	return _enter_level(id)
 
 
-func _change_level(world_config: Dictionary, debug_jump: bool, landing: Vector2) -> Dictionary:
-	# 选区、越界和远区必须属于同一世界；在切换共享水域状态前拒绝错配。
-	if world_config.get("world_seed", ConfigLoader.DEFAULT_WORLD_SEED) != state.world_seed \
-			or world_config.get("generator_version", WorldState.GENERATOR_VERSION) != state.generator_version:
+func _enter_level(id: int, _debug_jump := false, landing := Vector2.INF) -> Dictionary:
+	return _change_level(id, landing)
+
+
+## 只有已访的全球快移能尝试备用落点。旧程序布局保证处理场可用，
+## 但不保证出生格一定是干岸；不改原生地形、真实驾驶位置或存档坐标。
+func _travel_destination(candidate: WorldState, terrain: TestMap) -> Vector2:
+	var spawn: Vector2 = candidate.robot.pos
+	if not ConfigLoader.is_global(state.generator_version):
+		return spawn
+	if candidate.water.geo == null or not candidate.water.geo.in_center(candidate.level_id, spawn):
+		return Vector2.INF
+	var radius: float = state.robot.radius
+	candidate.water.equipment = state.water.equipment
+	if candidate.water.can_stand(terrain, spawn, radius):
+		return spawn
+	var base: Vector2 = candidate.facilities.values()[0].pos
+	if not base.is_finite() or not terrain.can_stand(base, radius):
+		return Vector2.INF
+	# 缺省朝南，之后按东、北、西尝试相邻干格，最后才停在实际场址格心。
+	for offset: Vector2 in [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT, Vector2.ZERO]:
+		var point := base.floor() + Vector2.ONE * 0.5 + offset
+		if point.distance_to(base) <= UNLOAD_RANGE and terrain.can_stand(point, radius) \
+				and terrain.clear_segment(point, base) and candidate.water.geo.in_center(candidate.level_id, point) \
+				and candidate.water.terrain(Vector2i(point.floor())) == WorldState.Water.LAND \
+				and candidate.water.can_stand(terrain, point, radius):
+			return point
+	return Vector2.INF
+
+
+## 先完整装配目的地。冷地图、异地驻机、合法落点或旧基地任一失败均不得发布半个世界。
+func _change_level(id: int, landing: Vector2) -> Dictionary:
+	var start := _started()
+	var result := _transfer_level(id, landing)
+	_elapsed("arrival_commit", start)
+	return result
+
+
+func _transfer_level(id: int, landing: Vector2) -> Dictionary:
+	if not _manual_world():
+		return _fail(ERR_INVALID_COMMAND)
+	if id < 1 or id > ConfigLoader.load_level_list().size() or id == state.level_id:
 		return _fail(ERR_INVALID_PAYLOAD)
-	var id := int(world_config.get("level_id", 0))
-	if id < 1 or id == state.level_id or world_config.get("facilities", []).is_empty():
-		return _fail(ERR_INVALID_PAYLOAD)
-	if not landing.is_finite() and not state.cargo.is_empty():
-		return _fail(&"cargo_not_empty")
-	if id > unlocked_level and not (debug_jump and OS.is_debug_build()):
-		return _fail(&"level_locked")
-	var next := WorldState.new()
-	next.setup(world_config)
+	if landing == Vector2.INF:
+		if not _waypoint_open(id):
+			return _fail(&"level_locked")
+		if not state.cargo.is_empty():
+			return _fail(&"cargo_not_empty")
+	else:
+		# 有限坐标只允许真实过界，不允许用菜单或任意目标坐标绕过首次驾驶。
+		if not landing.is_finite() or state.robot.is_empty():
+			return _fail(ERR_INVALID_PAYLOAD)
+		var crossing := _crossing_at(state.robot.pos)
+		if crossing.get("id") != id or crossing.get("position") != landing:
+			return _fail(ERR_INVALID_PAYLOAD)
+
 	var key := str(id)
-	var region: Dictionary = _remote.running[key].region_save() if _remote.running.has(key) else _regions.get(key, {})
-	if not region.is_empty() and not SaveCodec.apply_region(next, region, false, false, world_config):
+	var here := str(state.level_id)
+	if _regions.has(here) or _remote.running.has(here) \
+			or (not _regions.has(key) and (state.visited.has(id) or _remote.running.has(key))):
 		return _fail(ERR_INVALID_SAVE)
-	if landing.is_finite():
-		if state.used_capacity() > next.base_capacity + state.capacity_effective() - state.base_capacity:
-			return _fail(ERR_OUTPUT_FULL)
-		next.robot.pos = landing
-		next.cargo = state.cargo.duplicate()
+	if not ConfigLoader.is_global(state.generator_version) \
+			and (not state.visited.has(state.level_id) or state.visited.has(id) != _regions.has(key)):
+		return _fail(ERR_INVALID_SAVE)
+	# 必须先从缓存移交所有权，再把本步真实驻机/货物写入。之后任意失败
+	# 都只丢弃未发布候选，不可能再次使用部分还原的空壳。
+	var started := _started()
+	var globe := _arrivals.bind_world(state, get_meta(&"save_generation", 0))
+	var stage := _arrivals.take(id, state.world_seed, state.generator_version, state.world_size) if globe else {}
+	if _profiling and globe:
+		_hits += int(not stage.is_empty())
+		_misses += int(stage.is_empty())
+	var next: WorldState
+	var world_config: Dictionary
+	var terrain: TestMap
+	if stage.is_empty():
+		next = WorldState.new()
+		world_config = RemoteLand.prepare(next, id, state.world_seed, true, state.generator_version, state.world_size)
+	else:
+		next = stage.world
+		world_config = stage.config
+		terrain = stage.terrain
+	if world_config.is_empty() or next.level_id != id or next.facilities.is_empty() \
+			or next.world_seed != state.world_seed or next.generator_version != state.generator_version \
+			or next.world_size != state.world_size:
+		_elapsed("arrival_restore", started)
+		return _fail(ERR_INVALID_SAVE)
+	if _regions.has(key):
+		var region: Dictionary = _remote.running[key].region_save() if _remote.running.has(key) else _regions[key]
+		if region.is_empty() or not SaveCodec.apply_region(next, region, false, false, world_config, _storage_schema):
+			_elapsed("arrival_restore", started)
+			return _fail(ERR_INVALID_SAVE)
+	if terrain == null:
+		terrain = TestMap.new()
+		terrain.setup(world_config.map_width, world_config.map_height, world_config.blocked_cells)
+	_elapsed("arrival_restore", started)
+	started = _started()
+	var destination: Vector2 = landing if landing.is_finite() else _travel_destination(next, terrain)
+	if not next.carry_player_from(state, destination, terrain):
+		_elapsed("arrival_fleet", started)
+		return _fail(&"landing_blocked")
+	if not next.carry_fleet_from(state, terrain):
+		_elapsed("arrival_fleet", started)
+		return _fail(ERR_INVALID_SAVE)
+
+	# 现有远端不能因换区悄悄丢失。离开的基地是唯一可能需要新增唤醒的端点。
+	var endpoints := _endpoints_for(state, id, _freight)
+	var keep := _field_keep(_sweeper_keep(endpoints, _sweeper_transit))
+	for endpoint in keep:
+		if endpoint != key and endpoint != here and not _remote.running.has(endpoint):
+			_elapsed("arrival_fleet", started)
+			return _fail(ERR_INVALID_SAVE)
+	var leaving := state.region_save()
+	if not _remote._stage_prepared(leaving, here in keep, _arrivals if globe else null):
+		_elapsed("arrival_fleet", started)
+		return _fail(ERR_INVALID_SAVE)
+
+	_elapsed("arrival_fleet", started)
+	# 发布区：从此处开始没有可拒绝的步骤；所有跨区共享账只换持有人、不重新生产或结算。
 	next.tick = state.tick
 	next.industry = state.industry
 	next.merchants = state.merchants
@@ -200,45 +412,57 @@ func _change_level(world_config: Dictionary, debug_jump: bool, landing: Vector2)
 	next.field_station = state.field_station
 	next.ports = state.ports
 	next.ecology = state.ecology
+	if next.water._surface != null:
+		state.water.adopt_land(next.water)
+	else:
+		state.water.bind_map(world_config)
 	next.water = state.water
-	next.water.bind_map(world_config)
+	next.water.sync_layer(next.robot.pos)
 	next.skimmer = state.skimmer
 	next.materials = state.materials.duplicate()
-	next.upgrades = state.upgrades.duplicate()
-	next.hp = state.hp
-	next.active_buffs = state.active_buffs.duplicate()
-	next.temp_capacity = state.temp_capacity
-	next.cargo_capacity = next.base_capacity + Rules.CAPACITY_PER_LEVEL * int(next.upgrades.get("capacity", 0))
-	var base: Vector2 = next.facilities.values()[0].pos
-	for device in state.devices.values():
-		if device.stationed:
-			continue
-		next.add_device(device.id, base, device.capacity)
-		var carried: Dictionary = next.devices[device.id]
-		carried.cargo = device.cargo.duplicate()
-		carried.cargo_used = device.cargo_used
-		carried.grade = device.grade
-		carried.paused = device.paused
-		carried.zones = device.zones.duplicate(true)
-	_regions[str(state.level_id)] = state.region_save()
-	_remote.track(_regions[str(state.level_id)])
+	next.field_taken = state.field_taken
+	next.visited = state.visited.duplicate()
+
+	_regions[here] = leaving
 	_remote.release(key)
 	_regions.erase(key)
-	unlocked_level = maxi(unlocked_level, id)
-	_activate(next, world_config)
-	_sync_endpoints()
+	_endpoints = endpoints
+	var timer := _buff_timer
+	cancel_field_sweep_quote()
+	_activate(next, world_config, false, terrain, true, true)
+	if _field_sweeper != null and not _field_sweeper.rebind_active(self):
+		push_error("切区时无法保留野外机队任务")
+	_buff_timer = timer
+	_arrive()
+	if state.water._remote_key.z >= 0:
+		_session_land = world_config
+		ConfigLoader.finish_land_entry(state.water._remote_key, world_config)
 	return _ok([])
 
 
-## 仅在线路变更、读档和换区时唤醒两端。停运的末班车保留收货区直至交付。
-func _active_endpoints() -> Array:
-	var endpoints := _freight.needed()
-	for key in state.auxiliary.connected_levels() + state.field_station.connected_levels():
-		if key != str(state.level_id) and key not in endpoints:
+## 当前和候选会话采用相同的端点选择规则，不能在切区前错误地跳过即将离开的基地。
+func _endpoints_for(world: WorldState, active_id: int, freight: Freight) -> Array:
+	var endpoints := freight.needed()
+	for key in world.auxiliary.connected_levels() + world.field_station.connected_levels():
+		if key != str(active_id) and key not in endpoints:
 			endpoints.append(key)
-	if state.ports.needs_home() and "1" not in endpoints:
+	if world.ports.needs_home() and "1" not in endpoints:
 		endpoints.append("1")
 	return endpoints
+
+
+static func _sweeper_keep(endpoints: Array, transit) -> Array:
+	if transit.count() == 0:
+		return endpoints
+	var keep := endpoints.duplicate()
+	for key in transit.needed():
+		if key not in keep:
+			keep.append(key)
+	return keep
+
+
+func _active_endpoints() -> Array:
+	return _endpoints_for(state, state.level_id, _freight)
 
 
 func _sync_endpoints() -> void:
@@ -248,22 +472,33 @@ func _sync_endpoints() -> void:
 			push_error("缺少已校验的运输区域 " + key)
 
 
-func _route_freight(payload: Dictionary) -> Dictionary:
+func _route_freight(payload: Dictionary, paid := false) -> Dictionary:
 	var target = payload.get("target")
-	if not target is int or target < 0 or target > unlocked_level or target == state.level_id:
+	if paid and not ConfigLoader.is_global(state.generator_version):
+		return _fail(ERR_INVALID_COMMAND)
+	if not paid and payload.size() != 1:
+		return _fail(ERR_INVALID_PAYLOAD)
+	if not target is int or target < 0 or (paid and target == 0) or target == state.level_id \
+			or (target > 0 and (not state.visited.has(state.level_id) or not state.visited.has(target) or not _regions.has(str(target)))):
 		return _fail(&"freight_target")
 	var key := str(target)
 	var opened: bool = target > 0 and not _remote.running.has(key)
 	if opened and not _remote.ensure(key, _regions):
 		return _fail(&"freight_target")
-	var error := _freight.configure(state, _remote.running, target, unlocked_level)
+	var error := _freight.connect_world(state, _remote.running, state.visited, payload) if paid \
+			else _freight.configure_world(state, _remote.running, target, state.visited)
 	if not error.is_empty():
 		if opened:
 			_remote.release(key)
 		return _fail(error)
 	_sync_endpoints()
-	return _ok([{"type": &"dispatch_changed", "tick": state.tick,
-		"payload": {"source": state.level_id, "target": target}}])
+	var receipt := {"source": state.level_id, "target": target}
+	if paid:
+		# 接线成功才返回独立收据。视图中的报价或路径不作为在途货物存据。
+		receipt["from_depot"] = payload.from_depot
+		receipt["to_depot"] = payload.to_depot
+		receipt["price"] = payload.price
+	return _ok([{"type": &"dispatch_changed", "tick": state.tick, "payload": receipt}])
 
 
 func gate_position() -> Vector2:
@@ -284,15 +519,112 @@ func submit(command: Dictionary) -> Dictionary:
 	return result
 
 
+## 手动建造、改装和拆除只接受当前活动世界。邻区、后台源、未提交候选和已被换掉的槽均无权操作。
+func _bench_manual() -> bool:
+	return not _preview_level and not has_meta(&"pending_continue") and not has_meta(&"resume_lock") \
+		and (not has_meta(&"save_generation") or get_meta(&"save_generation") == SaveManager.current_generation())
+
+
+## 被存档系统托管的辅助台操作只属于当前活动会话；独立模拟不访问存档。
+func _auxiliary_manual() -> bool:
+	return _manual_world()
+
+
+## 仅当前托管存档所有者有商城手工权限；独立模拟还需绑定真实新建/解档世界。
+func _mall_manual() -> bool:
+	return _manual_world()
+
+
+## 手动世界操作（跨区、主动潜水、快移、停发）仅属于当前活动会话或独立模拟。
+func _manual_world() -> bool:
+	return _bench_manual() and (not has_meta(&"save_generation") or SaveManager.owns_active_session(self))
+
+
+## 继续候选只可推进已排好的自动批次；手动制样、改图和购图必须来自当前前台。
+func _manual_production() -> bool:
+	return not _preview_level and not has_meta(&"pending_continue") and not has_meta(&"resume_lock")
+
+
+## 换归属只变更坐标参考系。未发现的中心不接受建设、驻机或场站操作；
+## 世界贸易、共享制造、野外探索及其他已访基地的后台调度不受该判断影响。
+func _outside_unvisited_center() -> bool:
+	return ConfigLoader.is_global(state.generator_version) and not state.visited.has(state.level_id)
+
+
+func _uses_current_center(kind: StringName) -> bool:
+	return kind in [CMD_UNLOAD_CARGO, CMD_CRAFT_DEVICE, CMD_UPGRADE, &"collect_output", &"device", &"depot",
+		&"connect_depot", &"move_depot", &"move_facility", &"depot_line", &"field_station", &"auxiliary", &"sorting",
+		&"build_refinery", &"move_refinery", &"connect_refinery", &"disconnect_refinery", &"collect_refinery", &"return_refinery_delivery",
+		&"set_refinery", &"install_harvester", &"set_harvester", &"survey_recovery", &"introduce_species",
+		&"harvest_fiber", &"install_filter", &"place_solar", &"power_install", &"retire_biomass",
+		&"upgrade_workbench", &"retire_workbench", &"install_kelp_farm", &"harvest_kelp", &"skimmer"]
+
+
+func _freight_holds_depot(index: int) -> bool:
+	return ConfigLoader.is_global(state.generator_version) and _freight.blocks_depot(state.level_id, index)
+
+
+func _freight_holds_facility() -> bool:
+	return ConfigLoader.is_global(state.generator_version) and _freight.blocks_move(state.level_id)
+
+
+func storage_schema() -> int:
+	return _storage_schema
+
+
+func _local_depot_line_access() -> bool:
+	return state != null and _manual_world() and SaveManager.owns_active_session(self) \
+			and ConfigLoader.is_global(state.generator_version) and state.visited.has(state.level_id) \
+			and state.water.geo != null and state.water.geo.in_center(state.level_id, state.robot.pos)
+
+
+func _local_depot_line_quote(index: int, action: String) -> Dictionary:
+	if not _local_depot_line_access() or _freight.blocks_local_drain(state.level_id, index):
+		return {}
+	return state.logistics.line_quote(state, index, action, _storage_schema < WorldState.Logistics.DRAIN_SCHEMA)
+
+
+func _local_depot_line(payload: Dictionary) -> Dictionary:
+	if not _local_depot_line_access() or not SaveManager.committing_depot_line(self):
+		return _fail(ERR_INVALID_COMMAND)
+	if not payload.get("index") is int or not payload.get("action") is String:
+		return _fail(ERR_INVALID_PAYLOAD)
+	if _freight.blocks_local_drain(state.level_id, payload.index):
+		return _fail(&"depot_bound")
+	var result := state.logistics.change_line(state, payload, _storage_schema < WorldState.Logistics.DRAIN_SCHEMA)
+	if result != &"ok":
+		return _fail(result)
+	if payload.action == "start" and _storage_schema < WorldState.Logistics.DRAIN_SCHEMA:
+		_storage_schema = WorldState.Logistics.DRAIN_SCHEMA
+		_remote.set_storage_schema(_storage_schema)
+	var depot: Dictionary = state.logistics.depots[payload.index]
+	return _ok([{"type": &"depot_line_changed", "tick": state.tick, "payload": {
+		"index": payload.index, "action": payload.action, "draining": is_same(depot.get("draining"), true),
+		"connected": depot.connected}}])
+
+
 func _submit(command: Dictionary) -> Dictionary:
+	if _preview_level:
+		return _fail(ERR_INVALID_COMMAND)
 	if not (command.get("type") is String or command.get("type") is StringName) or not command.get("payload", {}) is Dictionary:
 		return _fail(ERR_INVALID_PAYLOAD)
 
 	var type := StringName(command.get("type", ""))
 	var payload: Dictionary = command.get("payload", {})
+	if _outside_unvisited_center() and _uses_current_center(type):
+		return _fail(&"center_unvisited")
+	if type in [&"manufacture", &"blueprint"] or (type == &"merchant_buy" and payload.get("id") == MerchantRules.UNION_BEARING.id):
+		if not _manual_production():
+			return _fail(ERR_INVALID_COMMAND)
 	var emitted: Array = []
 
 	match type:
+		&"sweeper_dispatch":
+			return _submit_sweeper_dispatch(payload)
+		&"field_sweep":
+			return _submit_field_sweep(payload)
+		&"depot_line":
+			return _local_depot_line(payload)
 		&"skimmer":
 			if _preview_level:
 				return _fail(ERR_INVALID_COMMAND)
@@ -304,32 +636,41 @@ func _submit(command: Dictionary) -> Dictionary:
 			if result.ok and payload.get("action") in ["build", "remove"]:
 				_sync_endpoints()
 			return result
-		&"auxiliary":
+		&"station_dispatch":
 			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return state.field_station.dispatch(state, _remote.running, payload)
+		&"auxiliary":
+			if not _auxiliary_manual():
 				return _fail(ERR_INVALID_COMMAND)
 			var result := state.auxiliary.command(state, map, payload)
 			if result.ok and payload.get("action") in ["connect", "remove"]:
 				_sync_endpoints()
 			return result
 		&"sorting":
-			if _preview_level:
+			if _preview_level or has_meta(&"pending_continue") or has_meta(&"resume_lock"):
 				return _fail(ERR_INVALID_COMMAND)
 			var sorted := state.ports.command(state, map, payload)
 			if sorted.ok:
 				_sync_endpoints()
 			return sorted
-		&"build_refinery", &"connect_refinery", &"disconnect_refinery", &"collect_refinery", &"set_refinery":
+		&"build_refinery", &"move_refinery", &"connect_refinery", &"disconnect_refinery", &"collect_refinery", &"set_refinery", \
+			&"return_refinery_delivery":
 			if _preview_level:
 				return _fail(ERR_INVALID_COMMAND)
 			match type:
 				&"build_refinery":
 					return state.refineries.build(state, map, payload)
+				&"move_refinery":
+					return state.refineries.move_site(state, map, payload)
 				&"connect_refinery":
 					return state.refineries.connect_line(state, map, payload)
 				&"disconnect_refinery":
 					return state.refineries.disconnect_line(state, payload)
 				&"collect_refinery":
 					return state.refineries.collect(state, payload)
+				&"return_refinery_delivery":
+					return state.refineries.return_delivery(state, payload, self)
 			return state.refineries.configure(state, payload)
 		&"install_harvester", &"set_harvester":
 			if _preview_level:
@@ -345,9 +686,22 @@ func _submit(command: Dictionary) -> Dictionary:
 			if _preview_level:
 				return _fail(ERR_INVALID_COMMAND)
 			return state.journal.set_guide(state, payload)
-		&"freight":
-			return _route_freight(payload)
+		&"fast_travel":
+			if payload.size() != 1 or not payload.get("id") is int:
+				return _fail(ERR_INVALID_PAYLOAD)
+			var from := state.level_id
+			var result := _enter_level(payload.id)
+			if not result.ok:
+				return result
+			return _ok([{"type": &"fast_traveled", "tick": state.tick,
+				"payload": {"from": from, "level_id": state.level_id}}])
+		&"freight", &"freight_link":
+			if not _manual_world():
+				return _fail(ERR_INVALID_COMMAND)
+			return _route_freight(payload, type == &"freight_link")
 		CMD_SET_MOVE_INPUT:
+			if not _manual_world():
+				return _fail(ERR_INVALID_COMMAND)
 			var dir = payload.get("direction", Vector2.ZERO)
 			if not (dir is Vector2) or not _is_finite_vec(dir as Vector2):
 				return _fail(ERR_INVALID_PAYLOAD)
@@ -356,12 +710,26 @@ func _submit(command: Dictionary) -> Dictionary:
 			return _ok(emitted)
 
 		CMD_UNLOAD_CARGO:
+			if not _manual_world():
+				return _fail(ERR_INVALID_COMMAND)
 			return _do_unload(payload)
 
 		CMD_CRAFT_DEVICE:
 			return _do_craft(payload)
 
+		&"water_layer":
+			if not _manual_world() or state.robot.is_empty():
+				return _fail(ERR_INVALID_COMMAND)
+			if payload.size() != 1 or not payload.get("diving") is bool:
+				return _fail(ERR_INVALID_PAYLOAD)
+			var error := state.water.set_diving(map, state.robot.pos, state.robot.radius, payload.diving)
+			if not error.is_empty():
+				return _fail(error)
+			return _ok([{"type": &"water_layer_changed", "tick": state.tick,
+				"payload": {"diving": state.water.diving}}])
 		&"water_module":
+			if not _manual_world():
+				return _fail(ERR_INVALID_COMMAND)
 			var error := state.water.install(state, payload.get("module"))
 			if not error.is_empty():
 				return _fail(error)
@@ -370,10 +738,24 @@ func _submit(command: Dictionary) -> Dictionary:
 			return state.industry.collect(state, payload)
 		&"manufacture":
 			return state.industry.manufacture(state, payload)
+		&"salvage_rotor":
+			if not _bench_manual():
+				return _fail(ERR_INVALID_COMMAND)
+			return state.industry.salvage_rotor(state, payload)
+		&"reclaim_kit":
+			return state.industry.reclaim_kit(state, payload)
 		&"upgrade_workbench":
+			if not _bench_manual():
+				return _fail(ERR_INVALID_COMMAND)
 			return _track_change(state.industry.upgrade_workbench(state, payload))
+		&"retire_workbench":
+			if not _bench_manual():
+				return _fail(ERR_INVALID_COMMAND)
+			return _track_change(state.industry.retire_workbench(state, payload))
 		&"trade":
 			return state.industry.trade(state, payload)
+		&"mall_blueprint_buy":
+			return state.industry.buy_mall_blueprint(state, payload)
 		&"merchant_sale":
 			if _preview_level and payload.get("id") == "kelp_biomass":
 				return _fail(ERR_INVALID_COMMAND)
@@ -386,6 +768,10 @@ func _submit(command: Dictionary) -> Dictionary:
 			return state.merchants.fulfill(state, payload)
 		&"set_auto_sale":
 			return state.merchants.set_auto_sale(state, payload)
+		&"set_kelp_sale":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return state.kelp_farm.configure_sale(state, payload)
 		&"install_kelp_farm", &"set_kelp_farm":
 			if _preview_level:
 				return _fail(ERR_INVALID_COMMAND)
@@ -404,10 +790,16 @@ func _submit(command: Dictionary) -> Dictionary:
 			if _preview_level:
 				return _fail(ERR_INVALID_COMMAND)
 			return _track_change(state.remediation.install(state, payload))
+		&"place_solar":
+			return _track_change(state.power.place_solar(state, payload))
 		&"power_install":
 			return _track_change(state.power.install(state, payload))
 		&"set_power":
 			return _track_change(state.power.set_enabled(state, payload))
+		&"retire_biomass":
+			if _preview_level:
+				return _fail(ERR_INVALID_COMMAND)
+			return _track_change(state.power.retire_biomass(state, payload))
 		&"set_biomass_fuel":
 			if _preview_level:
 				return _fail(ERR_INVALID_COMMAND)
@@ -424,6 +816,8 @@ func _submit(command: Dictionary) -> Dictionary:
 ## 成功命令的事件只通过原回执交付；不能再压入逐步事件队列。
 func _track_change(result: Dictionary) -> Dictionary:
 	if result.ok and not _preview_level:
+		if state.industry.bench_level == 2 and result.data.get("action") in ["install", "retire_biomass"]:
+			state.industry.invalidate_bench()
 		result.events.append_array(state.planet.advance(state, _regions, _remote.running, result.events))
 	return result
 
@@ -439,8 +833,14 @@ func _automation_command(kind: StringName, payload: Dictionary) -> Dictionary:
 		&"connect_depot":
 			error = state.logistics.connect_depot(state, map, payload)
 		&"move_depot":
+			if payload.get("index") is int and _freight_holds_depot(payload.index):
+				return _fail(&"depot_busy")
 			error = state.logistics.move_depot(state, map, payload)
 		&"move_facility":
+			if _field_sweeper != null and str(state.level_id) in _field_sweeper.job_homes():
+				return _fail(&"field_sweeper_in_progress")
+			if _freight_holds_facility():
+				return _fail(&"depot_busy")
 			error = Construction.move_facility(state, map, payload)
 			if error.is_empty():
 				_retarget_base()
@@ -448,6 +848,8 @@ func _automation_command(kind: StringName, payload: Dictionary) -> Dictionary:
 			error = _configure_device(payload)
 	if not error.is_empty():
 		return _fail(error)
+	if kind in [&"blueprint", &"move_facility"]:
+		state.industry.invalidate_bench()
 	return _ok([{"type": &"automation_changed", "tick": state.tick, "payload": {"kind": kind}}])
 
 
@@ -500,14 +902,27 @@ func _configure_device(p: Dictionary) -> StringName:
 			if not point is Vector2 or not point.is_finite() or not map.can_stand(point, 0.4) or not _accessible(point):
 				return &"invalid_placement"
 			device.zones[region] = {"x": point.x, "y": point.y}
+			_revoke_field_assignment(device.id)
+		"assign_region":
+			# 主动指定本地地形即派驻。旧 clear_zone/随行命令保留原意。
+			if not _manual_world() or not is_same(p.get("region"), state.level_id) or p.size() != 3:
+				return ERR_INVALID_PAYLOAD
+			device.stationed = true
+			device.zones.erase(region)
+			_revoke_field_assignment(device.id)
 		"clear_zone":
 			device.zones.erase(region)
+			_revoke_field_assignment(device.id)
 		"station":
 			# 仅影响下一次换区，不打断当前任务或清空载货。
 			device.stationed = not device.stationed
+			if not device.stationed:
+				_revoke_field_assignment(device.id)
 			return &""
 		"pause":
 			device.paused = not device.paused
+			if _field_sweeper != null:
+				_field_sweeper.pause_assignment(device.id, device.paused)
 		_:
 			return ERR_INVALID_PAYLOAD
 	_release_reservation(device.id)
@@ -563,7 +978,7 @@ func _do_upgrade(payload: Dictionary) -> Dictionary:
 func current_craft_cost(recipe_id: String) -> Dictionary:
 	var recipe: Dictionary = Rules.RECIPES.get(recipe_id, {})
 	var base: Dictionary = recipe.get("cost", {})
-	var count := state.devices.size() + _parked.size()
+	var count := state.devices.size() + _parked.size() + _sweeper_transit.count() + field_sweeper_markers().size()
 	var mult := 1.0 + Rules.CRAFT_PRICE_STEP * float(count)
 	var cost: Dictionary = {}
 	for mat_id in base.keys():
@@ -601,11 +1016,16 @@ func _do_craft(payload: Dictionary) -> Dictionary:
 	if not spawn is Vector2 or not can_place_device(spawn, payload.has("position")):
 		return _fail(&"invalid_placement")
 	var serial := 0
-	while state.devices.has("dev_%d" % serial) or _parked.has("dev_%d" % serial):
+	while state.devices.has("dev_%d" % serial) or _parked.has("dev_%d" % serial) \
+			or _sweeper_transit.contains("dev_%d" % serial) \
+			or (_field_sweeper != null and _field_sweeper._jobs.has("dev_%d" % serial)):
 		serial += 1
 	var device_id := "dev_%d" % serial
 	state.spend_materials(cost)
 	state.add_device(device_id, spawn, int(recipe["capacity"]))
+	# 只影响连续世界新造的清扫机。读档、明确随行、旧世代都沿用原本的驻留选择。
+	if recipe_id == RECIPE_SWEEPER and state.generator_version == ConfigLoader.Geography.CONTINUITY:
+		state.devices[device_id].stationed = true
 	var events: Array = [{
 		"type": EV_DEVICE_CRAFTED,
 		"tick": state.tick,
@@ -660,7 +1080,10 @@ func _do_unload(payload: Dictionary) -> Dictionary:
 	if facility.is_empty():
 		return _fail(ERR_UNKNOWN_ENTITY)
 
-	if state.robot["pos"].distance_to(facility["pos"]) > UNLOAD_RANGE:
+	if facility_id == WorldState.Water.WET:
+		if not state.water.station_access(state.robot.pos):
+			return _fail(ERR_OUT_OF_RANGE)
+	elif state.robot["pos"].distance_to(facility["pos"]) > UNLOAD_RANGE:
 		return _fail(ERR_OUT_OF_RANGE)
 
 	if state.cargo.is_empty():
@@ -694,6 +1117,8 @@ func _do_unload(payload: Dictionary) -> Dictionary:
 # ================================================================ 入口 2：advance_to
 
 func advance_to(target_tick: int) -> Array:
+	if _preview_level or has_meta(&"pending_continue") or has_meta(&"resume_lock"):
+		return []
 	# 不越过快照、电网和生境共用的可恢复步号上限。
 	target_tick = mini(target_tick, WorldState.MAX_TICK)
 	if target_tick <= state.tick:
@@ -709,10 +1134,12 @@ func advance_to(target_tick: int) -> Array:
 func _step_once() -> void:
 	state.tick += 1
 	var before: Vector2 = state.robot.pos
+	var velocity := _velocity
 	_step_move()
-	if state.robot.pos != before:
-		_cross_road(before)
-	_step_pickup()
+	# 被拒的过界不触发额外吸附。驻留、生产和已经上路的车辆仍按真实步进一次。
+	if state.robot.pos == before or _cross_road(before, velocity):
+		state.water.sync_layer(state.robot.pos)
+		_step_pickup()
 	if not _step_automation():
 		push_error("自动化调度失败 tick=%d" % state.tick)
 	_step_buffs_and_level()
@@ -720,8 +1147,25 @@ func _step_once() -> void:
 
 ## 在线和离线共用完全相同的自动系统。玩家运动/吸附在此前，玩家专属效果在此后。
 func _step_automation(first_event := 0, offline := false) -> bool:
-	_step_devices()
-	_remote.step_devices(state, _pending_events)
+	# 自动续派仅在线；离线只继续已持久化并绑定本次凭证的实际在途。
+	var held := {}
+	if not _preview_level and not offline and _field_sweeper != null:
+		_field_sweeper.pump_assignments(state.tick)
+		held = _field_sweeper.held_dock()
+	# 未访地不执行本区普通机队作业；已发现远地仍照常推进。
+	if not _outside_unvisited_center():
+		_step_devices(null, held)
+	_remote.step_devices(state, _pending_events, held)
+	if _field_busy():
+		if offline and _field_offline.is_empty():
+			return false
+		_pending_events.append_array(_field_sweeper.step_after_player())
+		var observations: Array = _field_sweeper.drain_observations()
+		if offline:
+			_field_offline.observations.append_array(observations)
+	# 本区和远区已各自步进；本步到站不能再以驻机身份走第二次。
+	if not _preview_level and _sweeper_transit.count() > 0:
+		_pending_events.append_array(_sweeper_transit.step(state.tick, state.world_size, _adopt_sweeper))
 	# 玩家已先尝试拾取；水面机每步只由全局真实航图调度一次，再采样水质。
 	if not _preview_level and not state.skimmer.step(state, _pending_events):
 		return false
@@ -768,6 +1212,7 @@ func _automation_idle_until(limit: int) -> int:
 	if limit <= now or limit > WorldState.MAX_TICK or limit - now > OfflinePolicy.MAX_SECONDS * STEPS_PER_SECOND \
 			or not _pending_events.is_empty() \
 			or not state.devices.is_empty() or not _endpoints.is_empty() or not state.pickups.is_empty() \
+			or _sweeper_transit.count() > 0 or _field_busy() \
 			or not state.logistics.depots.is_empty() or state.ports.needs_home() \
 			or not _remote.can_idle_skip(_regions):
 		return now
@@ -786,7 +1231,7 @@ func _automation_idle_until(limit: int) -> int:
 			or not state.field_station.can_idle_skip(state) \
 			or not state.skimmer.can_idle_skip(state):
 		return now
-	if not state.merchants.trade_snapshot(now).rules.is_empty():
+	if state.kelp_farm.sale_enabled() or not state.merchants.trade_snapshot(now).rules.is_empty():
 		var interval := WorldState.Merchants.AUTO_TICKS
 		return mini(limit, now + interval - now % interval)
 	return limit
@@ -813,8 +1258,11 @@ func _step_industry() -> bool:
 		if Recycling.prepare(state, f):
 			local.append(f)
 	var wet := state.water.prepare(state)
-	var remote := _remote.prepare(state, _regions, _endpoints)
+	var keep := _field_keep(_sweeper_keep(_endpoints, _sweeper_transit))
+	var remote := _remote.prepare(state, _regions, keep)
+	_production_grant = &"reserve"
 	var automatic := state.industry.production.prepare(state)
+	_production_grant = null
 	var lines := local.size() + int(wet) + remote + int(automatic)
 	# 两岸采收共查一次真实生境；独立计数，不能挤占普通线的数量上限。
 	var cutting := state.harvesters.prepare(state)
@@ -843,12 +1291,14 @@ func _step_industry() -> bool:
 		state.water.consume(state, _pending_events, work_units)
 	# 物流不受断电影响。刚入库的材料从下一次调度起可用于新批次，不能追领本步工作量。
 	state.logistics.step(state, _pending_events, state.ports.managed(state.level_id))
-	_remote.consume(state, _regions, _pending_events, work_units, _endpoints)
+	_remote.consume(state, _regions, _pending_events, work_units, keep)
 	# 普通处理场先实际出料；全局水站和实体分拣每步各由主世界调度一次。
 	if not _preview_level and not state.ports.step(state, _remote.running, _pending_events):
 		return false
 	if automatic:
+		_production_grant = work_units
 		var finished := state.industry.production.consume(state, work_units)
+		_production_grant = null
 		if not finished.is_empty():
 			_pending_events.append({"type": &"auto_finished", "tick": state.tick, "payload": finished})
 	# 断电只停加工，不截断独立货线上的在途树脂。
@@ -865,52 +1315,85 @@ func _step_industry() -> bool:
 
 
 func _can_drive(point: Vector2, radius: float) -> bool:
-	var road := Roads.crossing(state.water.roads, point, radius, state.water.equipment > 0)
+	if ConfigLoader.is_global(state.generator_version):
+		# 试走保留原锚点，用全局地表按轴滑动；切换时另以新归属严格校验落点。
+		return state.water.can_drive(map, point, radius, true)
+	var afloat := state.water.equipment > 0
+	var road := Roads.crossing(state.water.roads, point, radius, afloat)
 	if road.is_empty():
 		return state.water.can_stand(map, point, radius, true)
-	if road.target > unlocked_level:
-		state.water.hint = "%02d 区未开放 · 先清理并过闸" % road.target
+	return Roads.landing(road, point, radius, afloat).is_finite()
+
+
+## 仅处理已通过机身碰撞的本步位置；两代地理绝不混用坐标。
+func _crossing_at(pos: Vector2) -> Dictionary:
+	if ConfigLoader.is_global(state.generator_version):
+		if state.water.geo == null:
+			return {}
+		return state.water.geo.locate(state.level_id, pos)
+	var afloat := state.water.equipment > 0
+	var road := Roads.crossing(state.water.roads, pos, state.robot.radius, afloat)
+	if road.is_empty():
+		return {"id": state.level_id, "position": pos}
+	var landing := Roads.landing(road, pos, state.robot.radius, afloat)
+	return {"id": road.target, "position": landing} if landing.is_finite() else {}
+
+
+## 所属荒野不是到访。预览没有授权，已有许可也不会因为路过重复发事件。
+func _arrive() -> bool:
+	if _preview_level or state.visited.has(state.level_id):
 		return false
-	var limit: int = road.base + state.capacity_effective() - state.base_capacity
-	if state.used_capacity() > limit:
-		state.water.hint = "邻区限载 %d · 请先卸货" % limit
+	if ConfigLoader.is_global(state.generator_version) \
+			and (state.water.geo == null or not state.water.geo.in_center(state.level_id, state.robot.pos)):
 		return false
-	for id in WorldState.Water.GOODS:
-		if state.cargo.has(id):
-			state.water.hint = "水域专属件请先送回水域站"
-			return false
+	state.visited[state.level_id] = true
+	_waypoints[state.level_id] = true
 	return true
 
 
-func _cross_road(before: Vector2) -> void:
-	var road := Roads.crossing(state.water.roads, state.robot.pos, state.robot.radius, state.water.equipment > 0)
-	if road.is_empty():
-		return
+## 冰面来自原生雪岭的干地配置，既不延伸到浮航/浅滩，也不把整个属地荒野视作冰面。
+func _on_ice(pos: Vector2) -> bool:
+	if not _slippery or state.water.terrain(Vector2i(pos.floor())) != WorldState.Water.LAND:
+		return false
+	return not ConfigLoader.is_global(state.generator_version) \
+			or (state.water.geo != null and state.water.geo.in_center(state.level_id, pos))
+
+
+func _cross_road(before: Vector2, old_velocity: Vector2) -> bool:
+	var proposed: Vector2 = state.robot.pos
+	var where := _crossing_at(proposed)
 	var from := state.level_id
-	var landing: Vector2 = state.robot.pos - Vector2(road.dir) * Roads.SIZE
-	# 向西或向北刚刚越线时，浮点舍入可能将落点写成无效的 64.0。
-	landing = landing.clamp(Vector2.ZERO, Vector2.ONE * (Roads.SIZE - 0.00001))
+	if where.get("id") == from:
+		if not _on_ice(proposed):
+			_velocity = Vector2.ZERO
+		if _arrive():
+			_pending_events.append({"type": &"center_visited", "tick": state.tick, "payload": {"level_id": from}})
+		return true
 	var direction := _move_input
 	var velocity := _velocity
-	var timer := _buff_timer
-	var cfg := ConfigLoader.load_level_config(road.target - 1, state.world_seed)
-	var result := _change_level(cfg, false, landing)
-	if not result.ok:
+	var known := state.visited.has(where.get("id"))
+	# INF 是快移入口的哨兵。缺页或不合法的接边决不能降级成快移。
+	if where.is_empty() or not where.position.is_finite() or not _enter_level(where.id, false, where.position).ok:
 		state.robot.pos = before
-		state.water.hint = "邻区载入失败"
-		return
+		_velocity = old_velocity
+		state.water.hint = "无法进入邻地 · 请检查岸线和落点"
+		return false
 	_move_input = direction
-	_velocity = velocity if velocity != Vector2.ZERO else direction * ROBOT_SPEED
-	_buff_timer = timer
+	_velocity = velocity if _on_ice(state.robot.pos) else Vector2.ZERO
 	_pending_events.append({"type": &"road_crossed", "tick": state.tick,
-		"payload": {"from": from, "level_id": state.level_id, "carried": state.used_capacity()}})
+		"payload": {"from": from, "level_id": state.level_id, "carried": state.used_capacity(),
+			"local_shift": state.robot.pos - proposed}})
+	if not known and state.visited.has(state.level_id):
+		_pending_events.append({"type": &"center_visited", "tick": state.tick, "payload": {"level_id": state.level_id}})
+	return true
 
 
 func _step_move() -> void:
 	state.water.hint = ""
-	if _slippery:
+	if _on_ice(state.robot.pos):
 		_step_move_slippery()
 		return
+	_velocity = Vector2.ZERO
 	if _move_input == Vector2.ZERO:
 		return
 	var speed := ROBOT_SPEED * state.buff_mult("speed") * _speed_upgrade_mult()
@@ -926,6 +1409,8 @@ func _step_move() -> void:
 	if _can_drive(next_y, radius):
 		pos = next_y
 
+	# 过缝前在原坐标系内计速。仅实际通过的轴能把本步速度带入冰面。
+	_velocity = (pos - Vector2(state.robot.pos)) * float(STEPS_PER_SECOND)
 	state.robot["pos"] = pos
 
 
@@ -963,13 +1448,18 @@ func _step_move_slippery() -> void:
 	state.robot["pos"] = pos
 
 
+func _pickup_radius() -> float:
+	return PICKUP_RADIUS * state.buff_mult("radius") * _magnet_upgrade_mult()
+
+
 func _step_pickup() -> void:
 	var pos: Vector2 = state.robot["pos"]
-	var radius := PICKUP_RADIUS * state.buff_mult("radius") * _magnet_upgrade_mult()
-	state.water.collect(state, radius, _pending_events)
+	var radius := _pickup_radius()
+	if not _outside_unvisited_center():
+		state.water.collect(state, radius, _pending_events)
 	if state.water.form(pos) != WorldState.Water.LAND:
 		return
-	var candidates := state.query_wastes_near(pos, radius)
+	var candidates := state.player_wastes_near(pos, radius)
 	if candidates.is_empty():
 		return
 
@@ -977,32 +1467,641 @@ func _step_pickup() -> void:
 	# 而不是一件一件消失。顺序按距离 → id 稳定排列。
 	for row in candidates:
 		var waste_id: String = row["id"]
-		var waste: Dictionary = state.get_waste(waste_id)
-		if waste.is_empty():
-			continue
-		var item_id := str(waste["item_id"])
+		var field: bool = row.has("field_item")
+		var item_id: String
+		if field:
+			item_id = row.field_item
+		else:
+			var waste: Dictionary = state.get_waste(waste_id)
+			if waste.is_empty():
+				continue
+			item_id = str(waste.item_id)
 		var unit := state.unit_of(item_id)
-		# 容量不足时跳过整件，不拆分，移动不受影响
-		if state.remaining_capacity() < unit:
+		# 容量不足时跳过整件，不拆分，移动不受影响。
+		if unit < 1 or state.remaining_capacity() < unit:
 			continue
-		if not state.take_one_waste(waste_id):
+		var payload := {"waste_id": waste_id, "item_id": item_id, "quantity": 1, "position": row.pos}
+		if field:
+			# 只允许由 player_wastes_near 核验过归属、原生位置和可达性的野外件。
+			# 驻机与随行机只读经营中心原生表；不能把渲染副本再投进机器预约账。
+			if state.field_taken.has(waste_id) or state.has_waste(waste_id):
+				continue
+			state.field_taken[waste_id] = true
+			payload["field"] = true
+			payload["level_id"] = state.level_id
+		elif not state.take_one_waste(waste_id):
 			continue
 		state.add_cargo(item_id, 1)
-		_pending_events.append({
-			"type": EV_WASTE_COLLECTED,
-			"tick": state.tick,
-			"payload": {
-				"waste_id": waste_id,
-				"item_id": item_id,
-				"quantity": 1,
-				"position": waste["pos"],
-			},
-		})
+		_pending_events.append({"type": EV_WASTE_COLLECTED, "tick": state.tick, "payload": payload})
 
 
-## 自动清扫机：找最近的垃圾 → 采满 → 回处理场交料。
+## 自动清扫机按编号领任务，返航时可选本区集运站。
 ## 这是玩家第一件"替我干活"的东西，也是循环闭合的关键。
-func _step_devices() -> void:
+## 只允许普通存档命名空间或独立测试槽；升级仍需当前槽玩家确认。
+func _field_stage_available() -> bool:
+	return (RELEASE_FIELD_SWEEP and SaveManager.directory == "user://") or SaveManager.is_test_directory()
+
+
+func _field_context(candidate: Simulation) -> bool:
+	return candidate == self and not _preview_level and state != null \
+		and state.generator_version == ConfigLoader.Geography.CONTINUITY and state.water.geo != null
+
+
+func _field_controller():
+	if _field_sweeper == null:
+		var script := load("res://systems/world/field_sweeper_controller.gd") as GDScript
+		if script == null:
+			return null
+		_field_sweeper = script.new()
+		_field_sweeper._bind_authority(_field_context)
+		if not _field_sweeper.attach(self):
+			_field_sweeper = null
+	return _field_sweeper
+
+
+func _field_query_allowed() -> bool:
+	return _field_stage_available() and _manual_world() and SaveManager.owns_active_session(self) \
+		and not _outside_unvisited_center() and state.generator_version == ConfigLoader.Geography.CONTINUITY
+
+
+func _field_view(phase: StringName) -> Dictionary:
+	return {"phase": phase, "region": state.level_id, "route": PackedVector2Array(), "payload": {}}
+
+
+func begin_field_sweep_quote(device_id: String) -> Dictionary:
+	return _begin_field_sweep_device_quote(device_id, "")
+
+
+func field_envelope_version() -> int:
+	return _field_protocol if _storage_schema == FIELD_SCHEMA else 0
+
+
+## 只给明确同意 v45 的跨区整片作业。原有地图派送仍不隐式启用野外规则。
+func begin_field_sweep_region_quote(device_id: String, target_id: int) -> Dictionary:
+	cancel_field_sweep_quote()
+	if not _field_query_allowed() or field_envelope_version() == 2:
+		return _field_view(&"disabled")
+	if target_id == state.level_id:
+		return begin_field_sweep_quote(device_id)
+	if _field_controller() == null or not _field_sweeper.assignment_room(device_id):
+		return _field_view(&"unavailable")
+	if target_id < 1 or target_id > SweeperTransit.DISTRICTS:
+		return _field_view(&"invalid")
+	var route := _begin_sweeper_quote(device_id, Vector2i.ZERO, target_id, true)
+	_field_cross = {"id": device_id, "target": target_id, "serial": _sweeper_serial}
+	return _field_cross_view(route)
+
+
+func _field_cross_view(raw: Dictionary) -> Dictionary:
+	var view := raw.duplicate(true)
+	view["cross_region"] = true
+	view["docking"] = false
+	view["region"] = _field_cross.target
+	if view.phase == &"ready":
+		if _sweeper_quote.is_empty() or _field_destination_station(_sweeper_quote.target, _sweeper_quote.base).is_empty():
+			view.phase = &"unavailable"
+			view["detail"] = &"destination_unavailable"
+			view.payload = {}
+			view.route = PackedVector2Array()
+			view.erase("confirm_by")
+			cancel_field_sweep_quote()
+		else:
+			_field_cross["payload"] = view.payload.duplicate()
+	elif view.phase != &"pending":
+		cancel_field_sweep_quote()
+	return view
+
+
+func _field_destination_station(target: int, expected: Vector2) -> String:
+	if not state.visited.has(target) or _facility_position(target, true) != expected:
+		return ""
+	var key := str(target)
+	var live: WorldState = _remote.running.get(key)
+	if live != null:
+		return live.facilities.keys()[0] if live.facilities.size() == 1 else ""
+	var sites: Array = _regions.get(key, {}).get("facilities", [])
+	return sites[0].get("id", "") if sites.size() == 1 else ""
+
+
+func _field_commit_authorized() -> bool:
+	var storage := load("res://systems/progress/save_manager.gd") as GDScript
+	return _field_query_allowed() and storage.has_method("committing_field_sweep") \
+		and is_same(storage.call("committing_field_sweep", self), true)
+
+
+func _submit_cross_field(payload: Dictionary) -> Dictionary:
+	if _field_cross.is_empty() or field_envelope_version() == 2 or not _sweeper_quote_current() \
+			or _sweeper_serial != _field_cross.serial or payload != _field_cross.get("payload", {}):
+		return _fail(&"quote_changed")
+	var quote := _sweeper_quote
+	if not quote.whole_region or quote.target != _field_cross.target \
+			or quote.device_id != _field_cross.id or not _field_sweeper.assignment_room(quote.device_id):
+		return _fail(&"quote_changed")
+	var site := _field_destination_station(quote.target, quote.base)
+	if site.is_empty():
+		return _fail(&"destination_unavailable")
+	var result := _submit_sweeper_dispatch(payload, true)
+	if not result.ok:
+		return result
+	_field_cross = {}
+	if not _field_sweeper.grant_cross_assignment(quote.device_id, quote.target, site, payload.quote_id):
+		return _fail(&"assignment_changed")
+	_storage_schema = FIELD_SCHEMA
+	_field_protocol = FIELD_PROTOCOL
+	_remote.set_storage_schema(_storage_schema)
+	result.data = {"field_cross": true, "destination": quote.target,
+		"station": site, "device_id": quote.device_id}
+	return result
+
+
+func _begin_field_sweep_device_quote(device_id: String, native_id: String) -> Dictionary:
+	cancel_field_sweep_quote()
+	if not _field_query_allowed():
+		return _field_view(&"disabled")
+	if _field_controller() == null or state.facilities.size() != 1:
+		return _field_view(&"unavailable")
+	if not _field_sweeper.assignment_room(device_id) or not _field_sweeper._ready_device(device_id, _first_facility(), true):
+		return _field_view(&"busy")
+	var cursor = state.water.geo.field_cursor(state.level_id) if native_id.is_empty() else null
+	if cursor == null and native_id.is_empty():
+		return _field_view(&"unavailable")
+	_field_ask = {"id": device_id, "cursor": cursor, "pending": "",
+		"candidates": [] if native_id.is_empty() else [native_id], "slices": 0,
+		"deadline": Time.get_ticks_usec() + FIELD_QUOTE_USEC}
+	return _field_view(&"pending")
+
+
+func cancel_field_sweep_quote() -> void:
+	if not _field_cross.is_empty():
+		_field_cross = {}
+		cancel_sweeper_quote()
+	if not _field_ask.is_empty() and _field_sweeper != null:
+		_field_sweeper.cancel(_field_ask.id)
+	_field_ask = {}
+
+
+func _finish_field_preview(phase: StringName) -> Dictionary:
+	cancel_field_sweep_quote()
+	return _field_view(phase)
+
+
+func pump_field_sweep_quote() -> Dictionary:
+	if not _field_cross.is_empty():
+		if not _field_query_allowed() or field_envelope_version() == 2 or _sweeper_serial != _field_cross.serial:
+			return _finish_field_preview(&"stale")
+		return _field_cross_view(pump_sweeper_quote())
+	if not _field_query_allowed() or _field_ask.is_empty():
+		return _finish_field_preview(&"stale")
+	var ask := _field_ask
+	var now := Time.get_ticks_usec()
+	if now >= int(ask.get("confirm_by", ask.deadline)):
+		return _finish_field_preview(&"budget")
+	if ask.has("view"):
+		return ask.view.duplicate(true)
+	if ask.slices >= 360:
+		return _finish_field_preview(&"budget")
+	ask.slices += 1
+	if ask.cursor != null:
+		var catalog: Dictionary = ask.cursor.pump(state.water.geo, state.field_taken)
+		if catalog.status == &"pending":
+			return _field_view(&"pending")
+		if catalog.status != &"remaining":
+			return _finish_field_preview(&"no_work" if catalog.status == &"complete" else &"unavailable")
+		# 同一半开地名内先试靠真实接收站最近的件。和目录原顺序解耦但稳定。
+		var at: Vector2i = state.water.geo.absolute(state.level_id, Vector2i(_first_facility().pos.floor()))
+		ask.candidates = _field_sweeper.ordered_near(catalog.ids, at).slice(0, 4)
+		ask.cursor = null
+		return _field_view(&"pending")
+	if ask.pending.is_empty():
+		if ask.candidates.is_empty():
+			return _finish_field_preview(&"budget")
+		ask.pending = ask.candidates.pop_front()
+		if _field_sweeper.begin_quote(ask.id, ask.pending, true).get("phase") != &"pending":
+			ask.pending = ""
+		return _field_view(&"pending")
+	_field_sweeper.pump_quote(_field_sweeper.frame + 1)
+	var view: Dictionary = _field_sweeper.inspect(ask.id)
+	if view.get("phase") == &"ready":
+		var result := _field_view(&"ready")
+		ask.confirm_by = now + SWEEPER_CONFIRM_USEC
+		result.confirm_by = ask.confirm_by
+		result["docking"] = view.docking
+		result.payload = {"quote_id": view.token}
+		for p: Vector2i in _field_sweeper._quotes[ask.id].proof.outbound:
+			result.route.append(Vector2(p) + Vector2.ONE * 0.5)
+		ask.view = result
+		return result.duplicate(true)
+	if view.get("phase") != &"pending":
+		_field_sweeper.cancel(ask.id)
+		ask.pending = ""
+	return _field_view(&"pending")
+
+
+func _submit_field_sweep(payload: Dictionary) -> Dictionary:
+	if not _field_commit_authorized():
+		return _fail(ERR_INVALID_COMMAND)
+	if not _field_cross.is_empty():
+		return _submit_cross_field(payload)
+	if _field_ask.is_empty() or not _field_ask.has("view") or Time.get_ticks_usec() >= _field_ask.confirm_by \
+			or payload != _field_ask.view.payload or not _field_sweeper.confirm_assignment(_field_ask.id, payload.quote_id):
+		return _fail(&"quote_changed")
+	var id: String = _field_ask.id
+	var departure := not is_same(_field_ask.view.get("docking"), true)
+	_field_ask = {}
+	if _storage_schema < FIELD_SCHEMA:
+		_field_protocol = FIELD_PROTOCOL
+	_storage_schema = FIELD_SCHEMA
+	_remote.set_storage_schema(_storage_schema)
+	return _ok([{"type": &"field_sweeper_departed" if departure else &"field_sweeper_assigned", "tick": state.tick,
+		"payload": {"device_id": id, "level_id": state.level_id}}])
+
+
+func _field_keep(keep: Array) -> Array:
+	if _field_sweeper == null:
+		return keep
+	var keys := keep.duplicate()
+	for home in _field_sweeper.needed():
+		if home not in keys:
+			keys.append(home)
+	return keys
+
+
+func _revoke_field_assignment(id: String) -> void:
+	if _field_sweeper != null:
+		_field_sweeper.revoke_assignment(id)
+
+
+func _field_busy() -> bool:
+	return _field_sweeper != null and _field_sweeper.boundary_blocked()
+
+
+func cancel_field_sweeper_at_boundary(device_id: String) -> bool:
+	return _field_query_allowed() and _field_sweeper != null and _field_sweeper.pause_assignment(device_id, true)
+
+
+func field_sweeper_markers() -> Array:
+	return _field_sweeper.markers() if _field_sweeper != null and not _preview_level else []
+
+
+func _field_assignment_here() -> bool:
+	return _field_sweeper != null and not _preview_level and _field_sweeper.has_assignment_home(state.level_id)
+
+
+func _field_area_cleared() -> bool:
+	if _field_sweeper == null or _preview_level:
+		return false
+	return _field_sweeper.assignment_status().any(func(row):
+		return row.home == state.level_id and row.status == &"complete")
+
+
+func _reset_field_runtime() -> void:
+	_field_sweeper = null
+	_field_ask = {}
+	_field_cross = {}
+	_field_offline = {}
+	_field_protocol = 0
+	if has_meta(&"field_sweeper_controller"):
+		remove_meta(&"field_sweeper_controller")
+
+
+func _clear_offline_field_evidence() -> void:
+	_field_offline = {}
+
+
+func _bind_offline_field_evidence(scope: Dictionary) -> bool:
+	if _storage_schema != FIELD_SCHEMA or not has_meta(&"pending_continue") or not _field_offline.is_empty() \
+			or scope.get("candidate") != get_instance_id() or scope.get("world") != state.get_instance_id() \
+			or scope.get("source_tick") != state.tick or not scope.get("target_tick") is int:
+		return false
+	var allowed := {}
+	if _field_sweeper != null:
+		for row: Dictionary in _field_sweeper.snapshot_rows():
+			allowed[row.device] = row
+	_field_offline = {"scope": scope.duplicate(true), "jobs": allowed, "observations": []}
+	return true
+
+
+func _field_returned_home(home: int, device: String) -> bool:
+	if home == state.level_id:
+		return state.devices.has(device)
+	var remote: WorldState = _remote.running.get(str(home))
+	if remote != null:
+		return remote.devices.has(device)
+	var frozen: Dictionary = _regions.get(str(home), {})
+	return frozen.get("residents", []).any(func(row): return row.id == device)
+
+
+func _checked_offline_field_delta(scope: Dictionary) -> Variant:
+	if _field_offline.is_empty() or _field_offline.scope != scope or scope.world != state.get_instance_id() \
+			or scope.candidate != get_instance_id() or scope.target_tick != state.tick:
+		return null
+	var picked := {}
+	var unloaded := {}
+	for note: Dictionary in _field_offline.observations:
+		var job: Dictionary = _field_offline.jobs.get(note.device, {})
+		if job.is_empty() or note.job != job.id or note.field != job.field or note.route_id != job.route_id \
+				or note.home != job.home or note.station != job.station or note.item != job.item \
+				or note.unit != job.unit or note.owners != ["field"] or note.tick <= scope.source_tick \
+				or note.tick > scope.target_tick:
+			return null
+		match note.type:
+			"claim":
+				if picked.has(job.field) or job.used > 0 or note.phase != "pickup" or not note.pickup_committed \
+						or not note.before.is_empty() or note.after != {job.item: 1} \
+						or note.used_before != 0 or note.used_after != job.unit \
+						or note.position != Vector2(job.cell[0] + 0.5, job.cell[1] + 0.5):
+					return null
+				picked[job.field] = true
+			"unload":
+				if unloaded.has(note.device) or (job.used == 0 and not picked.has(job.field)) \
+						or note.phase != "unload" or not note.transfer_committed \
+						or note.before != {job.item: 1} or not note.after.is_empty() \
+						or note.used_before != job.unit or note.used_after != 0 \
+						or note.station_after != note.station_before + 1 \
+						or note.position != Vector2(job.station_world[0], job.station_world[1]):
+					return null
+				unloaded[note.device] = true
+			_:
+				return null
+	var active := {}
+	if _field_sweeper != null:
+		for actual: Dictionary in _field_sweeper.snapshot_rows():
+			active[actual.device] = actual
+	for id in _field_offline.jobs:
+		var original: Dictionary = _field_offline.jobs[id]
+		var loaded: bool = original.used > 0 or picked.has(original.field)
+		if active.has(id):
+			var current: Dictionary = active[id]
+			if state.devices.has(id) or current.id != original.id or current.route_id != original.route_id \
+					or current.used != (original.unit if loaded and not unloaded.has(id) else 0):
+				return null
+		elif not _field_returned_home(original.home, id) or (loaded and not unloaded.has(id)):
+			return null
+	var result := picked.keys()
+	result.sort()
+	return result
+
+
+func _sweeper_preview(phase: StringName, radius := 0.0, detail := &"") -> Dictionary:
+	return {"phase": phase, "radius": radius, "detail": detail,
+		"route": PackedVector2Array(), "payload": {}}
+
+
+func cancel_sweeper_quote() -> void:
+	_sweeper_serial += 1
+	_sweeper_quote = {}
+	if _sweeper_search != null:
+		_sweeper_search.cancel()
+		_sweeper_search = null
+	# 已发起的原生图计算只回收、不阻塞，也不会因反复点图而累积。
+	if _sweeper_center_job != null and _sweeper_center_job.done:
+		_sweeper_center_job = null
+
+
+func _sweeper_device_ready(device: Dictionary) -> bool:
+	return not device.is_empty() and device.cargo.is_empty() and device.cargo_used == 0 \
+		and (device.paused or device.mode == "idle") and map.can_stand(device.pos, SweeperTransit.RADIUS)
+
+
+func _sweeper_stamp(device: Dictionary) -> String:
+	return JSON.stringify([device.id, device.pos.x, device.pos.y, device.grade, device.capacity,
+		device.paused, device.stationed, device.mode, device.target_id, device.work, device.zones], "", true, true)
+
+
+## 新派工只接收命名地形 ID。点击位置不决定落点或工作半径。
+func begin_sweeper_region_quote(device_id: String, target_id: int) -> Dictionary:
+	if target_id < 1 or target_id > SweeperTransit.DISTRICTS:
+		cancel_sweeper_quote()
+		return _sweeper_preview(&"invalid")
+	return _begin_sweeper_quote(device_id, Vector2i.ZERO, target_id)
+
+
+## 兼容原有按世界格询价；从旧版在途记录抵达仍使用原本的格心和半径。
+func begin_sweeper_quote(device_id: String, target_world: Vector2i) -> Dictionary:
+	return _begin_sweeper_quote(device_id, target_world, 0)
+
+
+func _begin_sweeper_quote(device_id: String, target_world: Vector2i, region_id: int, relay := false) -> Dictionary:
+	cancel_sweeper_quote()
+	if _preview_level or not _manual_world() or _outside_unvisited_center() \
+			or state.generator_version != ConfigLoader.Geography.CONTINUITY:
+		return _sweeper_preview(&"invalid")
+	var geo := state.water.geo
+	if geo == null or target_world.x < 0 or target_world.x >= state.world_size.x \
+			or target_world.y < 0 or target_world.y >= state.world_size.y:
+		return _sweeper_preview(&"invalid")
+	var device := state.get_device(device_id)
+	if not _sweeper_device_ready(device):
+		return _sweeper_preview(&"busy")
+	var whole := region_id != 0
+	var radius := 0.0 if whole else float(Auto.RANGES[device.grade])
+	var target := region_id if whole else geo.owner(target_world)
+	if not state.visited.has(target):
+		return _sweeper_preview(&"unvisited", radius)
+	var base := _facility_position(target, true)
+	if not base.is_finite():
+		return _sweeper_preview(&"unavailable", radius)
+	if whole:
+		# 到已勘察处理站所在格心。干路脚印、全程寻路和站点连通性仍按原流程校验。
+		target_world = geo.absolute(target, Vector2i(base.floor()))
+		if geo.owner(target_world) != target:
+			return _sweeper_preview(&"unavailable", radius)
+	var point := Vector2(geo.relative(target, target_world)) + Vector2.ONE * 0.5
+	if target == state.level_id:
+		if not state.sweeper_target(map, point):
+			return _sweeper_preview(&"invalid", radius)
+		var same := _sweeper_preview(&"local_ready", radius)
+		same["position"] = point
+		return same
+	if not Rect2(0, 0, map.width, map.height).has_point(point) or not _regions.has(str(target)):
+		return _sweeper_preview(&"invalid", radius)
+	if _sweeper_transit.count() >= SweeperTransit.MAX_TRIPS:
+		return _sweeper_preview(&"busy", radius, &"fleet_limit")
+	_sweeper_search = SweeperRelay.new() if relay else SweeperRoute.new()
+	var phase := _sweeper_search.begin(geo, state.level_id, device.pos, target, point)
+	if phase != &"pending":
+		cancel_sweeper_quote()
+		return _sweeper_preview(&"invalid", radius, phase)
+	_sweeper_quote = {"device_id": device_id, "source": state.level_id, "target": target,
+		"point": point, "world_point": target_world, "base": base, "radius": radius, "paused": device.paused,
+		"whole_region": whole,
+		"stamp": _sweeper_stamp(device), "generation": get_meta(&"save_generation", 0),
+		"state_id": state.get_instance_id(), "geo_id": geo.get_instance_id(),
+		"deadline": Time.get_ticks_usec() + SWEEPER_QUOTE_USEC}
+	return _sweeper_preview(&"pending", radius)
+
+
+func _sweeper_quote_current() -> bool:
+	if _sweeper_quote.is_empty() or _preview_level or not _manual_world() or _outside_unvisited_center():
+		return false
+	var quote := _sweeper_quote
+	if quote.has("confirm_by") and Time.get_ticks_usec() >= int(quote.confirm_by):
+		return false
+	var device := state.get_device(quote.device_id)
+	return _sweeper_device_ready(device) and _sweeper_stamp(device) == quote.stamp \
+		and state.level_id == quote.source and state.get_instance_id() == quote.state_id \
+		and get_meta(&"save_generation", 0) == quote.generation and state.water.geo != null \
+		and state.water.geo.get_instance_id() == quote.geo_id and state.visited.has(quote.target) \
+		and _regions.has(str(quote.target)) and _facility_position(quote.target, true) == quote.base
+
+
+func _sweeper_center(id: int) -> StringName:
+	var geo := state.water.geo
+	if geo._has_center_config(id, false):
+		return &"ready"
+	if _sweeper_center_job != null:
+		if not _sweeper_center_job.done:
+			return &"pending"
+		var done := _sweeper_center_job
+		_sweeper_center_job = null
+		if done.token == _sweeper_serial and done.target == id:
+			# 本帧只绑定一份 64² 静态地形；寻路预算从下一帧继续计。
+			if done.value.is_empty() or not geo._prepare_center(id, done.value, false):
+				return &"unavailable"
+			return &"pending"
+	var request := ConfigLoader._arrival_request(id, state.world_seed, _arrivals._inputs)
+	if request.is_empty():
+		return &"unavailable"
+	_sweeper_center_job = ArrivalCache.Calculation.new()
+	_sweeper_center_job.begin(_sweeper_serial, id, false, request)
+	return &"pending"
+
+
+func _sweeper_quote_finish(phase: StringName, radius: float, detail := &"") -> Dictionary:
+	cancel_sweeper_quote()
+	return _sweeper_preview(phase, radius, detail)
+
+
+func pump_sweeper_quote() -> Dictionary:
+	var radius := float(_sweeper_quote.get("radius", 0.0))
+	if not _sweeper_quote_current():
+		return _sweeper_quote_finish(&"stale", radius)
+	var quote := _sweeper_quote
+	if quote.has("view"):
+		return quote.view.duplicate(true)
+	if Time.get_ticks_usec() >= quote.deadline:
+		return _sweeper_quote_finish(&"budget", radius)
+	if not quote.has("route"):
+		if _sweeper_search == null:
+			return _sweeper_quote_finish(&"stale", radius)
+		var phase := _sweeper_search.pump()
+		if phase == &"pending":
+			var wanted := _sweeper_search.required_center()
+			if wanted > 0 and _sweeper_center(wanted) == &"unavailable":
+				if _sweeper_search is SweeperRelay and _sweeper_search.abandon_relay():
+					return _sweeper_preview(&"pending", radius)
+				return _sweeper_quote_finish(&"unavailable", radius)
+			return _sweeper_preview(&"pending", radius)
+		if phase != &"ready":
+			return _sweeper_quote_finish(&"no_route" if phase == &"blocked" else phase, radius)
+		var route := _sweeper_search.take_result()
+		_sweeper_search = null
+		if route.is_empty() or route.get("to_id") != quote.target or route.get("to_local") != quote.point \
+				or not route.get("cells") is PackedVector2Array or route.cells.is_empty() \
+				or Vector2i(route.cells[route.cells.size() - 1]) != quote.world_point:
+			return _sweeper_quote_finish(&"unavailable", radius)
+		if quote.whole_region:
+			route["whole_region"] = true
+		quote["route"] = route
+		# 同一帧不叠加 A*、终点底图装配和本地洪泛。
+		return _sweeper_preview(&"pending", radius)
+	var center := _sweeper_center(quote.target)
+	if center == &"pending":
+		return _sweeper_preview(&"pending", radius)
+	if center != &"ready":
+		return _sweeper_quote_finish(&"unavailable", radius)
+	var cfg := state.water.geo.center_config(quote.target, false)
+	if cfg.is_empty():
+		return _sweeper_quote_finish(&"unavailable", radius)
+	var terrain := TestMap.new()
+	terrain.setup(cfg.map_width, cfg.map_height, cfg.blocked_cells)
+	if not terrain.can_stand(quote.point, SweeperTransit.RADIUS) \
+			or not terrain.reachable_from(Vector2i(quote.base.floor())).has(Vector2i(quote.point.floor())):
+		return _sweeper_quote_finish(&"invalid", radius)
+	var wire := PackedVector2Array()
+	for cell: Vector2 in quote.route.cells:
+		wire.append(cell + Vector2.ONE * 0.5)
+	var token := JSON.stringify([get_instance_id(), _sweeper_serial, quote.state_id, quote.geo_id,
+		quote.generation, quote.stamp, quote.target, quote.world_point.x, quote.world_point.y], "", true, true).sha256_text()
+	var view := _sweeper_preview(&"ready", radius, &"paused" if quote.paused else &"")
+	view["route"] = wire
+	view["payload"] = {"quote_id": token}
+	view["paused"] = quote.paused
+	quote["confirm_by"] = Time.get_ticks_usec() + SWEEPER_CONFIRM_USEC
+	view["confirm_by"] = quote.confirm_by
+	quote["view"] = view
+	return view.duplicate(true)
+
+
+func _submit_sweeper_dispatch(payload: Dictionary, cross_field := false) -> Dictionary:
+	# 普通派工不借用野外存档授权；显式跨区整片作业走自己的事务。
+	if not (_field_commit_authorized() if cross_field else SaveManager.committing_sweeper_dispatch(self)):
+		return _fail(ERR_INVALID_COMMAND)
+	if payload.size() != 1 or not payload.get("quote_id") is String or not _sweeper_quote_current() \
+			or payload != _sweeper_quote.get("view", {}).get("payload", {}):
+		return _fail(&"quote_changed")
+	var quote := _sweeper_quote
+	var key := str(quote.target)
+	if _sweeper_transit.count() >= SweeperTransit.MAX_TRIPS or not _remote.ensure(key, _regions):
+		return _fail(&"destination_unavailable")
+	var device := state.get_device(quote.device_id)
+	if not _sweeper_transit.add(device, quote.route, state.world_size):
+		return _fail(&"quote_changed")
+	# 世界、几何、站址、保留资源和身份核验完毕才移交源区域设备。
+	_revoke_field_assignment(device.id)
+	_release_reservation(device.id)
+	state.devices.erase(device.id)
+	_parked.erase(device.id)
+	_storage_schema = maxi(_storage_schema, SweeperTransit.SCHEMA)
+	_remote.set_storage_schema(_storage_schema)
+	cancel_sweeper_quote()
+	return _ok([{"type": &"sweeper_dispatched", "tick": state.tick,
+		"payload": {"device_id": device.id, "source": quote.source, "level_id": quote.target}}])
+
+
+func _adopt_sweeper(row: Dictionary) -> bool:
+	var key := str(row.target)
+	if row.target == state.level_id:
+		if not state.adopt_sweeper(row, map):
+			return false
+		_parked.erase(row.id)
+		return true
+	if not _remote.ensure(key, _regions) or not _remote.adopt_sweeper(state, row):
+		return false
+	_parked[row.id] = true
+	return true
+
+
+## 只报告当前处理站作业区，不把野外原生件、邻地或未勘察预览计作已清。
+func _sweeper_area_cleared() -> bool:
+	if _preview_level or not state.visited.has(state.level_id) or not state.wastes.is_empty() \
+			or state.devices.is_empty() or state.facilities.is_empty():
+		return false
+	var home: Vector2 = _first_facility().pos
+	for device: Dictionary in state.devices.values():
+		if device.mode != "idle" or device.cargo_used != 0 or not device.cargo.is_empty() \
+				or device.pos.distance_to(home) > Rules.DEVICE_DEPOSIT_RANGE * 1.5:
+			return false
+	return true
+
+
+func _sweeper_workshop_phase(device: Dictionary, to_field: bool) -> StringName:
+	match device.mode:
+		"collect":
+			return &"pickup" if device.work > 0 else (&"moving" if not device.target_id.is_empty() else &"searching")
+		"return":
+			if not to_field and device.cargo_used > 0:
+				var facility := _first_facility()
+				if not facility.is_empty() and device.pos.distance_to(facility.pos) <= Rules.DEVICE_DEPOSIT_RANGE and map.clear_segment(device.pos, facility.pos):
+					var left: int = facility.input_limit - state.facility_input_used(facility)
+					if not device.cargo.is_empty() and device.cargo.keys().all(func(id): return state.unit_of(id) > left):
+						return &"blocked"
+			return &"returning"
+		_:
+			return &"idle" if device.paused else &"searching"
+
+
+func _step_devices(active: WorldState = null, held_dock: Dictionary = {}) -> void:
 	if state.devices.is_empty():
 		return
 	var ids: Array = state.devices.keys()
@@ -1010,7 +2109,19 @@ func _step_devices() -> void:
 	for device_id in ids:
 		if not state.devices.has(device_id):
 			continue
-		_tick_device(state.devices[device_id])
+		var device: Dictionary = state.devices[device_id]
+		if held_dock.has(device_id):
+			var base: Vector2 = _first_facility().pos
+			if device.pos != base:
+				device.mode = "return"
+				_move_via_path(device, base, "@home", Auto.SPEED[device.grade])
+			if device.pos == base:
+				device.mode = "idle"
+				if device.path_target == "@home":
+					device.path = []
+					device.path_target = ""
+			continue
+		_tick_device(device, state if active == null else active)
 
 
 ## 找某个位置附近、装得下的最近一件垃圾。
@@ -1158,7 +2269,49 @@ func _pick_target(device: Dictionary, capacity_left: int, base: Vector2, pos: Ve
 	return {}
 
 
-func _tick_device(device: Dictionary) -> void:
+static func _path_length(path: Array) -> float:
+	var length := 0.0
+	for i in range(1, path.size()):
+		length += Vector2i(path[i - 1]).distance_to(path[i])
+	return length
+
+
+## 只在返航起点比较两条可走路线。已出发不追逐空位，站点失效则改回主场。
+func _try_field(active: WorldState, device: Dictionary, base: Vector2) -> bool:
+	if device.path_target == "@home" and not device.path.is_empty():
+		return false
+	var station := active.field_station
+	if not station.bound(state.level_id):
+		return false
+	var pos: Vector2 = device.pos
+	var port := station.fleet_port(active, state, device)
+	if not port.is_finite() or not _accessible(port) or not _accessible(pos):
+		return false
+	if device.path_target != "@field" or device.path.is_empty():
+		var origin := Vector2i(pos.floor())
+		var path := _device_grid.get_id_path(origin, Vector2i(port.floor()))
+		var home := _device_grid.get_id_path(origin, Vector2i(base.floor()))
+		if path.is_empty() or (not home.is_empty() and _path_length(path) >= _path_length(home)):
+			device.path_target = "@home"
+			device.path = home
+			return false
+		device.path_target = "@field"
+		device.path = path
+	if pos.distance_to(port) <= Rules.DEVICE_DEPOSIT_RANGE and map.clear_segment(pos, port):
+		var receipt := station.receive_device(active, state, device, map)
+		device.path_target = ""
+		device.path = []
+		if receipt.is_empty():
+			return false
+		_finish_deposit(device, receipt.id, receipt.moved)
+		return true
+	if not _move_via_path(device, port, "@field", Auto.SPEED[device.grade]):
+		return false
+	_check_stuck(device)
+	return true
+
+
+func _tick_device(device: Dictionary, active: WorldState) -> void:
 	var facility := _first_facility()
 	if facility.is_empty():
 		return
@@ -1190,6 +2343,8 @@ func _tick_device(device: Dictionary) -> void:
 	if target.is_empty():
 		if cargo_used > 0 or pos.distance_to(base) > Rules.DEVICE_DEPOSIT_RANGE * 1.5:
 			device["mode"] = "return"
+			if cargo_used > 0 and _try_field(active, device, base):
+				return
 			if pos.distance_to(base) <= Rules.DEVICE_DEPOSIT_RANGE and map.clear_segment(pos, base):
 				if cargo_used > 0:
 					_device_deposit(device, facility)
@@ -1296,8 +2451,14 @@ func _avoid_target(device: Dictionary, waste_id: String) -> void:
 
 
 func _device_deposit(device: Dictionary, facility: Dictionary) -> void:
+	if device.path_target == "@field":
+		device.path = []
+		device.path_target = ""
 	var batch := state.transfer_batch(device.cargo, facility)
-	var moved: Array = batch.moved
+	_finish_deposit(device, facility.id, batch.moved)
+
+
+func _finish_deposit(device: Dictionary, facility_id: String, moved: Array) -> void:
 	if moved.is_empty():
 		device.mode = "return"
 		return
@@ -1309,7 +2470,7 @@ func _device_deposit(device: Dictionary, facility: Dictionary) -> void:
 		"tick": state.tick,
 		"payload": {
 			"device_id": device["id"], "level_id": state.level_id,
-			"facility_id": facility["id"],
+			"facility_id": facility_id,
 			"moved": moved,
 			"materials": {},
 		},
@@ -1364,7 +2525,7 @@ func _step_buffs_and_level() -> void:
 		})
 
 	# 定时刷出新的增益/减益
-	if not state.buff_defs.is_empty():
+	if not state.buff_defs.is_empty() and not _outside_unvisited_center():
 		_buff_timer += 1.0 / float(STEPS_PER_SECOND)
 		var interval := float(_buff_config.get("spawn_interval", 11.0))
 		if _buff_timer >= interval:
@@ -1372,16 +2533,17 @@ func _step_buffs_and_level() -> void:
 			_spawn_buff_pickup()
 
 	# 玩家踩到就生效
-	_collect_pickup_near_robot()
+	if not _outside_unvisited_center():
+		_collect_pickup_near_robot()
 
 	# 在处理场旁边修机：每秒回 5 点完整度
-	if state.hp < state.hp_max:
+	if state.hp < state.hp_max and not _outside_unvisited_center():
 		var facility_regen := _first_facility()
 		if not facility_regen.is_empty():
 			if state.robot["pos"].distance_to(facility_regen["pos"]) <= UNLOAD_RANGE:
 				state.hp = mini(state.hp_max, state.hp + 1)
 
-	# 清干净后开闸口，走上去进下一块地
+	# 清场仍发一次反馈，旧地标不发放下一编号的通行权。
 	if not _gate_active and state.wastes.is_empty() and state.initial_waste_count > 0:
 		var facility := _first_facility()
 		if not facility.is_empty():
@@ -1392,17 +2554,6 @@ func _step_buffs_and_level() -> void:
 				"tick": state.tick,
 				"payload": {"level_id": state.level_id, "gate": _gate_pos},
 			})
-
-	if _gate_active:
-		var inside: bool = state.cargo.is_empty() and state.robot.pos.distance_to(_gate_pos) <= GATE_RANGE
-		if inside and not _gate_inside:
-			var count := ConfigLoader.load_level_list().size()
-			unlocked_level = maxi(unlocked_level, mini(state.level_id + 1, count))
-			_pending_events.append({
-				"type": EV_LEVEL_GATE_REACHED, "tick": state.tick,
-				"payload": {"level_id": state.level_id, "final": state.level_id == count},
-			})
-		_gate_inside = inside
 
 
 ## 确定性随机：同一 tick 与 salt 得到同一结果，存档重放不会错位
@@ -1541,7 +2692,12 @@ func _force_return_home() -> void:
 	var facility := _first_facility()
 	if facility.is_empty():
 		return
-	state.robot["pos"] = facility["pos"] + Vector2(0.0, 1.2)
+	var landing: Vector2 = facility["pos"] + Vector2(0.0, 1.2)
+	if not state.water.can_stand(map, landing, state.robot.radius):
+		landing = facility.pos
+	if state.water.can_stand(map, landing, state.robot.radius):
+		state.robot.pos = landing
+		state.water.sync_layer(landing)
 	state.hp = int(float(state.hp_max) * 0.4)
 	_move_input = Vector2.ZERO
 	_pending_events.append({
@@ -1553,24 +2709,146 @@ func _force_return_home() -> void:
 
 # ================================================================ 入口 3：query
 
-func _directions(goal: int) -> Dictionary:
-	var minimum := state.used_capacity() - state.capacity_effective() + state.base_capacity
-	var hops := Roads.route(state.level_id, goal, unlocked_level, minimum)
-	if goal != state.level_id and hops.is_empty():
-		return {"blocked": true} if goal > 0 and goal <= unlocked_level else {}
-	var pos: Vector2 = state.robot.pos
-	var path := []
-	if state.water.form(pos) == 0 and pos.x >= 0:
-		if goal == state.level_id:
-			var nav: TestMap = state.water.navigation_map(map)
-			for cell in nav.find_path(Vector2i(pos), Vector2i(_first_facility().pos), false):
-				path.append(Vector2(cell) + Vector2.ONE * 0.5)
+func _blocked_route(goal: int, reason: String) -> Dictionary:
+	return {"goal": goal, "hops": [], "path": [], "arrived": false, "blocked": true, "reason": reason}
+
+
+## 旧档保留原有快移权；全球地形必须确实到访经营中心。
+func _waypoint_open(id: int) -> bool:
+	return is_same(_waypoints.get(id), true) and (not ConfigLoader.is_global(state.generator_version) \
+			or is_same(state.visited.get(id), true))
+
+
+## 旧地形只连接真实到访过、当前装备可通的双向共享边。全球地形没有分区路网。
+func _atlas_links() -> Array:
+	var links := []
+	var exits := {}
+	for id: int in state.visited:
+		exits[id] = Roads.exits_for(id, state.world_seed, state.generator_version)
+	for id: int in exits:
+		for road: Dictionary in exits[id]:
+			if not Roads._valid_edge(road) or road.target <= id or not exits.has(road.target):
+				continue
+			if Roads._connected(id, road, exits[road.target], state.water.equipment > 0):
+				links.append({"from": id, "to": road.target})
+	return links
+
+
+## 开图时只复制当前可知的标记。缺少实测站址时留空，不能因看地图而
+## 装配一张未踏足的冷地图。这里只预告快移，提交仍按当步重验货物和落点。
+func _atlas_data() -> Dictionary:
+	if _preview_level or state.robot.is_empty() or state.facilities.is_empty():
+		return {}
+	var globe := ConfigLoader.is_global(state.generator_version)
+	var facilities := {}
+	for id: int in state.visited:
+		var pos := _facility_position(id, true)
+		if pos.is_finite():
+			facilities[id] = pos
+	var travel := {}
+	if _manual_world() and state.cargo.is_empty():
+		for id: int in _waypoints:
+			if id != state.level_id and _waypoint_open(id):
+				travel[id] = true
+	var water_count := 0
+	var land_count := 0
+	for item in state.cargo:
+		if WorldState.Water.GOODS.has(item):
+			water_count += int(state.cargo[item])
 		else:
-			for side in state.water.roads:
-				if side.target == hops[0]:
-					path = state.water.path_to_edge(map, pos, side)
-					break
-	return {"goal": goal, "hops": hops, "path": path}
+			land_count += int(state.cargo[item])
+	var landmarks := []
+	if globe and state.water.geo != null:
+		landmarks = state.water.geo.discovered_landmarks(state.field_taken)
+	return {"facilities": facilities, "dock": state.water.station.pos, "travel": travel,
+		"visited": state.visited.duplicate(), "waypoints": _waypoints.duplicate(),
+		"links": [] if globe else _atlas_links(), "landmarks": landmarks,
+		"water_count": water_count, "land_count": land_count}
+
+
+## 空图没有造访记录，已迁移的场必须用驻留现场或最近一次冻结的实际位置。
+func _facility_position(id: int, known_only := false) -> Vector2:
+	if id == state.level_id:
+		return _first_facility().pos
+	var key := str(id)
+	var live: WorldState = _remote.running.get(key)
+	if live != null:
+		return Vector2.INF if live.facilities.is_empty() else live.facilities.values()[0].pos
+	if _regions.has(key):
+		var placed: Array = _regions[key].get("facilities", [])
+		if placed.is_empty() or not placed[0].has("x") or not placed[0].has("y"):
+			return Vector2.INF
+		return Vector2(placed[0].x, placed[0].y)
+	if known_only or state.water.geo == null:
+		return Vector2.INF
+	var cfg := state.water.geo.center_config(id, false)
+	var original: Array = cfg.get("facilities", [])
+	return Vector2.INF if original.is_empty() else original[0].pos
+
+
+## 全局引路只投影真实可走格。path 沿一路径连续展开，hops 每次变更地名时记录一次。
+func _global_directions(goal: int, dock: bool) -> Dictionary:
+	var geo := state.water.geo
+	if geo == null:
+		return _blocked_route(goal, "世界地形暂不可用")
+	var target := WorldState.Water.SHORE if dock else _facility_position(goal)
+	if not target.is_finite() or not geo.owns_position(goal, target):
+		return _blocked_route(goal, "无法定位目的地")
+	var pos: Vector2 = state.robot.pos
+	var arrived := goal == state.level_id and not _outside_unvisited_center() \
+			and (state.water.station_access(pos) if dock else pos.distance_to(target) <= UNLOAD_RANGE)
+	if arrived:
+		return {"goal": goal, "hops": [], "path": [], "arrived": true, "blocked": false}
+	var path := state.water.path_to_place(map, pos, goal, target, state.robot.radius)
+	if path.is_empty():
+		return _blocked_route(goal, "前方无法通行 · 沿岸绕行或检查浮航模块")
+	var cells: Array[Vector2i] = []
+	for point in path:
+		cells.append(geo.absolute(state.level_id, Vector2i(point.floor())))
+	var hops := geo.hops(state.level_id, cells)
+	if (goal != state.level_id and hops.is_empty()) or (not hops.is_empty() and hops.back() != goal):
+		return _blocked_route(goal, "无法接续引路")
+	return {"goal": goal, "hops": hops, "path": path, "arrived": arrived}
+
+
+func _directions(goal: int, dock := false) -> Dictionary:
+	var start := _started()
+	var result := _route_to(goal, dock)
+	_elapsed("route", start)
+	return result
+
+
+func _route_to(goal: int, dock: bool) -> Dictionary:
+	if goal < 1 or goal > ConfigLoader.load_level_list().size() or state.facilities.is_empty():
+		return {}
+	if ConfigLoader.is_global(state.generator_version):
+		return _global_directions(goal, dock)
+	var pos: Vector2 = state.robot.pos
+	var radius: float = state.robot.radius
+	var current := goal == state.level_id
+	var hops := Roads.geographic_route(state.level_id, goal, state.world_seed,
+			state.water.equipment > 0, state.generator_version)
+	if not current and hops.is_empty():
+		return _blocked_route(goal, "当前装备找不到连通的岸线或水路")
+	var path := []
+	var arrived := false
+	if current:
+		var target: Vector2 = WorldState.Water.SHORE if dock else _first_facility().pos
+		arrived = state.water.station_access(pos) if dock else pos.distance_to(target) <= UNLOAD_RANGE
+		if dock:
+			if not state.water.active:
+				return _blocked_route(goal, "当前地点没有水域站")
+			path = state.water.route_to_station(map, pos, radius).get("path", [])
+		else:
+			path = state.water.path_to_point(map, pos, target, radius)
+	else:
+		for side in state.water.roads:
+			if side.target == hops[0]:
+				path = state.water.path_to_edge(map, pos, side, radius)
+				break
+	if path.is_empty() and not arrived:
+		return _blocked_route(goal, "前方无法通行 · 沿岸绕行或检查浮航模块")
+	return {"goal": goal, "hops": hops, "path": path, "arrived": arrived}
 
 
 func _kelp_view() -> Dictionary:
@@ -1593,70 +2871,177 @@ func _ecology_view() -> Dictionary:
 
 
 const ReturnStatus := preload("res://systems/progress/return_status.gd")
+const VirginPreview := preload("res://systems/world/virgin_region_preview.gd")
+
+
+## 只有场景明确请求、且本区没有任何进度或安装记录时，才省略邻区模拟副本。
+func _virgin_neighbor(id: int) -> bool:
+	var key := str(id)
+	return not _preview_level and id != state.level_id and not _regions.has(key) and not _remote.running.has(key) \
+		and not state.ecology._plots.has(key) and not state.remediation.installed_for(id) \
+		and not state.field_station.bound(id) and not state.auxiliary.bound(id) \
+		and state.harvesters.marker(state, id).is_empty() and state.refineries.marker(state, id).is_empty()
+
+
+func _neighbor_preview(id: int, view_filter: Dictionary) -> Dictionary:
+	if _preview_level or id == state.level_id or id < 1 or id > ConfigLoader.load_level_list().size():
+		return {}
+	var globe := ConfigLoader.is_global(state.generator_version)
+	var visible := false
+	if globe:
+		var region = view_filter.get("region")
+		if not region is Rect2 or state.water.geo == null:
+			return {}
+		for center in state.water.geo.visible_centers(state.level_id, region):
+			if center.id == id:
+				visible = true
+				break
+	else:
+		for road in state.water.roads:
+			if road.target == id:
+				visible = true
+				break
+	if not visible:
+		return {}
+	var virgin := not globe and is_same(view_filter.get("render_only"), true) and _virgin_neighbor(id)
+	if virgin and is_same(view_filter.get("page_terrain"), true):
+		var chunked := ConfigLoader.preview_land(id - 1, state.world_seed)
+		if not chunked.is_empty() and VirginPreview.supports(chunked.config):
+			return {"virgin": VirginPreview.new(chunked.config, chunked.plan), "config": chunked.config}
+	# 已访回望仍需真实的区域和驻机副本。仅场景双标查询可借静态核。
+	var streamed: bool = not globe and not virgin and id >= 4 and id <= 20 \
+			and is_same(view_filter.get("render_only"), true) and is_same(view_filter.get("page_terrain"), true)
+	var cfg: Dictionary
+	if not streamed:
+		cfg = ConfigLoader.load_level_config(id - 1, state.world_seed, state.generator_version, state.world_size)
+		if cfg.is_empty() or cfg.get("level_id") != id:
+			return {}
+		if virgin and VirginPreview.supports(cfg):
+			return {"virgin": VirginPreview.new(cfg), "config": cfg}
+	var copy := Simulation.new()
+	copy._preview_level = id
+	copy._preview_filter = state.remediation.installed_for(id)
+	copy._preview_harvester = state.harvesters.marker(state, id).duplicate()
+	copy._preview_refinery = state.refineries.marker(state, id).duplicate(true)
+	copy._preview_field_station = state.field_station.marker(state, id).duplicate(true)
+	copy._preview_auxiliary = state.auxiliary.marker(state, id).duplicate(true)
+	if streamed:
+		cfg = RemoteLand.prepare(copy.state, id, state.world_seed, true)
+		if cfg.is_empty():
+			return {}
+	else:
+		copy.state.setup(cfg)
+	copy.state.tick = state.tick
+	copy.state.visited = state.visited.duplicate()
+	copy.state.field_taken = state.field_taken.duplicate()
+	# 邻区预览只复制等级，不能把玩家的全局工业账交给副本。
+	copy.state.industry.bench_level = state.industry.bench_level
+	var key := str(id)
+	var row: Dictionary = _remote.running[key].region_save() if _remote.running.has(key) else _regions.get(key, {})
+	if _regions.has(key) and row.is_empty():
+		return {}
+	if not row.is_empty() and not SaveCodec.apply_region(copy.state, row, false, false, cfg, _storage_schema):
+		return {}
+	# 只复制邻区自身的种群及西岸的真实水况，不交出苗库或水站库存。
+	var eco := state.ecology.snapshot()
+	var preview := {"version": eco.version, "stock": {}, "plots": {}}
+	if eco.plots.has(key):
+		preview.plots[key] = eco.plots[key]
+	copy.state.water.equipment = state.water.equipment
+	if copy.state.water.active:
+		copy.state.water.taken = state.water.taken.duplicate()
+		if eco.plots.has("west_water"):
+			preview.plots["west_water"] = eco.plots["west_water"]
+	# 即便没有投种，也要按应用区域记录后的真实地表和当前步重新采样。
+	if not copy.state.ecology.restore(copy.state, preview, WorldState.SCHEMA_VERSION, {}):
+		return {}
+	copy._storage_schema = _storage_schema
+	copy._remote = RemoteBases.new(get_script(), copy.state.world_seed, copy.state.generator_version,
+		copy.state.world_size, _storage_schema)
+	copy._activate(copy.state, cfg, true)
+	return {"simulation": copy, "config": cfg}
 
 
 func query(view_filter: Dictionary = {}) -> Dictionary:
 	var kind := StringName(view_filter.get("kind", &"collection"))
+	if _outside_unvisited_center() and kind in [&"zone", &"relocation", &"placement", &"route",
+			&"skimmer_quote", &"field_station_quote", &"auxiliary_quote", &"sorting_quote",
+			&"refinery_move_quote", &"refinery_build_quote", &"refinery_route", &"remediation_quote",
+			&"solar_site_quote", &"workbench_quote"]:
+		return {}
+	if kind == &"arrival_prepare":
+		return _prepare_arrival(view_filter)
+	if kind == &"arrival_cancel":
+		_arrivals.cancel()
+		return {}
+	if kind == &"arrival_metrics":
+		return _arrival_metrics(view_filter)
 	if kind == &"return_status":
 		if _preview_level or state.robot.is_empty():
 			return {}
 		return {"rows": ReturnStatus.collect(state, _remote.running, _freight.view(state, _remote.running).lines)}
+	if kind == &"visited":
+		return {} if _preview_level else state.visited.duplicate()
+	if kind == &"waypoints":
+		return {} if _preview_level else _waypoints.duplicate()
+	if kind == &"depot_line_quote":
+		var index = view_filter.get("index")
+		var action = view_filter.get("action")
+		return _local_depot_line_quote(index, action) if index is int and action is String else {}
+	if kind == &"freight_quote":
+		if not ConfigLoader.is_global(state.generator_version) or not _manual_world():
+			return {}
+		return _freight.quote_world(state, _remote.running, _regions, state.visited, view_filter)
+	if kind == &"atlas":
+		return _atlas_data()
+	if kind == &"field_items":
+		var bounds = view_filter.get("region")
+		if _preview_level or not bounds is Rect2 or not ConfigLoader.is_global(state.generator_version):
+			return {}
+		var landmarks := []
+		var geo := state.water.geo
+		if geo != null and bounds.is_finite() and bounds.has_area():
+			# 地标锚点是左上格；仅把视觉查询向左上扩展，不能放大吸附半径。
+			var visual: Rect2 = bounds.grow_individual(3.0, 2.0, 0.0, 0.0)
+			if visual.size.x > state.world_size.x or visual.size.y > state.world_size.y:
+				visual = bounds
+			landmarks = geo.field_landmarks(state.level_id, visual)
+		return {"items": state.visible_field(bounds), "landmarks": landmarks}
 	if kind == &"water_route":
 		if state.robot.is_empty():
 			return {}
-		return state.water.route_to_station(map, state.robot.pos, state.robot.get("radius", 0.4))
+		return _directions(1, true)
 	if kind == &"directions":
 		var goal = view_filter.get("id")
 		return _directions(goal) if goal is int and not state.facilities.is_empty() else {}
+	if kind == &"sweeper_transit_view":
+		return {} if _preview_level else {"sweeper_transit": _sweeper_transit.markers(state.world_size)}
 	if kind == &"neighbor_fleet":
 		var key := str(view_filter.get("id", 0))
+		if _preview_level or key == str(state.level_id):
+			return {"devices": []}
+		# 热驻地即使机队为空也优先于旧存档。按设备号而非位置去重，允许多机同时卸货。
 		var live: WorldState = _remote.running.get(key)
+		var residents: Array = live.devices.values() if live != null else _regions.get(key, {}).get("residents", [])
 		var rows := []
-		if live != null:
-			for device in live.devices.values():
-				rows.append({"position": device.pos, "capacity": device.capacity, "cargo_used": device.cargo_used})
-		elif _regions.has(key):
-			for device in _regions[key].get("residents", []):
-				rows.append({"position": Vector2(device.x, device.y), "capacity": device.capacity, "cargo_used": device.cargo_used})
-		return {"devices": rows}
+		var seen := {}
+		for device: Dictionary in residents:
+			var id: String = device.id
+			if not device.stationed or seen.has(id) or state.devices.has(id) or _sweeper_transit.contains(id):
+				continue
+			seen[id] = true
+			var pos: Vector2 = device.pos if live != null else Vector2(device.x, device.y)
+			rows.append({"id": id, "position": pos, "capacity": device.capacity, "cargo_used": device.cargo_used})
+		var fleet := {"devices": rows}
+		# 西岸离开后仍由活动世界唯一的艇推进，邻视只拿当前帧标记与去重名单。
+		if ConfigLoader.is_global(state.generator_version) and not _preview_level \
+				and state.level_id != 1 and is_same(view_filter.get("id"), 1):
+			fleet["skimmer"] = state.skimmer.marker(state).duplicate(true)
+			fleet["taken"] = state.water.taken.duplicate()
+		return fleet
 	if kind == &"neighbor":
 		var id = view_filter.get("id")
-		for road in state.water.roads:
-			if road.target == id and id <= unlocked_level:
-				var cfg := ConfigLoader.load_level_config(id - 1, state.world_seed)
-				var copy := Simulation.new()
-				copy._preview_level = id
-				copy._preview_filter = state.remediation.installed_for(id)
-				copy._preview_harvester = state.harvesters.marker(state, id).duplicate()
-				copy._preview_refinery = state.refineries.marker(state, id).duplicate(true)
-				copy._preview_field_station = state.field_station.marker(state, id).duplicate(true)
-				copy._preview_auxiliary = state.auxiliary.marker(state, id).duplicate(true)
-				copy.state.setup(cfg)
-				copy.unlocked_level = unlocked_level
-				copy.state.tick = state.tick
-				# 邻区预览只复制等级，不能把玩家的全局工业账交给副本。
-				copy.state.industry.bench_level = state.industry.bench_level
-				var key := str(id)
-				var row: Dictionary = _remote.running[key].region_save() if _remote.running.has(key) else _regions.get(key, {})
-				if not row.is_empty() and not SaveCodec.apply_region(copy.state, row, false, false, cfg):
-					return {}
-				# 只复制邻区自身的种群及西岸的真实水况，不交出苗库或水站库存。
-				var eco := state.ecology.snapshot()
-				var preview := {"version": eco.version, "stock": {}, "plots": {}}
-				if eco.plots.has(key):
-					preview.plots[key] = eco.plots[key]
-				if copy.state.water.active:
-					copy.state.water.equipment = state.water.equipment
-					copy.state.water.taken = state.water.taken.duplicate()
-					if eco.plots.has("west_water"):
-						preview.plots["west_water"] = eco.plots["west_water"]
-				# 即便没有投种，也要按应用区域记录后的真实地表和当前步重新采样。
-				if not copy.state.ecology.restore(copy.state, preview, WorldState.SCHEMA_VERSION, {}):
-					return {}
-				copy._remote = RemoteBases.new(get_script(), copy.state.world_seed)
-				copy._activate(copy.state, cfg, true)
-				return {"simulation": copy, "config": cfg}
-		return {}
+		return _neighbor_preview(id, view_filter) if id is int else {}
 	if kind == &"zone":
 		var point = view_filter.get("position")
 		var device := state.get_device(str(view_filter.get("id", "")))
@@ -1672,9 +3057,9 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 		if not point is Vector2 or not index is int or state.facilities.is_empty():
 			return {}
 		if target == "facility" and index == 0:
-			return Construction.quote(state, map, point)
+			return {} if _freight_holds_facility() else Construction.quote(state, map, point)
 		if target == "depot":
-			return state.logistics.relocation(state, map, index, point)
+			return {} if _freight_holds_depot(index) else state.logistics.relocation(state, map, index, point)
 		return {}
 	if kind == &"placement":
 		var point = view_filter.get("position")
@@ -1701,14 +3086,18 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 		return {} if _preview_level else state.auxiliary.view(state)
 	if kind == &"auxiliary_quote":
 		var request = view_filter.get("request")
-		return {} if _preview_level or not request is Dictionary else state.auxiliary.quote(state, map, request)
+		return {} if not _auxiliary_manual() or not request is Dictionary else state.auxiliary.quote(state, map, request)
 	if kind == &"sorting":
 		return {} if _preview_level else state.ports.view(state, _remote.running)
 	if kind == &"sorting_quote":
+		if has_meta(&"pending_continue") or has_meta(&"resume_lock"):
+			return {}
 		var request = view_filter.get("request")
 		return {} if _preview_level or not request is Dictionary else state.ports.quote(state, map, request)
 	if kind == &"refinery":
-		return {} if _preview_level else state.refineries.view(state, map)
+		return {} if _preview_level else state.refineries.view(state, map, self)
+	if kind == &"refinery_move_quote":
+		return {} if _preview_level else state.refineries.move_quote(state, map, view_filter.get("position"))
 	if kind == &"refinery_build_quote":
 		return {} if _preview_level else state.refineries.build_quote(state, map, view_filter.get("position"), view_filter.get("kit"))
 	if kind == &"refinery_route":
@@ -1736,25 +3125,66 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 		return _kelp_view()
 	if kind == &"ecology":
 		return _ecology_view()
+	if kind == &"solar_site_quote":
+		return state.power.solar_quote(state, view_filter.get("position"))
 	if kind == &"power":
 		return state.power.view(state)
+	if kind == &"mall_blueprint_offer":
+		return state.industry.mall_blueprint_offer(state)
 	if kind == &"merchants":
-		return state.merchants.view(state, is_same(view_filter.get("trade_quotes"), true))
+		return state.merchants.view(state, is_same(view_filter.get("trade_quotes"), true), _manual_production())
+	if kind == &"kit_reclaim_quote":
+		return {} if view_filter.size() != 2 else state.industry.kit_reclaim_quote(state, view_filter.get("id"))
+	if kind == &"rotor_salvage_quote":
+		if not _bench_manual() or view_filter.size() != 2:
+			return {}
+		return state.industry.salvage_quote(state, view_filter.get("id"))
 	if kind == &"workbench_quote":
-		return state.industry.workbench_quote(state, {"kit": view_filter.get("kit")})
+		return state.industry.workbench_quote(state, {"kit": view_filter.get("kit")}) if _bench_manual() else {}
 	if kind == &"merchant_quote":
 		return state.merchants.quote(state, view_filter)
 	if kind == &"merchant_buy_quote":
-		return {} if _preview_level else state.merchants.buy_quote(state, view_filter)
+		if _preview_level or (view_filter.get("id") == MerchantRules.UNION_BEARING.id and not _manual_production()):
+			return {}
+		return state.merchants.buy_quote(state, view_filter)
 	if kind == &"merchant_order_quote":
 		return state.merchants.order_quote(state, view_filter)
 	if kind == &"industry":
 		var data := state.industry.view(state, view_filter)
+		var manual := _bench_manual()
+		var local_bench := manual and not _outside_unvisited_center()
+		if view_filter.get("depot_line_index") is int:
+			var quotes := {}
+			for action: String in ["start", "cancel", "disconnect"]:
+				var order := _local_depot_line_quote(view_filter.depot_line_index, action)
+				if not order.is_empty():
+					quotes[action] = order
+			data["depot_line_quotes"] = quotes
+			data["depot_line_cross_region"] = _freight.blocks_local_drain(state.level_id, view_filter.depot_line_index)
+		data.bench_retire_quote = state.industry.bench_retire_quote(state) if local_bench else {}
+		if not local_bench:
+			data.bench_quotes = {}
+		if manual and is_same(view_filter.get("rotor_salvage"), true):
+			var offers := {}
+			for sku in data.products:
+				if sku.begins_with("precision_rotor/"):
+					offers[sku] = state.industry.salvage_quote(state, sku)
+			data["rotor_offers"] = offers
+		if is_same(view_filter.get("kit_reclaim"), true):
+			var reclaim := {}
+			if _mall_manual():
+				for sku in data.products:
+					if sku.begins_with("factory_kit/"):
+						var quote := state.industry.kit_reclaim_quote(state, sku)
+						if not quote.is_empty():
+							reclaim[sku] = quote
+			data["kit_reclaim_offers"] = reclaim
 		data.power = state.power.view(state)
 		data.ecology = _ecology_view()
 		if not _preview_level and is_same(view_filter.get("sorting"), true):
 			data["sorting"] = state.ports.view(state, _remote.running)
 		data["field_station_bound"] = not _preview_level and state.field_station.bound(state.level_id)
+		data["auxiliary_bound"] = not _preview_level and state.auxiliary.bound(state.level_id)
 		if not _preview_level and is_same(view_filter.get("field_station"), true):
 			data["field_station"] = state.field_station.view(state)
 		if not _preview_level and is_same(view_filter.get("auxiliary"), true):
@@ -1763,7 +3193,7 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 			data["skimmer"] = state.skimmer.view(state)
 		data["refinery_index"] = -1 if _preview_level else state.refineries.bound_depot(state.level_id)
 		if not _preview_level and is_same(view_filter.get("refinery"), true):
-			data["refinery"] = state.refineries.view(state, map)
+			data["refinery"] = state.refineries.view(state, map, self)
 			data["refinery_quote"] = state.refineries.build_quote(state, map, view_filter.get("position"), view_filter.get("kit"))
 			data["refinery_route"] = state.refineries.route_quote(state, map, view_filter.get("index"))
 		if not _preview_level and is_same(view_filter.get("harvester"), true):
@@ -1772,25 +3202,52 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 		if not _preview_level and is_same(view_filter.get("recovery_order"), true):
 			data["recovery_order"] = state.recovery.view(state, _regions, _remote.running, map, _freight.snapshot())
 		if view_filter.get("merchant") is Dictionary:
-			data.market = state.merchants.view(state, is_same(view_filter.get("trade_quotes"), true))
+			data.market = state.merchants.view(state, is_same(view_filter.get("trade_quotes"), true), _manual_production())
 			data.merchant_quote = state.merchants.quote(state, view_filter.merchant)
-		data.water = state.water.view(state)
+		data.water = state.water.view(state, _pickup_radius())
 		data.remote = _remote.order.duplicate()
 		data.current_region = state.level_id
-		data.outposts = _remote.outposts(state, _regions)
+		data["center_visited"] = state.visited.has(state.level_id)
+		data["freight_holds_facility"] = _freight_holds_facility()
+		data.outposts = _remote.outposts(state, _regions, state.visited)
+		if not _preview_level and is_same(view_filter.get("station_network"), true):
+			data["station_network"] = state.field_station.network(state, _remote.running, data.outposts)
 		data.freight = _freight.view(state, _remote.running)
+		data["field_assignment_here"] = _field_assignment_here()
+		data["sweeper_area_cleared"] = _sweeper_area_cleared() and not data.field_assignment_here
+		data["field_sweep_available"] = _field_query_allowed()
+		data["field_sweeps"] = []
+		data["field_assignments"] = _field_sweeper.assignment_status() if _field_sweeper != null else []
+		data["field_area_cleared"] = data.field_assignments.any(func(row):
+			return row.home == state.level_id and row.status == &"complete")
+		for row: Dictionary in field_sweeper_markers():
+			data.field_sweeps.append({"id": row.id, "region": row.region, "status": row.phase})
 		data.fleet = []
-		for device in state.devices.values():
+		for device: Dictionary in state.devices.values():
+			var to_field: bool = device.mode == "return" and device.path_target == "@field" and not device.path.is_empty()
+			var phase := _sweeper_workshop_phase(device, to_field)
 			data.fleet.append({"id": device.id, "grade": device.grade, "zone": device.zones.get(str(state.level_id), {}).duplicate(),
+				"to_field": to_field, "phase": phase, "phase_label": "等处理场腾位" if phase == &"blocked" else "",
 				"stationed": device.stationed, "paused": device.paused, "mode": device.mode, "used": device.cargo_used, "capacity": device.capacity})
+		data["sweeper_transit"] = []
+		if not _preview_level:
+			for row: Dictionary in _sweeper_transit.markers(state.world_size):
+				# 暂停的是到达后的本地作业，不是假装它当前不在行驶。
+				data.sweeper_transit.append({"id": row.id, "region": row.target,
+					"status": &"blocked" if row.blocked else &"moving",
+					"label": "到达后待命" if row.paused and not row.blocked else ""})
 		return data
 	if kind == &"status":
 		return {
 			"ready": not state.robot.is_empty(), "tick": state.tick,
 			"world_seed": state.world_seed, "generator_version": state.generator_version,
+			"world_size": state.world_size, "center_visited": state.visited.has(state.level_id),
 			"level_id": state.level_id, "position": state.robot.get("pos", Vector2.ZERO),
 			"used": state.used_capacity(), "capacity": state.capacity_effective(),
 			"waste_remaining": state.wastes.size(), "device_count": state.devices.size(),
+			"sweeper_area_cleared": _sweeper_area_cleared() and not _field_assignment_here(),
+			"field_assignment_here": _field_assignment_here(), "field_sweeps_active": _field_busy(),
+			"field_area_cleared": _field_area_cleared(),
 			"restoration": state.pollution.restoration(), "hp": state.hp,
 		}
 	if kind != &"collection":
@@ -1813,13 +3270,15 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 	if not state.facilities.is_empty():
 		view["processing"] = Recycling.view(state, _first_facility())
 	view["roads"] = state.water.roads.duplicate(true)
-	view["unlocked"] = unlocked_level
-	view["water"] = state.water.view(state)
+	view["center_visited"] = not _preview_level and state.visited.has(state.level_id)
+	view["visited"] = {} if _preview_level else state.visited.duplicate()
+	view["waypoints"] = {} if _preview_level else _waypoints.duplicate()
+	view["water"] = state.water.view(state, _pickup_radius())
 	if not _preview_level:
 		view["sorting"] = state.ports.marker(state, state.level_id)
 		view["skimmer"] = state.skimmer.marker(state) if state.water.active else {}
 	view["depots"] = state.logistics.depots.duplicate(true)
-	view["can_afford_device"] = state.can_afford(current_craft_cost(RECIPE_SWEEPER))
+	view["can_afford_device"] = not _outside_unvisited_center() and state.can_afford(current_craft_cost(RECIPE_SWEEPER))
 
 	# 升级信息由核心提供，UI 不自己算成本
 	view["upgrades"] = state.upgrades.duplicate()
@@ -1838,20 +3297,36 @@ func query(view_filter: Dictionary = {}) -> Dictionary:
 	for row in view["facilities"]:
 		var facility: Dictionary = state.get_facility(row["id"])
 		if not facility.is_empty():
-			row["within_unload_range"] = \
-				state.robot["pos"].distance_to(facility["pos"]) <= UNLOAD_RANGE
+			row["within_unload_range"] = not _outside_unvisited_center() \
+				and state.robot["pos"].distance_to(facility["pos"]) <= UNLOAD_RANGE
 	return view
 
 
 # ================================================================ 入口 4/5：snapshot / restore
 
 func snapshot() -> Dictionary:
+	var started := _started()
 	var data := state.to_save()
-	data.regions = _remote.snapshot(_regions)
+	if _storage_schema != WorldState.SCHEMA_VERSION:
+		data["schema_version"] = _storage_schema
+	# 原生快照也要用 String 键，不能靠 JSON 读写把 StringName 转为 String。
+	data["regions"] = _remote.snapshot(_regions)
+	if _storage_schema >= SweeperTransit.SCHEMA and _sweeper_transit.count() > 0:
+		data["sweeper_transit"] = _sweeper_transit.snapshot()
+	if _storage_schema == FIELD_SCHEMA:
+		data["field_sweeps"] = {"version": _field_protocol,
+			"jobs": _field_sweeper.snapshot_rows() if _field_sweeper != null else [],
+			"assignments": _field_sweeper.snapshot_assignments() if _field_sweeper != null else []}
 	data.freight = _freight.snapshot()
-	data.unlocked_level = unlocked_level
+	# 历史路网上限冻结，仅供旧车次校验。按整型升序写出，JSON 不会混淆字符串与整数键。
+	data.unlocked_level = _legacy_unlocked
+	data.visited = state.visited.keys()
+	data.visited.sort()
+	data.waypoints = _waypoints.keys()
+	data.waypoints.sort()
 	data.gate_inside = _gate_inside
 	data.buff_timer = _buff_timer
+	_elapsed("snapshot", started)
 	return data
 
 
@@ -1864,21 +3339,73 @@ func copied_pollution_baseline() -> PackedFloat32Array:
 	return state.pollution.copy_baseline()
 
 
+## 只读技术页。游标由每个视图保管，场身份只在本进程有效，绝不进入存档。
+func pollution_updates(source: int, since: int) -> Dictionary:
+	return state.pollution.page_updates(source, since)
+
+
+func pollution_page(key: Vector2i) -> Dictionary:
+	return state.pollution.copy_page(key)
+
+
 func restore(save_state: Dictionary) -> Dictionary:
+	return _restore(save_state, false)
+
+
+func _restore_session(save_state: Dictionary) -> Dictionary:
+	return _restore(save_state, true)
+
+
+func _restore(save_state: Dictionary, session: bool) -> Dictionary:
 	if SaveCodec.unknown_version(save_state):
 		return _fail(ERR_UNSUPPORTED_SAVE_VERSION)
-	var decoded := SaveCodec.decode(save_state)
+	var decoded := SaveCodec.decode_session(save_state) if session else SaveCodec.decode(save_state)
 	if decoded.is_empty():
 		return _fail(ERR_INVALID_SAVE)
+	var candidate: WorldState = decoded.world
+	if not decoded.get("visited") is Dictionary or not decoded.get("waypoints") is Dictionary:
+		return _fail(ERR_INVALID_SAVE)
+	var storage_schema: int = decoded.storage_schema
+	var remote := RemoteBases.new(get_script(), candidate.world_seed, candidate.generator_version, candidate.world_size,
+		storage_schema)
+	var endpoints := _endpoints_for(candidate, candidate.level_id, decoded.freight)
+	var transit = decoded.get("sweeper_transit")
+	if transit == null:
+		transit = SweeperTransit.new()
+	transit.bind_tick(candidate.tick)
+	var keep := _sweeper_keep(endpoints, transit).duplicate()
+	for job: Dictionary in decoded.get("field_sweeps", []) + decoded.get("field_assignments", []):
+		if str(job.home) not in keep:
+			keep.append(str(job.home))
+	for key in decoded.regions:
+		if not remote.stage_departure(decoded.regions[key], key in keep):
+			return _fail(ERR_INVALID_SAVE)
+	for key in keep:
+		if key != str(candidate.level_id) and not remote.running.has(key):
+			return _fail(ERR_INVALID_SAVE)
+
+	# 所有跨区引用、线路和驻留机的装配都必须先在候选内通过。
+	_reset_arrivals(candidate)
 	_preview_level = 0
 	_regions = decoded.regions
-	_activate(decoded.world, decoded.config, true)
-	_remote = RemoteBases.new(get_script(), state.world_seed)
-	for region in _regions.values():
-		_remote.track(region)
-	unlocked_level = decoded.unlocked
+	_remote = remote
 	_freight = decoded.freight
-	_sync_endpoints()
+	_sweeper_transit = transit
+	_endpoints = endpoints
+	_legacy_unlocked = decoded.unlocked
+	# 只在候选完整解码、唤醒成功后更换会话格式，失败仍留在原档。
+	_storage_schema = storage_schema
+	candidate.visited = decoded.visited
+	_waypoints = decoded.waypoints
+	_activate(candidate, decoded.config, true)
+	_field_protocol = int(decoded.get("field_envelope_version", 2)) if _storage_schema == FIELD_SCHEMA else 0
+	if _storage_schema == FIELD_SCHEMA and not decoded.get("field_assignments", []).is_empty():
+		if _field_controller() == null or not _field_sweeper.restore_rows(decoded.field_sweeps) \
+				or not _field_sweeper.restore_assignments(decoded.field_assignments):
+			return _fail(ERR_INVALID_SAVE)
+	state.industry.bind_mall(state, self)
+	if session and state.water._remote_key.z >= 0:
+		_session_land = decoded.config
 	_buff_timer = float(save_state.get("buff_timer", 0.0))
 	_gate_inside = _gate_active and save_state.get("gate_inside", false)
 	return _ok([])

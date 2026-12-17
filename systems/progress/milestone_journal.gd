@@ -70,13 +70,19 @@ func snapshot() -> Dictionary:
 static func _masks(world: WorldState, regions: Dictionary, running: Dictionary) -> Vector2i:
 	if world.level_id < 1 or world.level_id >= WEST or world.map_id == "test_map_64":
 		return Vector2i.ZERO
-	var seen := 1 << (world.level_id - 1)
+	# 环形世界荒野切换只改变坐标归属。经营中心必须亲自抵达，不能凭冷区记录授予掩码。
+	var global_map := ConfigLoader.is_global(world.generator_version)
+	var seen := 0
+	if not global_map or is_same(world.visited.get(world.level_id), true):
+		seen = 1 << (world.level_id - 1)
 	var clean := seen if world.initial_waste_count > 0 and world.wastes.is_empty() else 0
 	for key in regions:
 		var region: Dictionary = regions[key]
 		var level := int(region.level_id)
 		if level < 1 or level >= WEST or level == world.level_id or str(level) != key:
 			return Vector2i.ZERO
+		if global_map and not is_same(world.visited.get(level), true):
+			continue
 		var bit := 1 << (level - 1)
 		seen |= bit
 		var active: WorldState = running.get(key)
@@ -90,8 +96,27 @@ static func _masks(world: WorldState, regions: Dictionary, running: Dictionary) 
 	return Vector2i(seen, clean)
 
 
+## 野外第一件也能获得「第一件收藏」，但不能据此点亮任意中心。
+## 0 只表示无中心归属，不匹配西水；必须有当前世界内实际领取的普通原生件。
+static func _field_item(world: WorldState, key: Variant) -> Dictionary:
+	if not ConfigLoader.is_global(world.generator_version) or world.water.geo == null \
+			or not key is String or not is_same(world.field_taken.get(key), true):
+		return {}
+	var native := world.water.geo.field_item(key)
+	if native.is_empty() or not world.item_units.has(native.item_id) or WorldState.Water.GOODS.has(native.item_id):
+		return {}
+	return native
+
+
 static func _location(world: WorldState, id: String, data: Dictionary) -> int:
 	if id in GLOBAL:
+		return 0
+	if id == "waste_collected" and data.has("field"):
+		var native := _field_item(world, data.get("waste_id"))
+		if native.is_empty() or not is_same(data.field, true) or native.owner != world.level_id \
+				or data.get("level_id") != native.owner or data.get("position") != native.position \
+				or data.get("item_id") != native.item_id or data.get("quantity") != 1:
+			return -1
 		return 0
 	if data.get("zone") == "west_water" or data.get("facility_id") == WorldState.Water.WET \
 			or (id == "waste_collected" and world.water.taken.has(data.get("waste_id"))):
@@ -109,7 +134,8 @@ static func _plausible(id: String, tick: int, level: int, seen: int) -> bool:
 		return false
 	if id == "auto_sale" and tick % WorldState.Merchants.AUTO_TICKS != 0:
 		return false
-	if id in GLOBAL:
+	if id in GLOBAL or (level == 0 and id == "waste_collected"):
+		# 野外收据在观察时由 _location、读回时由 _has_evidence 查验。
 		return level == 0
 	return level > 0 and (level != WEST or id in WATER) and (seen & (1 << (level - 1))) != 0
 
@@ -166,8 +192,15 @@ static func _row(id: String, data: Variant, now: int, actual: Vector2i) -> Dicti
 
 
 ## 只做反证：v22 下不可逆的实体仍应存在。不能反向用这些实体给旧世界补章。
-static func _has_evidence(world: WorldState, regions: Dictionary, id: String, level: int) -> bool:
+static func _has_evidence(world: WorldState, regions: Dictionary, id: String, level: int,
+		has_sweeper_in_transit: bool) -> bool:
 	match id:
+		"waste_collected":
+			if level == 0:
+				for key in world.field_taken:
+					if not _field_item(world, key).is_empty():
+						return true
+				return false
 		"species_introduced":
 			var zone := "west_water" if level == WEST else str(level)
 			return not world.ecology.sample_counts(zone, world.tick).is_empty()
@@ -176,7 +209,7 @@ static func _has_evidence(world: WorldState, regions: Dictionary, id: String, le
 		"manufactured", "auto_finished":
 			return not world.industry.discovered.is_empty()
 		"device_crafted":
-			if not world.devices.is_empty():
+			if has_sweeper_in_transit or not world.devices.is_empty():
 				return true
 			for key in regions:
 				if not regions[key].get("residents", []).is_empty():
@@ -185,7 +218,8 @@ static func _has_evidence(world: WorldState, regions: Dictionary, id: String, le
 	return true
 
 
-func restore(world: WorldState, raw: Variant, version: int, regions: Dictionary) -> bool:
+func restore(world: WorldState, raw: Variant, version: int, regions: Dictionary,
+		has_sweeper_in_transit := false) -> bool:
 	if not _owns(world) or _restored or _enabled or not _entries.is_empty() or version < 3 or version > WorldState.SCHEMA_VERSION:
 		return false
 	var ending := world.planet.completed_tick
@@ -207,7 +241,7 @@ func restore(world: WorldState, raw: Variant, version: int, regions: Dictionary)
 		if not id is String or id not in Rules.ORDER:
 			return false
 		var row := _row(id, raw.entries[id], world.tick, actual)
-		if row.is_empty() or not _has_evidence(world, regions, id, row.level_id):
+		if row.is_empty() or not _has_evidence(world, regions, id, row.level_id, has_sweeper_in_transit):
 			return false
 		var bit := 1 << Rules.ORDER.find(id)
 		if row.tick <= ending:

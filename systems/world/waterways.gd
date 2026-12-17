@@ -3,8 +3,11 @@ extends RefCounted
 ## 首区向西的连续水道。负横坐标保留原地图每个陆地格、废品 ID 和闸口。
 const Recycling := preload("res://core/recycling.gd")
 const Work := preload("res://core/powered_work.gd")
-const WIDTH := 48
-const SHORE := Vector2(2.5, 26.5)
+const CollectionRules := preload("res://data/collection_rules.gd")
+const Geography := preload("res://systems/world/world_geography.gd")
+const WestPages := preload("res://systems/world/west_pages.gd")
+const WIDTH := WestPages.WIDTH
+const SHORE := Vector2(WestPages.DOCK) + Vector2.ONE * 0.5
 const WET := "facility_wet"
 const FLOAT := {"metal": 6, "plastic": 4, "organic": 2}
 const DIVE := {"metal": 5, "plastic": 3, "organic": 2}
@@ -16,17 +19,33 @@ const GOODS := {
 	"wet_wreck": {"display_name": "沉船残骸", "texture": "res://assets/waste/wreck_fragment.png",
 		"units": 3, "materials": {"metal": 4, "plastic": 1}},
 }
-const LAND := 0
-const SURFACE := 1
-const DEEP := 2
-const ROCK := 3
-const REEF := 4
+const LAND := WestPages.LAND
+const SURFACE := WestPages.SURFACE
+const DEEP := WestPages.DEEP
+const ROCK := WestPages.ROCK
+const REEF := WestPages.REEF
+const SHOAL := WestPages.SHOAL
 const TERRAIN_SEED := ConfigLoader.DEFAULT_WORLD_SEED
 var world_seed := TERRAIN_SEED
+var geo: Geography
+var level_id := 0
+var world_size := Vector2i.ZERO
+var _global := false
 
 var equipment := 0
+var diving := false
 var active := false
-var rows: Array = []
+const LandSurface := preload("res://systems/world/land_surface.gd")
+var _surface: LandSurface
+var _remote_key := Vector3i(-1, -1, -1)
+var _rows: Array = []
+var rows: Array:
+	get:
+		return _surface.expose_rows() if _surface != null else _rows
+	set(value):
+		_detach_legacy()
+		_surface = null
+		_rows = value
 var tiles := PackedByteArray()
 var finds := {}
 var taken := {}
@@ -42,15 +61,23 @@ var _edge_water := {}
 var _navigation: TestMap
 var _dock_grid: AStarGrid2D
 var _dock_gear := 0
+var _dock_map: TestMap
+var _dock_tiles := PackedByteArray()
+var _chart_tiles := PackedByteArray()
 var _blocked: Array = []
 var _paths := {}
-const _STRIDE := Roads.SIZE + 2
-const _OFFSETS := [1, _STRIDE, -1, -_STRIDE]
-var _grid := PackedInt32Array()
 var _skimmer_bank_seed := -1
 
 
-func bind_map(cfg: Dictionary) -> void:
+## 脱离的旧视图仍能用自己的采样核读旧行，但不应再提升正式图或消费后来的待过界项。
+func _detach_legacy() -> void:
+	if _surface != null:
+		_surface._legacy_source = Callable()
+
+
+func bind_map(cfg: Dictionary, allow_surface := true) -> void:
+	_detach_legacy()
+	_remote_key = Vector3i(-1, -1, -1)
 	# 载入非首区存档时同样要知道水域所用种子，不能用本区重试后的 seed。
 	var chosen := int(cfg.get("world_seed", TERRAIN_SEED))
 	if chosen != world_seed:
@@ -58,24 +85,101 @@ func bind_map(cfg: Dictionary) -> void:
 		tiles.clear()
 		finds.clear()
 		taken.clear()
-	active = cfg.get("map_id") == "level_1"
+	# 新世界的 64² 经营中心不再是碰撞边界。缺失地理必须拒绝移动，不能回落成旧图。
+	level_id = int(cfg.get("level_id", 0))
+	_global = Geography.is_globe(cfg.get("generator_version"))
+	geo = null
+	world_size = Vector2i.ZERO
+	if _global and cfg.get("world_size") is Vector2i:
+		world_size = cfg.world_size
+		geo = ConfigLoader.geography(world_seed, int(cfg.generator_version), world_size)
+	active = cfg.get("map_id") == "level_1" and (not _global or (level_id == 1 and geo != null))
 	if active:
 		_skimmer_bank_seed = -1
-	rows = cfg.get("terrain_rows", []).duplicate()
-	roads = Roads.exits_for(cfg.level_id, world_seed) if cfg.has("level_index") and rows.size() == Roads.SIZE else []
+	var raw: Array = cfg.get("terrain_rows", [])
+	roads = Roads.exits_for(level_id, world_seed) if not _global and cfg.has("level_index") and raw.size() == Roads.SIZE else []
 	open_land.clear()
 	edge_rocks.clear()
 	_edge_water.clear()
+	_reset_routes()
+	_blocked = cfg.get("blocked_cells", [])
+	if allow_surface and not roads.is_empty() and ConfigLoader.matches_cached_generated_layout(cfg):
+		var patches := {}
+		Roads.Border.apply(cfg, [], roads, open_land, edge_rocks, _edge_water, patches)
+		_surface = LandSurface.new(raw, patches)
+		_rows = []
+	else:
+		_surface = null
+		_rows = raw.duplicate()
+		if not roads.is_empty():
+			Roads.Border.apply(cfg, _rows, roads, open_land, edge_rocks, _edge_water)
+	if active and tiles.is_empty():
+		generate(world_seed)
+
+
+## 仅在新远区的无行 setup 后同步调用，此时 _blocked 已绑定到本次副本。
+func _bind_remote_land(cfg: Dictionary, plan: RegionGenerator.RegionPlan) -> void:
+	_remote_key = plan._level_key
+	roads = Roads.exits_for(cfg.level_id, world_seed)
+	var patches := {}
+	Roads.Border.apply(cfg, [], roads, open_land, edge_rocks, _edge_water, patches)
+	_surface = LandSurface.new([], patches, plan, _blocked)
+
+
+func _reset_routes() -> void:
 	_navigation = null
 	_dock_grid = null
 	_paths.clear()
-	_grid.clear()
-	_blocked = cfg.get("blocked_cells", [])
-	if not roads.is_empty():
-		Roads.Border.apply(cfg, rows, roads, open_land, edge_rocks, _edge_water)
+	_dock_map = null
+	_dock_tiles.clear()
+	_chart_tiles.clear()
 	hint = ""
-	if active and tiles.is_empty():
-		generate(world_seed)
+
+
+## 仅成功切区后接管临时世界已验证的正式陆地区域，不替换西水、库存或装备。
+func adopt_land(prepared) -> void:
+	_detach_legacy()
+	_remote_key = prepared._remote_key
+	level_id = prepared.level_id
+	geo = prepared.geo
+	_global = prepared._global
+	world_size = prepared.world_size
+	active = false
+	_surface = prepared._surface
+	if _remote_key.z >= 0:
+		_surface._legacy_source = ConfigLoader.load_level_config.bind(_remote_key.z, _remote_key.x)
+	_rows = []
+	roads = prepared.roads
+	open_land = prepared.open_land
+	edge_rocks = prepared.edge_rocks
+	_edge_water = prepared._edge_water
+	_blocked = prepared._blocked
+	_reset_routes()
+
+
+func row_count() -> int:
+	if _surface != null and not _surface._exposed:
+		return Roads.SIZE
+	return _surface._legacy.size() if _surface != null else _rows.size()
+
+
+func row_width() -> int:
+	if _surface != null and not _surface._exposed:
+		return Roads.SIZE
+	return surface_line(0).length()
+
+
+func surface_line(y: int) -> String:
+	if _surface != null:
+		return _surface.line(y)
+	return str(_rows[y]) if y >= 0 and y < _rows.size() else ""
+
+
+func glyph_at(x: int, y: int) -> String:
+	if _surface != null:
+		return _surface.glyph_at(x, y)
+	var row := surface_line(y)
+	return row[x] if x >= 0 and x < row.length() else ""
 
 
 ## 仅玩家的旱路导航使用这个副本。设备和物流继续访问原始 TestMap。
@@ -84,154 +188,202 @@ func navigation_map(map: TestMap) -> TestMap:
 		return map
 	if _navigation == null:
 		var barriers := []
-		# 外圈哨兵令邻格搜索不会绕到上一行或下一行。
-		_grid.resize(_STRIDE * _STRIDE)
-		_grid.fill(-1)
-		for k in _STRIDE:
-			_grid[k] = -2
-			_grid[_STRIDE * (_STRIDE - 1) + k] = -2
-			_grid[k * _STRIDE] = -2
-			_grid[k * _STRIDE + _STRIDE - 1] = -2
 		for entry in _blocked:
 			var cell := Vector2i(int(entry[0]), int(entry[1])) if entry is Array else Vector2i(int(entry.x), int(entry.y))
 			if not open_land.has(cell):
 				barriers.append(entry)
-				_grid[_cell_index(cell)] = -2
 		_navigation = TestMap.new()
 		_navigation.setup(map.width, map.height, barriers)
 	return _navigation
 
 
-func _cell_index(cell: Vector2i) -> int:
-	return (cell.y + 1) * _STRIDE + cell.x + 1
+## 玩家可走格的唯一来源。格心半径不足半格，整机只覆盖本格；任一四邻格
+## 格心之间的直线也只经过这两格。旱地设备仍用未摊开西岸的原始 TestMap。
+func _route_grid(map: TestMap) -> AStarGrid2D:
+	if _dock_grid != null and _dock_gear == equipment and _dock_map == map and _dock_tiles == tiles:
+		return _dock_grid
+	_dock_gear = equipment
+	_dock_map = map
+	_dock_tiles = tiles.duplicate()
+	_paths.clear()
+	var west := WIDTH if active else 0
+	_dock_grid = AStarGrid2D.new()
+	_dock_grid.region = Rect2i(-west, 0, west + map.width, map.height)
+	_dock_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	_dock_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	_dock_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	_dock_grid.update()
+	for y in map.height:
+		for x in range(-west, map.width):
+			var cell := Vector2i(x, y)
+			if not _cell_allowed(map, cell, false):
+				_dock_grid.set_point_solid(cell)
+	return _dock_grid
 
 
-## 多源反向 BFS。一次生成到整片岸线的最短旱路，玩家偏离路线后不必重扫全图。
-func _border_paths(road: Dictionary) -> PackedInt32Array:
-	var parent := _grid.duplicate()
-	var queue := PackedInt32Array()
-	for span in road.approaches:
-		for k in range(span.x, span.y + 1):
-			var cell := _cell_index(Roads.Border.cell_at(road.dir, k))
-			if parent[cell] == -1:
-				queue.append(cell)
-				parent[cell] = cell
+## 多源反向 BFS。岸线允许从任意可通过的格心出界；无模块时保留旱路落点。
+func _border_paths(grid: AStarGrid2D, road: Dictionary) -> Dictionary:
+	var parent := {}
+	var queue: Array[Vector2i] = []
+	for k in Roads.SIZE:
+		var cell := Roads.Border.cell_at(road.dir, k)
+		if not grid.region.has_point(cell) or grid.is_point_solid(cell):
+			continue
+		if equipment == LAND and road.kind[k] == "L":
+			var dry := false
+			for span in road.approaches:
+				if k >= span.x and k <= span.y:
+					dry = true
+					break
+			if not dry:
+				continue
+		parent[cell] = cell
+		queue.append(cell)
 	var index := 0
 	while index < queue.size():
 		var cell := queue[index]
 		index += 1
-		for step in _OFFSETS:
-			var next: int = cell + step
-			if parent[next] == -1:
+		for dir in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]:
+			var next: Vector2i = cell + dir
+			if not parent.has(next) and grid.region.has_point(next) and not grid.is_point_solid(next):
 				parent[next] = cell
 				queue.append(next)
 	return parent
 
 
-func path_to_edge(map: TestMap, pos: Vector2, road: Dictionary) -> Array:
-	if road.is_empty() or open_land.is_empty() or not pos.is_finite() or not Rect2(0, 0, Roads.SIZE, Roads.SIZE).has_point(pos):
+func path_to_edge(map: TestMap, pos: Vector2, road: Dictionary, radius := 0.4) -> Array:
+	if road.is_empty() or not roads.has(road) or not _route_start(map, pos, radius):
 		return []
+	var grid := _route_grid(map)
 	if not _paths.has(road.target):
-		navigation_map(map)
-		_paths[road.target] = _border_paths(road)
-	var parent: PackedInt32Array = _paths[road.target]
-	var cell := _cell_index(Vector2i(pos.floor()))
-	if parent[cell] < 0:
+		_paths[road.target] = _border_paths(grid, road)
+	var parent: Dictionary = _paths[road.target]
+	var cell := Vector2i(pos.floor())
+	if not parent.has(cell):
 		return []
-	var points := []
-	while true:
+	var cells: Array[Vector2i] = [cell]
+	while parent[cell] != cell:
 		cell = parent[cell]
-		points.append(Vector2(cell % _STRIDE, floori(float(cell) / _STRIDE)) - Vector2.ONE * 0.5)
-		if parent[cell] == cell:
-			break
-	return points
+		cells.append(cell)
+	# 已经在接边格时仍返回格心，空数组留给真正不可达的路线。
+	if cells.size() == 1:
+		var center := Vector2(cell) + Vector2.ONE * 0.5
+		return [center] if can_stand(map, center, radius) else []
+	return _centers(map, cells, radius)
 
 
-## 返航不使用陆地导航副本：有负坐标、装备门槛、礁石和真实登陆点。
-## 只在第一次请求时建立当前装备的格网。机器人半径不足半格，四邻格中心间
-## 可沿直线移动，不从两个礁石间斜穿；终点始终位于岸上，不停在隔岸交互范围。
+func _route_start(map: TestMap, pos: Vector2, radius: float) -> bool:
+	return radius > 0.0 and radius < 0.5 and can_stand(map, pos, radius)
+
+
+func path_to_point(map: TestMap, pos: Vector2, target: Vector2, radius := 0.4) -> Array:
+	if _global:
+		return path_to_place(map, pos, level_id, target, radius)
+	if not _route_start(map, pos, radius) or not can_stand(map, target, radius):
+		return []
+	var cells := _route_grid(map).get_id_path(Vector2i(pos.floor()), Vector2i(target.floor()))
+	if cells.is_empty() or cells.back() != Vector2i(target.floor()):
+		return []
+	return _centers(map, cells, radius)
+
+
+## 取相邻世界格的带符号差逐段展开，整条线在当前地名的坐标系中连续。
+## 不将相邻格各自投影到锚点最近副本，以免绕开障碍后在半圈处突然折返。
+func path_to_place(map: TestMap, pos: Vector2, target_id: int, target: Vector2, radius := 0.4) -> Array[Vector2]:
+	if geo == null or not _route_start(map, pos, radius) or not geo.owns_position(target_id, target):
+		return []
+	var local := Vector2i(pos.floor())
+	var origin := geo.absolute(level_id, local)
+	var goal := geo.absolute(target_id, Vector2i(target.floor()))
+	if origin == goal:
+		return []
+	var line: Array[Vector2i] = geo.path(origin, goal, equipment >= SURFACE)
+	if line.is_empty() or line.back() != goal:
+		return []
+	var cells: Array[Vector2i] = [local]
+	var last := origin
+	for cell in line:
+		var dx := Geography.Coordinates.delta_x(last.x, cell.x, world_size.x)
+		var delta := Vector2i(dx, cell.y - last.y)
+		if delta.length_squared() != 1:
+			return []
+		local += delta
+		cells.append(local)
+		last = cell
+	return _centers(map, cells, radius)
+
+
 func route_to_station(map: TestMap, pos: Vector2, radius: float) -> Dictionary:
-	if not active or equipment < SURFACE or not can_stand(map, pos, radius):
+	if (not active and not _global) or not _route_start(map, pos, radius):
 		return {}
-	if _dock_grid == null or _dock_gear != equipment:
-		_dock_gear = equipment
-		_dock_grid = AStarGrid2D.new()
-		_dock_grid.region = Rect2i(-WIDTH, 0, WIDTH + map.width, map.height)
-		_dock_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-		_dock_grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
-		_dock_grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
-		_dock_grid.update()
-		for y in map.height:
-			for x in range(-WIDTH, map.width):
-				var cell := Vector2i(x, y)
-				var code := terrain(cell)
-				if code > equipment or (code == LAND and not open_land.has(cell) and map.is_cell_blocked(cell)):
-					_dock_grid.set_point_solid(cell)
-	var cells := _dock_grid.get_id_path(Vector2i(pos.floor()), Vector2i(SHORE))
-	if cells.is_empty():
+	var path: Array
+	if _global:
+		path = path_to_place(map, pos, 1, SHORE, radius)
+	else:
+		path = path_to_point(map, pos, SHORE, radius)
+	if path.is_empty() and (not active or Vector2i(pos.floor()) != Vector2i(SHORE)):
 		return {}
-	var path := []
-	for i in range(1, cells.size()):
-		path.append(Vector2(cells[i]) + Vector2.ONE * 0.5)
-	return {"goal": 1, "hops": [], "path": path}
+	var hops := []
+	if _global:
+		var previous := level_id
+		for point in path:
+			var owner := geo.owner(geo.absolute(level_id, Vector2i(point.floor())))
+			if owner == 0:
+				return {}
+			if previous != owner:
+				hops.append(owner)
+				previous = owner
+	return {"goal": 1, "hops": hops, "path": path}
+
+
+func _centers(map: TestMap, cells: Array[Vector2i], radius: float) -> Array[Vector2]:
+	# HUD 同格内侧移不重算路线，不能只看查询时的偏移量。下一格侧面贴着
+	# 障碍时先沿本格收回格心；两侧都开阔时可直达下一格，保留原航程。
+	var align := false
+	if cells.size() > 1:
+		var next := Vector2(cells[1]) + Vector2.ONE * 0.5
+		var side := Vector2(cells[1] - cells[0]).orthogonal()
+		align = not _center_clear(map, next + side, radius) or not _center_clear(map, next - side, radius)
+	var path: Array[Vector2] = []
+	for cell in cells:
+		var point := Vector2(cell) + Vector2.ONE * 0.5
+		if not _center_clear(map, point, radius):
+			return []
+		if align or cell != cells.front():
+			path.append(point)
+	return path
+
+
+## 导航的中间格可在别的地名；公开 can_stand 仍要求机身中心处于本地唯一副本。
+func _center_clear(map: TestMap, point: Vector2, radius: float) -> bool:
+	if _global:
+		return _cell_allowed(map, Vector2i(point.floor()), false)
+	return can_stand(map, point, radius)
 
 
 func generate(seed_value: int) -> void:
 	_dock_grid = null
+	_chart_tiles.clear()
 	world_seed = seed_value
-	var rng := RandomNumberGenerator.new()
-	rng.seed = world_seed
-	lake_x = rng.randi_range(-14, -10)
-	var bend := rng.randf_range(-1.5, 1.5)
-	tiles.resize((WIDTH + 1) * 64)
-	tiles.fill(ROCK)
-	for y in range(1, 63):
-		for x in range(-WIDTH + 1, 1):
-			var depth := ROCK
-			var mid := 26.0 + bend * sin(x * 0.32)
-			var width := 3.4 + maxf(0, -x - 16) * 0.6
-			if absf(y - mid) <= width:
-				depth = SURFACE
-			if abs(x - lake_x) <= 2 and y >= 12 and y < 27:
-				depth = SURFACE
-			if Vector2((x - lake_x) / 8.0, (y - 12) / 6.7).length() < 1.0:
-				depth = SURFACE
-			if x <= -26 + roundi(sin(y * 0.46) * 2.0):
-				depth = SURFACE if x > -33 + roundi(sin(y * 0.55)) else DEEP
-				if abs(y - 26) >= 4 and rng.randi_range(0, 34) == 0:
-					depth = REEF
-			tiles[y * (WIDTH + 1) - x] = depth
+	var west := WestPages.new(world_seed)
+	lake_x = west.lake_x
+	west.write_full(tiles)
 	finds.clear()
-	for x in [-3, -6, -9, -16, -21, -25, -30]:
-		_add(Vector2i(x, 26), "wet_drum")
-	for y in [21, 17, 13, 9]:
-		_add(Vector2i(lake_x, y), "wet_net")
-	for x in [-35, -38, -41, -45]:
-		_add(Vector2i(x, 26), "wet_wreck")
-	# 侧湾鼓励探索，保留从主航线到残骸的无礁通道。
-	for side in [-1, 1]:
-		for y in [10, 15]:
-			_add(Vector2i(lake_x + side * rng.randi_range(4, 5), y), "wet_net")
-		for x in [-37, -43]:
-			var target_y: int = 26 + side * rng.randi_range(6, 11)
-			for y in range(26, target_y + side, side):
-				tiles[y * (WIDTH + 1) - x] = DEEP
-			_add(Vector2i(x, target_y), "wet_wreck")
-
-
-func _add(cell: Vector2i, item: String) -> void:
-	var id := "water_%d_%d" % [cell.x, cell.y]
-	finds[id] = {"id": id, "item_id": item, "position": Vector2(cell) + Vector2.ONE * 0.5}
+	finds.merge(west.finds)
 
 
 ## 只读西水原图。玩家换区后 terrain() 改为当地地貌，不能拿它替远处的水机寻路。
 ## 只返回实际浅水、深水或不可航；地形本身不授予设备深潜能力。
 func skimmer_depth(cell: Vector2i) -> int:
-	if cell.x <= -WIDTH or cell.x > 0 or cell.y <= 0 or cell.y >= Roads.SIZE - 1 \
-			or tiles.size() != (WIDTH + 1) * Roads.SIZE:
+	return _west_depth(tiles, cell)
+
+
+static func _west_depth(surface: PackedByteArray, cell: Vector2i) -> int:
+	if cell.x <= -WIDTH or cell.x > 0 or cell.y <= 0 or cell.y >= WestPages.HEIGHT - 1 \
+			or surface.size() != (WIDTH + 1) * WestPages.HEIGHT:
 		return ROCK
-	var depth := tiles[cell.y * (WIDTH + 1) - cell.x]
-	return depth if depth == SURFACE or depth == DEEP else ROCK
+	var code := surface[cell.y * (WIDTH + 1) - cell.x]
+	return code if code == SURFACE or code == DEEP else ROCK
 
 
 ## 原水面机仍然只通行浅水，不因玩家获得潜水模块而自动升级。
@@ -258,6 +410,14 @@ func skimmer_dock() -> Vector2:
 			or world_seed < 0 or not skimmer_cell(Vector2i(berth)):
 		return Vector2.INF
 	if _skimmer_bank_seed != world_seed:
+		if _global:
+			# 驻留艇永远使用首区泊位，不取玩家当前地名下的同名局部格。
+			if geo == null or geo.depth(1, Vector2i(berth)) != SURFACE \
+					or geo.depth(1, Vector2i(SHORE + Vector2.LEFT)) != LAND or geo.depth(1, Vector2i(SHORE)) != LAND \
+					or (active and not _shore_clear(rows, _blocked)):
+				return Vector2.INF
+			_skimmer_bank_seed = world_seed
+			return berth
 		# 首区绑定后同时核对现场和原图。远区直接读档只核对首区原图。
 		var cfg := ConfigLoader.load_level_config(0, world_seed)
 		if cfg.get("map_id") != "level_1" or cfg.get("world_seed") != world_seed \
@@ -269,12 +429,23 @@ func skimmer_dock() -> Vector2:
 
 
 func terrain(cell: Vector2i) -> int:
+	if _global:
+		if geo == null:
+			return ROCK
+		var code: int = geo.depth(level_id, cell)
+		return ROCK if code < LAND or code > SHOAL else code
 	if active and cell.x <= 0:
-		if cell.x < -WIDTH or cell.y < 0 or cell.y >= 64:
+		if cell.x < -WIDTH or cell.y < 0 or cell.y >= WestPages.HEIGHT \
+				or tiles.size() != (WIDTH + 1) * WestPages.HEIGHT:
 			return ROCK
 		return tiles[cell.y * (WIDTH + 1) - cell.x]
-	if cell.x > 0 and cell.y > 0 and cell.y < rows.size() - 1 and cell.x < rows[cell.y].length() - 1:
-		return SURFACE if rows[cell.y][cell.x] == "w" else LAND
+	if _surface != null and not _surface._exposed:
+		if cell.x > 0 and cell.y > 0 and cell.y < Roads.SIZE - 1 and cell.x < Roads.SIZE - 1:
+			return SURFACE if _surface.wet_at(cell.x, cell.y) else LAND
+	else:
+		var image: Array = _surface._legacy if _surface != null else _rows
+		if cell.x > 0 and cell.y > 0 and cell.y < image.size() - 1 and cell.x < image[cell.y].length() - 1:
+			return SURFACE if image[cell.y][cell.x] == "w" else LAND
 	if _edge_water.has(cell):
 		return SURFACE
 	if edge_rocks.has(cell):
@@ -282,31 +453,96 @@ func terrain(cell: Vector2i) -> int:
 	return LAND
 
 
+## 水深描述地表；形态描述机器人。深水的水面也只需要浮航。
+func depth(cell: Vector2i) -> int:
+	match terrain(cell):
+		LAND, SHOAL:
+			return LAND
+		SURFACE:
+			return SURFACE
+		DEEP:
+			return DEEP
+	return -1
+
+
 func form(pos: Vector2) -> int:
-	return terrain(Vector2i(pos.floor()))
+	if not pos.is_finite():
+		return ROCK
+	var code := terrain(Vector2i(pos.floor()))
+	if code == SHOAL:
+		return LAND
+	if code == DEEP:
+		return DEEP if diving and equipment == DEEP else SURFACE
+	return code
+
+
+func _cell_allowed(map: TestMap, cell: Vector2i, explain: bool) -> bool:
+	if not _global and (cell.x < (-WIDTH if active else 0) or cell.y < 0 or cell.x >= map.width or cell.y >= map.height):
+		# 仅机身角在中心越界前可伸到邻区；没有对应的接壤地表则拒绝。
+		return not Roads.at_edge(roads, Vector2(cell) + Vector2.ONE * 0.5, 0.0, equipment >= SURFACE).is_empty()
+	var code := terrain(cell)
+	if not WestPages.can_cross(code, equipment >= SURFACE):
+		if explain:
+			if code == SURFACE or code == DEEP:
+				hint = "工坊 > 回收 > 水域 · 制作浮航模块"
+			elif code == ROCK or code == REEF:
+				hint = "前方有岩石，请沿岸绕行"
+		return false
+	# 西水含第 0 列，替换了原首区 TestMap 的封闭边缘。不可豁免内陆障碍。
+	return _global or code != LAND or (active and cell.x <= 0) or open_land.has(cell) or not map.is_cell_blocked(cell)
 
 
 func can_stand(map, pos: Vector2, radius: float, explain := false) -> bool:
-	if not pos.is_finite() or pos.x < (-WIDTH if active else 0) or pos.x >= map.width or pos.y < 0 or pos.y >= map.height:
+	return _fits(map, pos, radius, explain, false)
+
+
+## 分轴试走时中心可能已跨入相邻地名。此处先验全球地表，提交时再由目标地图验归属。
+func can_drive(map: TestMap, pos: Vector2, radius: float, explain := false) -> bool:
+	return _fits(map, pos, radius, explain, true)
+
+
+func _fits(map: TestMap, pos: Vector2, radius: float, explain: bool, probe: bool) -> bool:
+	if map == null or not pos.is_finite() or not is_finite(radius) or radius < 0.0 \
+			or radius > maxi(map.width, map.height):
 		return false
-	for offset in [Vector2(-1,-1), Vector2(-1,1), Vector2(1,-1), Vector2(1,1)]:
-		var p: Vector2 = pos + offset * radius
-		if p.x < 1 or p.x >= 63 or p.y < 1 or p.y >= 63:
-			if open_land.has(Vector2i(p.floor())):
-				continue
-			# 中心尚未过界时，机身四角可伸到邻区同一段陆地或水面。
-			if p.x < 0 or p.y < 0 or p.x >= map.width or p.y >= map.height:
-				if not Roads.at_edge(roads, p, 0.0, equipment > 0).is_empty():
-					continue
-		var depth := form(p)
-		if depth == LAND:
-			if not map.is_point_walkable(p):
-				return false
-		elif depth > equipment:
-			if explain and depth <= DEEP:
-				hint = "工坊 > 回收 > 水域 · 制作" + ("浮航模块" if equipment == 0 else "潜水模块")
+	if _global:
+		if geo == null:
 			return false
+		if probe:
+			if geo.locate(level_id, pos).is_empty():
+				return false
+		elif not geo.owns_position(level_id, pos):
+			return false
+	elif pos.x < (-WIDTH if active else 0) or pos.x >= map.width or pos.y < 0 or pos.y >= map.height:
+		return false
+	# 沿用包围盒边界与负坐标向下取整。逐格检查完整投影，不只看中心或四角。
+	var first := Vector2i((pos - Vector2.ONE * radius).floor())
+	var last := Vector2i((pos + Vector2.ONE * radius).floor())
+	for y in range(first.y, last.y + 1):
+		for x in range(first.x, last.x + 1):
+			if not _cell_allowed(map, Vector2i(x, y), explain):
+				return false
 	return true
+
+
+## 调用方只在成功的移动/换区后同步。试走和只读导航绝不能改变当前层。
+func sync_layer(pos: Vector2) -> void:
+	if diving and (equipment != DEEP or not pos.is_finite() or terrain(Vector2i(pos.floor())) != DEEP):
+		diving = false
+
+
+func set_diving(map: TestMap, pos: Vector2, radius: float, enabled: Variant) -> StringName:
+	if not enabled is bool:
+		return &"invalid_payload"
+	if enabled == diving:
+		return &"already_in_layer"
+	if enabled and equipment != DEEP:
+		return &"needs_dive"
+	if not can_stand(map, pos, radius) or (enabled and terrain(Vector2i(pos.floor())) != DEEP):
+		return &"not_divable"
+	diving = enabled
+	hint = ""
+	return &""
 
 
 func install(world, kind: Variant) -> StringName:
@@ -321,29 +557,94 @@ func install(world, kind: Variant) -> StringName:
 	return &""
 
 
+## 原生件的作业层不随玩家形态或清扫艇改装而改变。
+static func item_layer(item: String) -> int:
+	match item:
+		"wet_drum", "wet_net":
+			return SURFACE
+		"wet_wreck":
+			return DEEP
+	return -1
+
+
+## 玩家、驻留艇、异区恢复都以同一份西水原图核对身份和层。与当前陆区无关。
+func find_layer(id: String) -> int:
+	return _native_layer(id, finds, tiles)
+
+
+static func _native_layer(id: String, catalog: Dictionary, surface: PackedByteArray) -> int:
+	if not catalog.get(id) is Dictionary:
+		return -1
+	var row: Dictionary = catalog[id]
+	if row.get("id") != id or not row.get("item_id") is String \
+			or not row.get("position") is Vector2 or not row.position.is_finite():
+		return -1
+	var cell := Vector2i(row.position.floor())
+	var layer := item_layer(row.item_id)
+	if id != "water_%d_%d" % [cell.x, cell.y] or row.position != Vector2(cell) + Vector2.ONE * 0.5 \
+			or layer != _west_depth(surface, cell):
+		return -1
+	return layer
+
+
+## 仅由已经校验到达、作业层与舱位的两条收取路径同步提交。失败时不得再发货。
+func take_find(id: String, layer: int) -> bool:
+	if taken.has(id) or layer not in [SURFACE, DEEP] or layer > equipment or find_layer(id) != layer:
+		return false
+	taken[id] = true
+	return true
+
+
+## 在水面可越过深浅分界，潜水不得穿过露出水面的岸、礁或浅底。
+## 依次检查线段穿过的每个格。恰过格角时两侧都必须通，不能斜吸穿礁。
+func _clear_water(a: Vector2, b: Vector2, layer: int) -> bool:
+	var cell := Vector2i(a.floor())
+	var last := Vector2i(b.floor())
+	var delta := b - a
+	var step_x := signi(last.x - cell.x)
+	var step_y := signi(last.y - cell.y)
+	while cell != last:
+		var tx := INF if cell.x == last.x else (cell.x + int(step_x > 0) - a.x) / delta.x
+		var ty := INF if cell.y == last.y else (cell.y + int(step_y > 0) - a.y) / delta.y
+		if is_equal_approx(tx, ty):
+			if not _in_layer(cell + Vector2i(step_x, 0), layer) or not _in_layer(cell + Vector2i(0, step_y), layer):
+				return false
+			cell += Vector2i(step_x, step_y)
+		elif tx < ty:
+			cell.x += step_x
+		else:
+			cell.y += step_y
+		if not _in_layer(cell, layer):
+			return false
+	return true
+
+
+func _in_layer(cell: Vector2i, layer: int) -> bool:
+	var code := terrain(cell)
+	return code == DEEP or (layer == SURFACE and code == SURFACE)
+
+
+func _can_collect(world, pos: Vector2, layer: int, row: Dictionary, radius: float) -> bool:
+	var target: Vector2 = row.position
+	return layer >= SURFACE and layer <= equipment and layer == item_layer(row.item_id) \
+		and pos.distance_to(target) <= radius and world.remaining_capacity() >= world.unit_of(row.item_id) \
+		and find_layer(row.id) == layer and _clear_water(pos, target, layer)
+
+
 func collect(world, radius: float, events: Array) -> void:
 	var p: Vector2 = world.robot.pos
-	var depth := form(p)
-	if not active or depth not in [SURFACE, DEEP] or depth > equipment:
+	var layer := form(p)
+	if not active or layer not in [SURFACE, DEEP] or not is_finite(radius) or radius < 0:
 		return
 	for id in finds:
 		if taken.has(id):
 			continue
 		var row: Dictionary = finds[id]
-		var target: Vector2 = row.position
-		if p.distance_to(target) > radius or form(target) != depth or world.remaining_capacity() < GOODS[row.item_id].units:
+		if not _can_collect(world, p, layer, row, radius) or not take_find(id, layer):
 			continue
-		var clear := true
-		var steps := ceili(p.distance_to(target) * 4)
-		for i in range(1, steps):
-			if form(p.lerp(target, float(i) / steps)) != depth:
-				clear = false
-				break
-		if clear:
-			taken[id] = true
-			world.add_cargo(row.item_id, 1)
-			events.append({"type": &"waste_collected", "tick": world.tick, "payload": {
-				"waste_id": id, "item_id": row.item_id, "quantity": 1, "position": target}})
+		world.add_cargo(row.item_id, 1)
+		events.append({"type": &"waste_collected", "tick": world.tick, "payload": {
+			"waste_id": id, "item_id": row.item_id, "quantity": 1, "position": row.position}})
 
 
 ## 只证明真实水站此刻因出料空间不足卡住。断电中的在制任务、过期的堵仓标记
@@ -384,32 +685,76 @@ func step(world, events: Array) -> void:
 	consume(world, events, Work.SCALE)
 
 
+func _west_chart(pos: Vector2) -> bool:
+	return active and pos.x < 1.0 and (not _global or (pos.x >= 1 - WIDTH and pos.y >= 1 and pos.y < WestPages.HEIGHT - 1))
+
+
+## 老航图上的外沿是不可航哨兵；新地理借用这一圈显示真正的邻格。
+## 只改只读海图的副本，不把全球采样交给清扫艇，也不扩展历史清单。
+func _chart() -> PackedByteArray:
+	if not _global:
+		return tiles.duplicate()
+	if _chart_tiles.is_empty():
+		_chart_tiles = tiles.duplicate()
+		for y in WestPages.HEIGHT:
+			_chart_tiles[y * (WIDTH + 1) + WIDTH] = terrain(Vector2i(-WIDTH, y))
+		for y in [0, WestPages.HEIGHT - 1]:
+			for i in WIDTH:
+				_chart_tiles[y * (WIDTH + 1) + i] = terrain(Vector2i(-i, y))
+	return _chart_tiles.duplicate()
+
+
 func area(pos: Vector2) -> String:
-	if not active or pos.x > 1:
-		return "水面"
+	var code := terrain(Vector2i(pos.floor()))
+	if not _west_chart(pos):
+		if code == DEEP:
+			return "深海"
+		if code == SHOAL:
+			return "浅滩"
+		return "陆地" if code == LAND else "水面"
+	if code == SHOAL:
+		return "浅滩"
+	if code == LAND:
+		return "湖岸" if pos.y < 21 else "河岸"
 	if pos.x <= -23 or pos.y < 2:
-		return "外海" if form(pos) == DEEP else "近海"
+		return "外海" if code == DEEP else "近海"
 	if pos.y < 21 and pos.x >= -22:
 		return "镜湖"
 	return "河口" if pos.x < -16 else "西河"
 
 
-func view(world) -> Dictionary:
+## 返航、卸货和界面共用原交互距离，只从水域站一侧的干岸交接。
+func station_access(pos: Vector2) -> bool:
+	return active and pos.is_finite() and is_same(station.get("id"), WET) and is_same(station.get("pos"), SHORE) \
+		and pos.distance_to(SHORE) <= CollectionRules.UNLOAD_RANGE and terrain(Vector2i(pos.floor())) == LAND
+
+
+func view(world, pickup_radius := 0.0) -> Dictionary:
 	var p: Vector2 = world.robot.pos
 	var items := []
+	var cell := Vector2i(p.floor())
+	var layer := form(p)
 	if active:
 		for id in finds:
 			if not taken.has(id):
-				items.append(finds[id].duplicate())
+				var row: Dictionary = finds[id].duplicate()
+				if geo != null:
+					row.entity_id = geo.entity_id(geo.absolute(1, Vector2i(row.position.floor())), id)
+				row.layer = item_layer(row.item_id)
+				row.interactive = _can_collect(world, p, layer, row, pickup_radius)
+				items.append(row)
 	var count := 0
 	for id in GOODS:
 		count += world.cargo.get(id, 0)
-	var info := {"home": active, "gear": equipment, "form": form(p), "area": area(p), "finds": items,
+	var info := {"home": active, "gear": equipment, "form": layer, "area": area(p), "finds": items,
+		"terrain": terrain(cell), "depth": depth(cell), "diving": diving, "can_surface": diving,
+		"can_dive": not diving and equipment == DEEP and terrain(cell) == DEEP,
 		"wet_count": count, "hint": hint, "lake_x": lake_x, "remaining": finds.size() - taken.size(),
-		"near": active and p.distance_to(SHORE) <= 1.8, "station": Recycling.view(world, station)}
-	if active and p.x < 1:
+		"near": station_access(p), "station": Recycling.view(world, station)}
+	if _west_chart(p):
 		info.seed = world_seed
-		info.tiles = tiles.duplicate()
+		info.world_size = world_size
+		info.tiles = _chart()
 	return info
 
 
@@ -428,19 +773,49 @@ func restore(data: Variant, world, allow_partial := false) -> bool:
 		return false
 	if not data.get("taken") is Array or not data.get("input") is Dictionary:
 		return false
-	equipment = int(data.equipment)
+	if not taken.is_empty() or not station.input.is_empty() or not station.job.is_empty() or not station.output.is_empty():
+		return false
+	# 在异地打开时，西水可能是冷的。先在临时目录核对，拒绝坏档不触发原对象生成。
+	var candidate_tiles := tiles
+	var candidate_finds := finds
+	var candidate_lake := lake_x
 	if tiles.is_empty():
-		generate(world_seed)
+		var west := WestPages.new(world_seed)
+		candidate_tiles = PackedByteArray()
+		west.write_full(candidate_tiles)
+		candidate_finds = west.finds
+		candidate_lake = west.lake_x
+	var counts := {}
+	var removed := {}
 	for id in data.taken:
-		if not finds.has(id) or taken.has(id):
+		if not id is String or removed.has(id):
 			return false
-		var cell := Vector2i(finds[id].position.floor())
-		if tiles[cell.y * (WIDTH + 1) - cell.x] > equipment:
+		var layer := _native_layer(id, candidate_finds, candidate_tiles)
+		if layer < SURFACE or layer > int(gear):
 			return false
-		taken[id] = true
+		var item: String = candidate_finds[id].item_id
+		counts[item] = int(counts.get(item, 0)) + 1
+		removed[id] = true
+	# 在制品仍是 input 的子集，不可再算一遍；玩家和船舱的合账由 SaveCodec 校验。
+	var wet := station.duplicate(true)
 	for key in data.input:
 		var n = data.input[key]
-		if not GOODS.has(key) or not (n is float or n is int) or not (n >= 1 and n <= 6 and int(n) == n):
+		if not key is String or not GOODS.has(key) or not (n is float or n is int) \
+				or not (n >= 1 and n <= int(counts.get(key, 0)) and int(n) == n):
 			return false
-		station.input[key] = int(n)
-	return world.facility_input_used(station) <= station.input_limit and Recycling.restore(world, station, data, allow_partial)
+		wet.input[key] = int(n)
+	if world.facility_input_used(wet) > wet.input_limit or not Recycling.restore(world, wet, data, allow_partial):
+		return false
+	if tiles.is_empty():
+		tiles = candidate_tiles
+		finds = candidate_finds
+		lake_x = candidate_lake
+		_reset_routes()
+	# 世界档解码器在验证机器人坐标后，才可请求进入新版本保存的潜水层。
+	equipment = int(gear)
+	diving = false
+	taken = removed
+	station.input = wet.input
+	station.output = wet.output
+	station.job = wet.job
+	return true

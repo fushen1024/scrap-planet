@@ -8,11 +8,14 @@ const R := preload("res://data/industry_rules.gd")
 const A := preload("res://data/automation_rules.gd")
 const Transfer := preload("res://core/auxiliary_transfer.gd")
 const LINE_ACTIONS := ["connect", "pause", "resume", "remove"]
+const RETIRE_POLICY := "no_refund"
 const VERSION := 1
 const INPUT_LIMIT := 24
 const LIMIT := 2147483647
 var _seed := -1
 var _active_id := 0
+var _owner: WeakRef
+var _player_action := false
 var _terrain: TestMap
 var _sites := {}
 var _order := []
@@ -30,9 +33,12 @@ func setup(seed: int) -> void:
 		_seed = seed
 
 
-func bind_active(world: WorldState) -> bool:
-	if world == null or world.auxiliary != self or world.world_seed != _seed or _ready:
+func bind_active(world: WorldState, sim: Simulation) -> bool:
+	if world == null or world.auxiliary != self or world.world_seed != _seed or _ready \
+			or sim == null or sim.state != world or sim._preview_level \
+			or (_owner != null and _owner.get_ref() != sim):
 		return false
+	_owner = weakref(sim)
 	_active_id = world.get_instance_id()
 	_terrain = Sites.terrain(world)
 	_preview_origin = Vector2.INF
@@ -43,6 +49,19 @@ func bind_active(world: WorldState) -> bool:
 func _owns(world: WorldState) -> bool:
 	return world != null and world.auxiliary == self and _seed >= 0 and world.world_seed == _seed \
 			and world.get_instance_id() == _active_id
+
+
+## 只有手工签发/提交需要前台身份。自动用电、加工及运输仍由当前世界调度。
+func _manual(world: WorldState) -> bool:
+	if not _owns(world) or _owner == null:
+		return false
+	var sim := _owner.get_ref() as Simulation
+	return sim != null and sim.state == world and sim._auxiliary_manual()
+
+
+## 不入档。仅记录此账本真正接受的手工命令。
+func has_player_action() -> bool:
+	return _player_action
 
 
 func position_for(level: int) -> Vector2:
@@ -275,6 +294,32 @@ static func _reason(world: WorldState, map: TestMap, s: Dictionary, action: Stri
 	return &"output_full" if accepted else &"wet_only"
 
 
+## 迁址不替玩家拆线或收货。暂停的专线仍然占用两端；在制品也占真实输入。
+func _move_reason(world: WorldState, s: Dictionary, all_pending := false) -> StringName:
+	if s.is_empty():
+		return &"unknown_entity"
+	if s.has("link"):
+		return &"connected"
+	if s.blocked or not s.output.is_empty():
+		return &"output"
+	if _ready or (all_pending and not _pending.is_empty()) or str(world.level_id) in _pending \
+			or not s.job.is_empty() or not s.input.is_empty():
+		return &"processing"
+	for held in world._reservations.values():
+		if is_same(held.facility, s):
+			return &"reserved"
+	return &"ok"
+
+
+## 退役不得清除正在结算的记录，也不能借此隐式拆专线。
+func _retire_reason(world: WorldState, s: Dictionary) -> StringName:
+	if s.is_empty():
+		return &"unknown_entity"
+	if RETIRE_POLICY != "no_refund" or not _manual(world):
+		return &"manual_locked"
+	return _move_reason(world, s, true)
+
+
 func view(world: WorldState) -> Dictionary:
 	if not _owns(world):
 		return {}
@@ -284,7 +329,8 @@ func view(world: WorldState) -> Dictionary:
 		"within_range": false, "input": 0, "limit": INPUT_LIMIT, "capacity": Recycling.OUTPUT_LIMIT,
 		"batch": Recycling.BATCH_UNITS, "duration": Recycling.DURATION, "remaining": 0, "blocked": false,
 		"output": {}, "used": 0, "stacks": {}, "job": {}, "unload_quote": {}, "collect_quote": {},
-		"unload_reason": &"unknown_entity", "collect_reason": &"unknown_entity"}
+		"unload_reason": &"unknown_entity", "collect_reason": &"unknown_entity",
+		"retire_reason": _retire_reason(world, s), "retire_quote": {}}
 	if s.is_empty():
 		for grade in R.GRADES.size():
 			var key := "factory_kit/%d" % grade
@@ -294,6 +340,9 @@ func view(world: WorldState) -> Dictionary:
 		return row
 	row.merge(marker(world, world.level_id), true)
 	row["link"] = _link_view(world, s)
+	row["move_reason"] = _move_reason(world, s)
+	if row.retire_reason == &"ok":
+		row.retire_quote = quote(world, _terrain, {"action": "retire"})
 	row.job = s.job.duplicate(true)
 	row.stacks = s.input.duplicate()
 	for action in ["unload", "collect"]:
@@ -307,7 +356,7 @@ func _touch(key: String) -> void:
 
 
 func quote(world: WorldState, map: TestMap, request: Variant) -> Dictionary:
-	if not _owns(world) or map == null or _ready or not request is Dictionary or not request.get("action") is String:
+	if not _manual(world) or map == null or _ready or not request is Dictionary or not request.get("action") is String:
 		return {}
 	for field in request:
 		if not field is String:
@@ -326,6 +375,21 @@ func quote(world: WorldState, map: TestMap, request: Variant) -> Dictionary:
 			return {}
 		q.merge({"kit": request.kit, "position": request.position, "port": Sites.port(request.position),
 			"available": n, "quantity": 1, "price": 0})
+	elif action == "move":
+		if request.size() != 2 or not request.get("position") is Vector2 or _move_reason(world, s) != &"ok":
+			return {}
+		# 原台口允许玩家刚领完货；新址必须按当前占用、新旧台口、原始陆路重新校验。
+		var point: Vector2 = request.position
+		if not Sites.validate_auxiliary(world, _terrain, s.pos, false) \
+				or not Sites.validate_auxiliary(world, _terrain, point) or not Sites._clear_peer(point, s.pos):
+			return {}
+		q.merge({"facility_id": s.id, "kit": s.kit, "built_tick": s.built_tick,
+			"from": s.pos, "position": point, "port": Sites.port(point), "price": 0})
+	elif action == "retire":
+		if request.size() != 1 or _retire_reason(world, s) != &"ok":
+			return {}
+		q.merge({"facility_id": s.id, "position": s.pos, "port": Sites.port(s.pos), "kit": s.kit,
+			"built_tick": s.built_tick, "policy": RETIRE_POLICY, "refund_coins": 0, "refund_kits": 0})
 	elif action in LINE_ACTIONS:
 		if request.size() != 1:
 			return {}
@@ -372,9 +436,12 @@ static func _event(tick: int, id: String, level: int, kind: StringName, data: Di
 func command(world: WorldState, map: TestMap, payload: Variant) -> Dictionary:
 	if not payload is Dictionary or not payload.get("action") is String:
 		return _fail(&"invalid_payload")
+	if not _manual(world):
+		return _fail(&"invalid_command")
 	var request := {"action": payload.action}
-	if payload.action == "build":
+	if payload.action in ["build", "move"]:
 		request["position"] = payload.get("position")
+	if payload.action == "build":
 		request["kit"] = payload.get("kit")
 	var q := quote(world, map, request)
 	if not _matches(q, payload):
@@ -396,6 +463,21 @@ func command(world: WorldState, map: TestMap, payload: Variant) -> Dictionary:
 			_reindex()
 			kind = &"auxiliary_built"
 			data = {"kit": q.kit, "quantity": 1, "position": q.position}
+		"move":
+			s.pos = q.position
+			# 主场没动但终点变了。重新接入必须另按全程报价。
+			_preview_origin = Vector2.INF
+			_preview_path = []
+			kind = &"auxiliary_moved"
+			data = {"from": q["from"], "position": s.pos, "price": q.price}
+		"retire":
+			# 已断线、空台、无预留。保留本区修订序列；同址同一步重建仍是新确认。
+			_sites.erase(key)
+			_reindex()
+			_preview_origin = Vector2.INF
+			_preview_path = []
+			kind = &"auxiliary_retired"
+			data = {"position": s.pos, "kit": s.kit, "refund_coins": q.refund_coins, "refund_kits": q.refund_kits}
 		"connect", "pause", "resume", "remove":
 			if q.action == "connect":
 				var path := _route(world, _terrain, s)
@@ -428,6 +510,7 @@ func command(world: WorldState, map: TestMap, payload: Variant) -> Dictionary:
 			data = {"materials": gains}
 	_last_tick = world.tick
 	_touch(key)
+	_player_action = true
 	var event := _event(world.tick, s.id, world.level_id, kind, data)
 	return {"ok": true, "code": OK, "events": [event], "data": data.duplicate(true)}
 

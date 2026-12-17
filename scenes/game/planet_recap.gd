@@ -1,6 +1,8 @@
 extends RefCounted
 
 ## 首达回顾只消费已确认的历史副本；地图为区域示意，不从今天的清理、生产反推过去。
+const Geo := preload("res://systems/world/world_geography.gd")
+var _columns: Dictionary[int, int] = {}
 const Rules := preload("res://data/milestone_rules.gd")
 const ICONS := {
 	"salvage": preload("res://assets/ui/capability_salvage.png"),
@@ -26,6 +28,7 @@ var _levels := ConfigLoader.load_level_list()
 
 
 func close() -> void:
+	_columns.clear()
 	frames.clear()
 	playing = false
 	finished = false
@@ -33,11 +36,23 @@ func close() -> void:
 	elapsed = 0
 
 
-func start(seed_id: int, record: Dictionary, journal: Dictionary) -> bool:
+func start(seed_id: int, record: Dictionary, journal: Dictionary, geo: Geo = null) -> bool:
 	close()
 	if seed_id < 0 or record.is_empty() or record.regions.size() != WEST:
 		return false
 	seed_value = seed_id
+	# 历史遮罩按地名 ID 读取，列顺序只用于绘制，不推断到访或清理先后。
+	for place in _levels:
+		if geo == null:
+			_columns[place.id] = place.grid_x
+			continue
+		var anchor := geo.anchor(place.id)
+		var column := 0
+		for other in _levels:
+			var at := geo.anchor(other.id)
+			if at.y == anchor.y and at.x < anchor.x:
+				column += 1
+		_columns[place.id] = column
 	if journal.get("world_seed") == seed_value and journal.get("archive") == record:
 		# 首达与下一笔生意可在同一模拟步内发生；只看首达时封存的边界，不能以时间反推。
 		var issued := int(journal.get("first_mask", 0))
@@ -137,7 +152,7 @@ func _thumbnail(panel, frame: Dictionary, final: bool, phase: float) -> void:
 		var cell := Rect2(14, 111, 110, 15)
 		if id != WEST:
 			var level: Dictionary = _levels[id - 1]
-			cell = Rect2(14 + level.grid_x * 22, 44 + level.grid_y * 16, 21, 15)
+			cell = Rect2(14 + _columns[id] * 22, 44 + level.grid_y * 16, 21, 15)
 			code = "%02d" % id
 		var bit := 1 << (id - 1)
 		var visited: bool = frame.visited_mask & bit != 0
@@ -173,7 +188,9 @@ func _caption(panel, frame: Dictionary, final: bool, phase: float) -> void:
 		panel._text(140, 138, 163, "动植物 %d · 负荷为零" % frame.individuals, panel.LIGHT)
 		return
 	var location := "全局经营"
-	if frame.level_id == WEST:
+	if frame.id == "waste_collected" and frame.level_id == 0:
+		location = "野外"
+	elif frame.level_id == WEST:
 		location = "西部水域"
 	elif frame.level_id > 0:
 		location = "%02d %s" % [frame.level_id, _levels[frame.level_id - 1].name]

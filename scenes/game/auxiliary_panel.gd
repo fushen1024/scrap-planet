@@ -1,13 +1,15 @@
 extends RefCounted
 
-## 一区一台。手动交领和线路操作只提交绘制时的报价，接线和拆线还要二次确认。
+## 一区一台。只提交绘制时的报价；接线、拆线和整台拆除各自确认。
 const R := preload("res://data/industry_rules.gd")
+const BOUND_HINT := "先到辅助台停发，等货送达再拆线"
 const MACHINE := preload("res://assets/industry/advanced_recovery_plant.png")
 var active := false
 var grade := -1
 var routing := false
 var pending := {}
 var removing := false
+var retire_review := {}
 var _place := Vector2i(-1, -1)
 
 
@@ -19,6 +21,7 @@ func open() -> void:
 func close() -> void:
 	active = false
 	_leave_route()
+	retire_review = {}
 	grade = -1
 	_place = Vector2i(-1, -1)
 
@@ -39,6 +42,9 @@ func refresh(view: Dictionary) -> bool:
 		close()
 		return true
 	_place = key
+	if not retire_review.is_empty() and retire_review != row.get("retire_quote", {}):
+		_cancel_retire()
+		return true
 	if routing:
 		var link: Dictionary = row.get("link", {})
 		if not row.installed or link.is_empty():
@@ -151,6 +157,15 @@ static func _lane(panel, y: int, packet: Dictionary, link: Dictionary, inbound: 
 	panel._text(169, y + 15, 129, detail, ink if loaded or not link.connected else panel.DIM, true, 10)
 
 
+static func move_hint(reason: StringName) -> String:
+	match reason:
+		&"ok": return "空台免费迁址 · 新线另付"
+		&"output": return "迁址前先到台口领取出料"
+		&"processing": return "迁址前请保持供电，等加工结束"
+		&"connected": return BOUND_HINT
+		_: return "正在交料或状态变化，请重试"
+
+
 func _route(panel, row: Dictionary) -> String:
 	var link: Dictionary = row.link
 	var title := "未接线"
@@ -174,9 +189,11 @@ func _route(panel, row: Dictionary) -> String:
 		elif link.coins < link.price:
 			fee += " · 还差 %d 币" % (link.price - link.coins)
 		panel._text(10, 115, 291, fee, panel.GOLD, true, 10)
-		panel._button(10, 122, 140, "回辅助台", _leave_route)
-		panel._button(160, 122, 141, "核对接线 >", _review.bind(link.quote, false), ready, ready)
-		return "仅分未预留废品 · 产物回普通场"
+		var movable: bool = row.move_reason == &"ok"
+		panel._button(10, 122, 92, "回辅助台", _leave_route)
+		panel._button(109, 122, 92, "迁址 >", panel.layout_requested.emit.bind("auxiliary", "move"), false, movable)
+		panel._button(208, 122, 93, "核对接线 >", _review.bind(link.quote, false), ready, ready)
+		return move_hint(row.move_reason)
 	var can_remove: bool = not link.remove_quote.is_empty()
 	var advice := "暂停只停发车 · 在途货物继续送达"
 	if link.back.blocked:
@@ -187,11 +204,46 @@ func _route(panel, row: Dictionary) -> String:
 	panel._button(10, 122, 92, "回辅助台", _leave_route)
 	panel._button(109, 122, 92, "暂停" if link.enabled else "恢复", panel._send.bind("auxiliary", link.quote), not link.enabled, ready)
 	panel._button(208, 122, 93, "拆线 >", _review.bind(link.remove_quote, true), false, can_remove)
-	return "拆线不退费" if can_remove else "在途货物全部送达后才能拆线"
+	return "迁址先拆线 · 不退费" if can_remove else "在途货物全部送达后才能拆线"
+
+
+static func _retire_hint(reason: StringName) -> String:
+	match reason:
+		&"connected": return "拆台前须拆除专线"
+		&"output": return "拆台前先领完出料"
+		&"processing": return "拆台前请保持供电，等加工结束"
+		&"reserved": return "交料完成后才可拆台"
+		&"manual_locked": return "仅当前游戏可以拆台"
+		_: return ""
+
+
+func _review_retire(quote: Dictionary) -> void:
+	retire_review = quote.duplicate(true)
+
+
+func _cancel_retire() -> void:
+	retire_review = {}
+
+
+func _submit_retire(panel) -> void:
+	var quote := retire_review
+	_cancel_retire()
+	if not quote.is_empty():
+		panel._send("auxiliary", quote)
+
+
+func _retirement(panel) -> String:
+	panel._text(10, 68, 291, "拆除本区辅助台？", panel.ALERT, true)
+	panel._text(10, 97, 291, "不返套件，不退币料", panel.GOLD, true)
+	panel._button(10, 122, 140, "取消", _cancel_retire)
+	panel._button(160, 122, 141, "确认拆台", _submit_retire.bind(panel))
+	return "此操作不是拆线"
 
 
 func paint(panel) -> String:
 	var row: Dictionary = panel.data.auxiliary
+	if not retire_review.is_empty():
+		return _retirement(panel)
 	if routing and not row.get("link", {}).is_empty():
 		return _route(panel, row)
 	panel.draw_texture_rect(MACHINE, Rect2(13, 39, 54, 33), false)
@@ -218,11 +270,13 @@ func paint(panel) -> String:
 		if link.feed.blocked or link.back.blocked:
 			mode = "物流待卸"
 	panel._text(10, 113, 292, "%s · %s套件 · 每批 %d 格 · %s" % [access, grade_name, row.batch, mode], panel.DIM, true, 10)
-	panel._button(10, 122, 92, "交普通货", panel._send.bind("auxiliary", row.unload_quote),
+	panel._button(10, 122, 73, "交普通货", panel._send.bind("auxiliary", row.unload_quote),
 		not row.unload_quote.is_empty(), not row.unload_quote.is_empty())
-	panel._button(109, 122, 92, "物流 >" if connected else "接线 >", _open_route, connected, not link.is_empty())
-	panel._button(208, 122, 93, "领取出料", panel._send.bind("auxiliary", row.collect_quote),
+	panel._button(88, 122, 74, "物流 >" if connected else "接线/迁址 >", _open_route, connected, not link.is_empty())
+	panel._button(167, 122, 70, "领取出料", panel._send.bind("auxiliary", row.collect_quote),
 		not row.collect_quote.is_empty(), not row.collect_quote.is_empty())
+	var quote: Dictionary = row.get("retire_quote", {})
+	panel._button(242, 122, 59, "拆台 >", _review_retire.bind(quote), false, not quote.is_empty())
 	if not row.within_range:
 		return rejection(&"out_of_range")
 	if row.unload_reason == &"wet_only":
@@ -231,4 +285,5 @@ func paint(panel) -> String:
 		return rejection(row.collect_reason)
 	if row.unload_reason == &"output_full":
 		return "入料已满，请等加工腾位"
-	return "水域专属废品仍须送水域站"
+	var retire_hint := _retire_hint(row.get("retire_reason", &"unknown_entity"))
+	return "水域专属废品仍须送水域站" if retire_hint.is_empty() else retire_hint

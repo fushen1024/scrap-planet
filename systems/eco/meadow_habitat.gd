@@ -2,6 +2,7 @@ extends RefCounted
 
 ## 06.1 陆地和西部水道的区域级种群模型，每个区域独立一份。不创建场景实体，仅从实际采收事务发放再生资源。
 ## 物种 ID 与 field_art_data.gd 一致。数值为首轮模拟参数，不把美术演示的样例当作存档。
+const RemoteLand := preload("res://systems/world/remote_land.gd")
 const TICKS := preload("res://data/collection_rules.gd").STEPS_PER_SECOND
 const MAX_COUNT := 2147483647
 const Rules := preload("res://data/biome_habitat_rules.gd")
@@ -13,6 +14,8 @@ const HOST_FLOWERS := 3
 const QUALITY_GOAL := 9000
 
 var _seed := -1
+var _size := Vector2i.ZERO
+var _generator := 0
 var _level := -1
 var _descriptor := {}
 var _source_seed := -1
@@ -41,15 +44,22 @@ func setup(world: WorldState, industrial_load: Variant) -> bool:
 	if _seed >= 0 or world == null or not _integer(industrial_load, 0, MAX_COUNT) \
 			or not _integer(world.tick, 0, MAX_COUNT) or world.initial_waste_count <= 0:
 		return false
-	var cfg := ConfigLoader.load_level_config(world.level_id - 1, world.world_seed)
-	if cfg.get("level_id") != world.level_id or cfg.get("map_id") != world.map_id \
-			or cfg.get("generator_version") != world.generator_version or cfg.get("seed") != world.seed_value \
-			or cfg.wastes.size() != world.initial_waste_count:
-		return false
-	_descriptor = Rules.profile(cfg)
+	if world.water._remote_key.z >= 0:
+		_descriptor = RemoteLand.habitat(world)
+	elif ConfigLoader.is_global(world.generator_version):
+		_descriptor = RemoteLand.globe_habitat(world)
+	else:
+		var cfg := ConfigLoader.load_level_config(world.level_id - 1, world.world_seed, world.generator_version, world.world_size)
+		if cfg.get("level_id") != world.level_id or cfg.get("map_id") != world.map_id \
+				or cfg.get("generator_version") != world.generator_version or cfg.get("seed") != world.seed_value \
+				or cfg.wastes.size() != world.initial_waste_count:
+			return false
+		_descriptor = Rules.profile(cfg)
 	if not _assign(_descriptor.get("profile", "")):
 		return false
 	_seed = world.world_seed
+	_generator = world.generator_version
+	_size = world.world_size
 	_level = world.level_id
 	_source_seed = world.seed_value
 	_map_id = world.map_id
@@ -73,10 +83,12 @@ func setup_water(world: WorldState) -> bool:
 			return false
 	if not _assign(WEST):
 		return false
-	var cfg := ConfigLoader.load_level_config(0, world.world_seed)
+	var cfg := ConfigLoader.load_level_config(0, world.world_seed, world.generator_version, world.world_size)
 	if cfg.is_empty():
 		return false
 	_seed = world.world_seed
+	_generator = world.generator_version
+	_size = world.world_size
 	_level = cfg.level_id
 	_source_seed = cfg.seed
 	_map_id = cfg.map_id
@@ -100,7 +112,8 @@ func _assign(key: String) -> bool:
 
 
 func _matches(world: WorldState) -> bool:
-	if world == null or _seed < 0 or world.world_seed != _seed or world.generator_version != ConfigLoader.generator_version(_seed):
+	if world == null or _seed < 0 or world.world_seed != _seed \
+			or world.generator_version != _generator or world.world_size != _size:
 		return false
 	if profile == WEST:
 		return world.water.active and world.level_id == _level and world.map_id == _map_id \
@@ -289,7 +302,7 @@ func harvest_one(world: WorldState, keep: int) -> StringName:
 func kelp_readiness(world: WorldState) -> StringName:
 	var sea := world.water
 	if profile != WEST or _seed != world.world_seed or _tick != world.tick or sea.world_seed != _seed \
-			or world.generator_version != ConfigLoader.generator_version(_seed):
+			or world.generator_version != _generator or world.world_size != _size:
 		return &"habitat_mismatch"
 	if sea.equipment != WorldState.Water.DEEP:
 		return &"equipment_required"

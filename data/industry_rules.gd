@@ -24,6 +24,12 @@ const FIBER_SELL := 2  # 仅回购，低于直接购买一株纤维草的成本�
 const PRODUCT_PRICE := [10, 13, 16, 20, 24]
 const UPGRADE_PRICE := [20, 45, 80]
 const PRODUCT_LIMIT := 30
+## G04：常驻生产图纸，不是成品、设备许可或商会库存。
+const MALL_BEARING_SCHEMA := 41
+const MALL_BEARING := {"id": "mall_bearing", "name": "商城节金轴承", "price": 10,
+	"recipe": {"product": "bearing", "amounts": [2, 1, 1], "model": 1}}
+# G05 单件精密转子至少净用 5 金属（合金坯 3 + 装配 2），拆解仅回收其中 2 份。
+const ROTOR_RECOVERY_METAL := 2
 const MAX_INPUT := 99
 # 图纸 model 3 固定折算比例。基础三项及商城材料清单不扩容。
 const SUBSTITUTIONS := {"bio_resin": {"material": "plastic", "input": 3, "output": 2}}

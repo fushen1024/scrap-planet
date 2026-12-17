@@ -182,8 +182,8 @@ func paint(panel) -> String:
 		state = "已占两仓"
 	panel._text(10, 69, 292, "%s出料 %d · %s · 预约 %d" % [material(id), output, state, bin.reserved],
 		panel.ALERT if full or wet_locked else panel.GOLD, true, 10)
-	panel._text(10, 86, 292, "实箱 %d/%d  ·  %s  ·  需手提" % [
-		bin.used, board.capacity, stock_text(bin.stock)], panel.LIGHT, true, 10)
+	panel._text(10, 86, 292, "实箱 %d/%d  ·  %s  ·  %s" % [
+		bin.used, board.capacity, stock_text(bin.stock), "可售" if bin.has("trade_point") else "需手提"], panel.LIGHT, true, 10)
 	panel._button(10, 94, 68, "优先 %d >" % priority, func(): priority = priority % S.MAX_PRIORITY + 1)
 	panel._button(82, 94, 26, "-", func(): keep -= 1, false, not locked and keep > 0)
 	panel._text(109, 109, 39, "留%d" % keep, panel.DIM if locked else panel.GOLD, true, 10)
@@ -192,7 +192,8 @@ func paint(panel) -> String:
 		panel._button(178, 94, 122, "允许发货" if enabled else "停止发货", func(): enabled = not enabled, enabled)
 	else:
 		panel._text(179, 109, 121, "沿用同源保留" if locked else "数字小的先发", panel.DIM, true, 10)
-	var can_cut: bool = linked and current.packet == 0 and bin.used == 0
+	var last: bool = bin.has("trade_point") and not board.lines.any(func(other): return other.index == index and other.source != source)
+	var can_cut: bool = linked and current.packet == 0 and bin.used == 0 and not last
 	var pickup: Dictionary = data.get("sorting_check", {})
 	var near: bool = pickup.get("action") == "collect" and pickup.index == index
 	var label := "靠仓手提" if bin.used > 0 and not near else "整箱手提"
@@ -208,6 +209,8 @@ func paint(panel) -> String:
 		mode, request("connect")), not linked and allowed, allowed)
 	if full or wet_locked:
 		return "先在回收页安装浮航" if wet_locked else "最多接两仓，请先断开旧线"
+	if last:
+		return "末线须先清空，再到物流页拆柜"
 	if bin.used > 0:
 		return "先提空实箱再断线" if near else "仓旁1.8格内陆地，无遮挡且有余量"
 	if linked and current.packet > 0:

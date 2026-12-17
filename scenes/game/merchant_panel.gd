@@ -43,6 +43,8 @@ func expire_if_changed(view: Dictionary) -> bool:
 		var row: Dictionary = merchants[_seller]
 		if mode == "buy" and pending.get("id") == M.KELP_HARVESTER.id:
 			quote = row.get("kelp_blueprint", {}).get("quote", {})
+		elif mode == "buy" and pending.get("id") == M.UNION_BEARING.id:
+			quote = row.get("production_blueprint", {}).get("quote", {})
 		elif mode == "buy":
 			quote = row.supplies[_supply].quote if _supply < row.supplies.size() else {}
 		else:
@@ -176,6 +178,14 @@ func _preview(panel, row: Dictionary) -> String:
 		panel._text(120, 75, 179, "近海采藻机 · 永久图纸", panel.MINT, true, 11)
 		panel._text(94, 94, 206, "授权后可在近海藻床安装", panel.LIGHT, true, 10)
 		panel._text(94, 114, 206, "支付 %d 币 · 余 %d 币" % [pending.price, panel.data.coins - pending.price], panel.GOLD, true)
+	elif mode == "buy" and pending.id == M.UNION_BEARING.id:
+		title = "核对生产图纸"
+		confirm = "购买图纸"
+		tip = "只购配方，不送成品。删除不退款"
+		panel._icon(panel.PLAN_ICON, 94, 59, 23)
+		panel._text(120, 75, 179, "同盟轴承 V1 · 可研究", panel.MINT, true)
+		panel._text(94, 94, 206, "金属 %d   塑料 %d   有机 %d" % pending.recipe.amounts, panel.LIGHT, true)
+		panel._text(94, 114, 206, "支付 %d 币 · 余 %d 币" % [pending.price, pending.balance - pending.price], panel.GOLD, true)
 	elif mode == "buy":
 		title = "核对采购"
 		confirm = "确认采购"
@@ -234,6 +244,17 @@ func _order(panel, order: Dictionary) -> void:
 	_summary(panel, help, panel.DIM if ready or order.fulfilled else panel.ALERT)
 
 
+func _open_bearing(panel, plan: Dictionary) -> void:
+	if not plan.quote.is_empty():
+		_review(plan.quote)
+		return
+	match plan.reason:
+		&"not_discovered": panel.notice = "请先用金属2、塑料1试制轴承"
+		&"library_full": panel.notice = "图纸库已满，无法新增"
+		&"already_owned": panel.notice = "库中已有相同配比，可直接选用"
+		_: panel.notice = rejection(plan.reason, "merchant_buy")
+
+
 func _open_sea(panel, plan: Dictionary) -> void:
 	if not plan.owned:
 		if plan.quote.is_empty():
@@ -254,7 +275,9 @@ func _open_sea(panel, plan: Dictionary) -> void:
 func paint(panel) -> String:
 	var market: Dictionary = panel.data.market
 	var row: Dictionary = market.merchants[_seller]
-	var plans: bool = mode == "buy" and pending.is_empty() and not row.get("kelp_blueprint", {}).is_empty()
+	var bearing: Dictionary = row.get("production_blueprint", {})
+	var buying: bool = mode == "buy" and pending.is_empty()
+	var plans: bool = buying and (not bearing.is_empty() or not row.get("kelp_blueprint", {}).is_empty())
 	if plans:
 		panel._icon(panel.PLAN_ICON, 34, 59, 35)
 	elif row.docked and pending.is_empty():
@@ -263,7 +286,11 @@ func paint(panel) -> String:
 	else:
 		panel.draw_texture(PORTRAITS[_seller], Vector2(22, 60))
 	var seconds := ceili(float(market.remaining_ticks) / Simulation.STEPS_PER_SECOND)
-	if mode == "buy" and pending.is_empty() and not row.get("blueprint", {}).is_empty():
+	if buying and not bearing.is_empty():
+		var label := "已有同配图" if bearing.reason == &"already_owned" else "轴承图 %d币" % bearing.price
+		panel._text(8, 115, 82, "生产图纸", panel.DIM, true, 10)
+		panel._button(10, 126, 80, label, _open_bearing.bind(panel, bearing), not bearing.quote.is_empty())
+	elif buying and not row.get("blueprint", {}).is_empty():
 		if plans:
 			var label := "采藻机 >" if row.kelp_blueprint.owned else "采藻 %d币" % row.kelp_blueprint.price
 			panel._button(10, 99, 80, label, _open_sea.bind(panel, row.kelp_blueprint), true)

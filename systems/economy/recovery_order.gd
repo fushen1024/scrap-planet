@@ -11,24 +11,37 @@ const VERSION := 1
 const RADIUS := 1.0
 const BANKS := [1, 2]
 var _seed := -1
+var _size := Vector2i.ZERO
+var _generator := 0
 var _bank := 0
 var _stage := 0
 var _first := -1
 var _claimed := -1
 var _grant := {}
+var _first_gear := WorldState.Water.DEEP
+var _claimed_gear := WorldState.Water.DEEP
 var _sites := {}
 var _restored := false
 
 
-func setup(world_seed: int) -> bool:
+func setup(world_seed: int, generator := 0, world_size := Vector2i.ZERO) -> bool:
 	if _seed >= 0 or world_seed < 0 or world_seed > ConfigLoader.MAX_WORLD_SEED:
 		return false
+	var generation := ConfigLoader.generator_version(world_seed) if generator == 0 else generator
+	if ConfigLoader.is_global(generation):
+		if world_size not in [ConfigLoader.DEFAULT_WORLD_SIZE, ConfigLoader.COMPACT_WORLD_SIZE]:
+			return false
+	elif generation != ConfigLoader.generator_version(world_seed) or world_size != Vector2i.ZERO:
+		return false
 	_seed = world_seed
+	_generator = generation
+	_size = world_size
 	return true
 
 
 func _owns(world: WorldState) -> bool:
-	return world != null and world.recovery == self and world.world_seed == _seed and _seed >= 0
+	return world != null and world.recovery == self and world.world_seed == _seed and _seed >= 0 \
+			and world.generator_version == _generator and world.world_size == _size
 
 
 ## 只在第一次确有需要时定位。生境锚点已经过出生格洪泛，另与实际碰撞图交叉核对。
@@ -36,7 +49,7 @@ func _owns(world: WorldState) -> bool:
 func _points(bank: int) -> Array:
 	if _sites.has(bank):
 		return _sites[bank].duplicate()
-	var cfg := ConfigLoader.load_level_config(bank - 1, _seed)
+	var cfg := ConfigLoader.load_level_config(bank - 1, _seed, _generator, _size)
 	var habitat := Habitats.profile(cfg)
 	if habitat.get("profile") != "meadow" or habitat.get("biome") != "river":
 		return []
@@ -146,23 +159,78 @@ static func _pending(world: WorldState, regions: Dictionary, running: Dictionary
 	return false
 
 
-## 先做廉价排除，只有原生清单确实耗尽时才复用 H2 已验证的实际世界视图。
-static func _depleted(world: WorldState, regions: Dictionary, running: Dictionary) -> bool:
-	if not world.wastes.is_empty() or world.water.equipment != WorldState.Water.DEEP or world.water.finds.is_empty() \
-			or world.water.taken.size() != world.water.finds.size() or regions.size() + 1 != ConfigLoader.load_level_list().size():
+## 全球图无浮航时，不能要求先登上隔海的陆地才允许复育；旧图和已有浮航者仍须全清陆地。
+static func _on_foot(world: WorldState, gear: int) -> bool:
+	return ConfigLoader.is_global(world.generator_version) and gear == 0
+
+
+## 水货按每件所在的西水原图深度判定。异区也不能用当前地形代替，未取得的实物仍记在账上。
+static func _locked_water(world: WorldState, regions: Dictionary, running: Dictionary, gear: int) -> int:
+	var water := world.water
+	if water.finds.is_empty() or gear < 0 or gear > water.equipment:
+		return -1
+	if not _on_foot(world, gear):
+		if not world.wastes.is_empty() or regions.size() + 1 != ConfigLoader.load_level_list().size():
+			return -1
+		for key in regions:
+			if running.has(key):
+				if not running[key].wastes.is_empty():
+					return -1
+			elif not regions[key].waste.is_empty():
+				return -1
+	for id in water.finds:
+		var depth := water.find_layer(id)
+		if depth not in [WorldState.Water.SURFACE, WorldState.Water.DEEP] \
+				or (depth <= gear and not is_same(water.taken.get(id), true)):
+			return -1
+	return water.finds.size() - water.taken.size()
+
+
+## v4 的部分野外原生件需浮航。无浮航的复育兜底只检查已访经营中心；不改全球分母。
+static func _survey_cleanup(row: Dictionary, center_only: bool) -> bool:
+	var remaining = row.get("remaining")
+	if not center_only:
+		return remaining == 0
+	var field = row.get("field_remaining")
+	var total = row.get("field_total")
+	return remaining is int and field is int and total is int and field >= 0 and field <= total and remaining == field
+
+
+## 每次现场报价、提交都查已访中心。经过外围不等于已到访。
+## 读档时只复核历史上必经的出生中心与勘测岸；新到访的区域不能作废前一次勘测。
+static func _land_cleared(world: WorldState, report: Dictionary, gear: int, locked: int,
+		bank: int, restoring := false) -> bool:
+	if not _on_foot(world, gear):
+		return report.get("remaining") == locked
+	var center_only := world.generator_version == ConfigLoader.CONTINUITY_GENERATOR_VERSION
+	var start: int = BANKS[0]
+	if not is_same(world.visited.get(start), true) or not is_same(world.visited.get(bank), true) \
+			or not report.get("regions") is Dictionary:
 		return false
-	for key in regions:
-		if running.has(key):
-			if not running[key].wastes.is_empty():
-				return false
-		elif not regions[key].waste.is_empty():
+	for id in world.visited:
+		if restoring and id != start and id != bank:
+			continue
+		var row: Dictionary = report.regions.get("region_%d" % id, {})
+		if not is_same(row.get("visited"), true) or not _survey_cleanup(row, center_only):
 			return false
 	return true
 
 
-static func _suitable(row: Dictionary) -> bool:
+## 资产已按常驻卖价计入。优先保留能直接装配的实料，余额只能用于回购缺件。
+static func _can_equip(world: WorldState, assets: int) -> bool:
+	var bill := WorldState.Water.FLOAT if world.water.equipment == 0 else WorldState.Water.DIVE
+	var needed := 0
+	for id in bill:
+		var index := IndustryRules.MATERIALS.find(id)
+		var stock := world.material_count(id) - world.industry.production.reserved(id)
+		var used := clampi(stock, 0, bill[id])
+		needed += used * int(IndustryRules.SELL[index]) + (int(bill[id]) - used) * int(IndustryRules.BUY[index])
+	return assets >= needed
+
+
+static func _suitable(row: Dictionary, center_only := false) -> bool:
 	return row.get("visited", false) and row.profile == "meadow" and row.industrial_load == 0 \
-			and row.quality >= Meadow.QUALITY_GOAL and row.remaining == 0
+			and row.quality >= Meadow.QUALITY_GOAL and _survey_cleanup(row, center_only)
 
 
 func _check(world: WorldState, regions: Dictionary, running: Dictionary, grid: TestMap,
@@ -174,16 +242,24 @@ func _check(world: WorldState, regions: Dictionary, running: Dictionary, grid: T
 	result.assets = _funds(world)
 	if result.assets >= _price(START):
 		return &"sufficient_assets"
-	if not _depleted(world, regions, running):
+	if not world.wastes.is_empty():
+		return &"insufficient_cleanup"
+	var locked := _locked_water(world, regions, running, world.water.equipment)
+	if locked < 0:
 		return &"insufficient_cleanup"
 	if _pending(world, regions, running, freight):
 		return &"pending_goods"
 	var report := world.planet.view(world, regions, running)
-	if report.get("remaining") != 0:
+	if not _land_cleared(world, report, world.water.equipment, locked, world.level_id):
 		return &"insufficient_cleanup"
+	if locked > 0:
+		result.module = "float" if world.water.equipment == 0 else "dive"
+		if _can_equip(world, result.assets):
+			return &"module_affordable"
 	var row: Dictionary = report.regions.get("region_%d" % world.level_id, {})
 	var bank := world.ecology._active
-	if not _suitable(row) or bank == null or not bank._matches(world) or bank._tick != world.tick \
+	var center_only := world.generator_version == ConfigLoader.CONTINUITY_GENERATOR_VERSION and world.water.equipment == 0
+	if not _suitable(row, center_only) or bank == null or not bank._matches(world) or bank._tick != world.tick \
 			or bank._load != 0 or bank._quality < Meadow.QUALITY_GOAL:
 		return &"unsuitable_habitat"
 	var stock := world.ecology._stock
@@ -191,7 +267,7 @@ func _check(world: WorldState, regions: Dictionary, running: Dictionary, grid: T
 	result.cost = _price(result.grant)
 	result.minimum_cost = result.cost
 	for meadow in report.regions.values():
-		if _suitable(meadow):
+		if _suitable(meadow, center_only):
 			result.minimum_cost = mini(result.minimum_cost, _price(_shortfall(stock, meadow.populations)))
 	if result.minimum_cost == 0:
 		return &"self_sufficient"
@@ -214,7 +290,7 @@ func _check(world: WorldState, regions: Dictionary, running: Dictionary, grid: T
 		return &"out_of_range"
 	result.ready = true
 	var quote := {"world_seed": _seed, "level_id": world.level_id, "stage": _stage, "tick": world.tick, "target": result.target}
-	var identity := [get_instance_id(), world.get_instance_id(), quote, _first, result.grant, result.assets, result.minimum_cost]
+	var identity := [get_instance_id(), world.get_instance_id(), quote, world.water.equipment, _first, result.grant, result.assets, result.minimum_cost]
 	quote["quote_id"] = JSON.stringify(identity).sha256_text()
 	result.quote = quote
 	return &"ok"
@@ -251,6 +327,7 @@ func visit(world: WorldState, regions: Dictionary, running: Dictionary, grid: Te
 	var event := &"survey_started"
 	if _stage == 0:
 		_first = world.tick
+		_first_gear = world.water.equipment
 		_bank = world.level_id
 	else:
 		var inventory := world.ecology._stock
@@ -258,6 +335,7 @@ func visit(world: WorldState, regions: Dictionary, running: Dictionary, grid: Te
 		for id in _grant:
 			inventory[id] = inventory.get(id, 0) + _grant[id]
 		_claimed = world.tick
+		_claimed_gear = world.water.equipment
 		event = &"survey_completed"
 	_stage += 1
 	var data := {"level_id": _bank, "stage": _stage, "grant": _grant.duplicate()}
@@ -266,8 +344,13 @@ func visit(world: WorldState, regions: Dictionary, running: Dictionary, grid: Te
 
 
 func snapshot() -> Dictionary:
-	return {"version": VERSION, "world_seed": _seed, "level_id": _bank, "stage": _stage, "first_tick": _first,
+	var data := {"version": VERSION, "world_seed": _seed, "level_id": _bank, "stage": _stage, "first_tick": _first,
 			"claimed_tick": _claimed, "grant": _grant.duplicate()}
+	if _first_gear < WorldState.Water.DEEP:
+		data.first_gear = _first_gear
+		if _stage == 2:
+			data.claimed_gear = _claimed_gear
+	return data
 
 
 static func _integer(value: Variant, low: int, high: int) -> bool:
@@ -281,19 +364,37 @@ func restore(world: WorldState, raw: Variant, version: int, regions: Dictionary)
 	if raw == null and version < 23:
 		_restored = true
 		return true
-	if not raw is Dictionary or raw.size() != 7 or raw.get("version") != VERSION or raw.get("world_seed") != _seed \
+	if not raw is Dictionary or raw.get("version") != VERSION or raw.get("world_seed") != _seed \
 			or not _integer(raw.get("stage"), 0, 2) or not _integer(raw.get("level_id"), 0, 2) \
 			or not _integer(raw.get("first_tick"), -1, world.tick) or not _integer(raw.get("claimed_tick"), -1, world.tick) \
 			or not raw.get("grant") is Dictionary or raw.grant.size() > START.size():
 		return false
 	var stage := int(raw.stage)
 	var bank := int(raw.level_id)
+	# v36 及更早的调查只能在全清后签发。无扩展仍沿用严格全清，禁止降版夹带。
+	# 后续装备只增不减；校验签发时已能取得的实物，不要求升级后新开放的水货也已捡完。
+	var first_gear := WorldState.Water.DEEP
+	var claimed_gear := WorldState.Water.DEEP
+	if raw.has("first_gear"):
+		if version < 37 or stage == 0 or not _integer(raw.first_gear, 0, WorldState.Water.SURFACE):
+			return false
+		first_gear = int(raw.first_gear)
+		if stage == 2:
+			if not _integer(raw.get("claimed_gear"), first_gear, WorldState.Water.DEEP):
+				return false
+			claimed_gear = int(raw.claimed_gear)
+	if raw.size() != 7 + (stage if raw.has("first_gear") else 0):
+		return false
 	if stage == 0:
 		if bank != 0 or raw.first_tick != -1 or raw.claimed_tick != -1 or not raw.grant.is_empty():
 			return false
-	elif version < 23 or bank not in BANKS or raw.first_tick < 0 or not _depleted(world, regions, {}) \
-			or _points(bank).size() != 2 or world.planet.view(world, regions, {}).get("remaining") != 0:
-		return false
+	else:
+		if version < 23 or bank not in BANKS or raw.first_tick < 0 or _points(bank).size() != 2:
+			return false
+		var gear := claimed_gear if stage == 2 else first_gear
+		var locked := _locked_water(world, regions, {}, gear)
+		if locked < 0 or not _land_cleared(world, world.planet.view(world, regions, {}), gear, locked, bank, true):
+			return false
 	var granted := {}
 	if stage == 1 and (raw.claimed_tick != -1 or not raw.grant.is_empty()):
 		return false
@@ -312,5 +413,7 @@ func restore(world: WorldState, raw: Variant, version: int, regions: Dictionary)
 	_first = int(raw.first_tick)
 	_claimed = int(raw.claimed_tick)
 	_grant = granted
+	_first_gear = first_gear
+	_claimed_gear = claimed_gear
 	_restored = true
 	return true

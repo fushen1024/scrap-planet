@@ -1,6 +1,7 @@
 extends RefCounted
 
 ## G07 / 04.3。每区独立进料，地面专线把整包交给同区普通场。世界仅持有一份站内与在途库存。
+const Rules := preload("res://data/collection_rules.gd")
 const A := preload("res://data/automation_rules.gd")
 const Sites := preload("res://core/refinery_sites.gd")
 const Transfer := preload("res://core/auxiliary_transfer.gd")
@@ -110,6 +111,40 @@ static func _reason(world: WorldState, map: TestMap, site: Dictionary) -> String
 	return &"output_full" if accepted else &"wet_only"
 
 
+## 远区工作器只提供本区机舱；站内库存始终由当前世界的同一张表管理。
+func operating_port(level: int) -> Vector2:
+	var site: Dictionary = _sites.get(str(level), {})
+	return Sites.port(site.pos) if site.get("enabled", false) else Vector2.INF
+
+
+func fleet_port(active: WorldState, owner: WorldState, device: Dictionary) -> Vector2:
+	if not _owns(active) or owner.world_seed != _seed or owner.tick != active.tick \
+			or not is_same(owner.devices.get(device.id), device):
+		return Vector2.INF
+	var site: Dictionary = _sites.get(str(owner.level_id), {})
+	if site.is_empty() or not site.enabled or (not site.packet.is_empty() and site.remaining == 0):
+		return Vector2.INF
+	var free := INPUT_LIMIT - owner.facility_input_used(site)
+	for id in device.cargo:
+		if site.accepted_items.has(id) and owner.unit_of(id) <= free:
+			return Sites.port(site.pos)
+	return Vector2.INF
+
+
+func receive_device(active: WorldState, owner: WorldState, device: Dictionary, map: TestMap) -> Dictionary:
+	var port := fleet_port(active, owner, device)
+	if not port.is_finite() or port.distance_to(device.pos) > Rules.DEVICE_DEPOSIT_RANGE \
+			or not map.clear_segment(device.pos, port):
+		return {}
+	var key := str(owner.level_id)
+	var site: Dictionary = _sites[key]
+	var batch := owner.transfer_batch(device.cargo, site)
+	if batch.moved.is_empty():
+		return {}
+	_touch(key)
+	return {"id": site.id, "moved": batch.moved}
+
+
 func marker(world: WorldState, level: int) -> Dictionary:
 	var s: Dictionary = _sites.get(str(level), {})
 	if not _owns(world) or s.is_empty():
@@ -119,6 +154,76 @@ func marker(world: WorldState, level: int) -> Dictionary:
 		"path": s.path.duplicate(), "cells": s.path.size() - 1, "ticks": s.ticks,
 		"capacity": INPUT_LIMIT, "used": world.facility_input_used(s), "count": world.facility_input_used({"input": s.packet}),
 		"remaining": s.remaining, "blocked": not s.packet.is_empty() and s.remaining == 0}
+
+
+## 远程控制仅切换发车。票据同时绑定操作者所在区、目标站和本次存档实例。
+func _dispatch_quote(world: WorldState, key: String) -> Dictionary:
+	var site: Dictionary = _sites.get(key, {})
+	if not _owns(world) or site.is_empty():
+		return {}
+	var q := {"world_seed": _seed, "source": world.level_id, "level_id": int(key),
+		"facility_id": site.id, "action": "pause" if site.enabled else "resume"}
+	q["quote_id"] = JSON.stringify([_active_id, get_instance_id(), _revision.get(key, 0), q], "", true, true).sha256_text()
+	return q
+
+
+## 总览不复制每条路线或站内明细。只在玩家打开时构造。
+func network(world: WorldState, running: Dictionary, bases: Array) -> Array:
+	var rows := []
+	if not _owns(world):
+		return rows
+	for base in bases:
+		var key := str(base.id)
+		var site: Dictionary = _sites.get(key, {})
+		if site.is_empty():
+			continue
+		var owner: WorldState = world if base.id == world.level_id else running.get(key)
+		if owner == null or owner.level_id != base.id or owner.facilities.size() != 1:
+			continue
+		var main: Dictionary = owner.facilities.values()[0]
+		var used := owner.facility_input_used(site)
+		var blocked: bool = not site.packet.is_empty() and site.remaining == 0
+		var inbound := 0
+		for device in owner.devices.values():
+			if device.mode == "return" and device.path_target == "@field" and not device.path.is_empty():
+				inbound += 1
+		rows.append({"id": base.id, "name": base.name, "stationed": base.stationed, "inbound": inbound,
+			"enabled": site.enabled, "used": used, "capacity": INPUT_LIMIT, "blocked": blocked,
+			"packet": owner.facility_input_used({"input": site.packet}), "remaining": site.remaining,
+			"duration": site.ticks, "main_used": owner.facility_input_used(main), "main_limit": main.input_limit,
+			"output_blocked": main.blocked, "toggle": _dispatch_quote(world, key)})
+	return rows
+
+
+func dispatch(world: WorldState, running: Dictionary, payload: Dictionary) -> Dictionary:
+	if not payload.get("level_id") is int:
+		return _fail(&"invalid_payload")
+	var key := str(payload.level_id)
+	var quote := _dispatch_quote(world, key)
+	if not _matches(quote, payload) or (_last_tick != world.tick and not can_idle_skip(world)):
+		return _fail(&"quote_changed")
+	var owner: WorldState = world if quote.level_id == world.level_id else running.get(key)
+	if owner == null or owner.level_id != quote.level_id or owner.world_seed != _seed:
+		return _fail(&"quote_changed")
+	return _toggle(owner, world.tick, key, quote.action == "resume")
+
+
+static func _recall(owner: WorldState) -> void:
+	for device in owner.devices.values():
+		if device.path_target == "@field":
+			device.path = []
+			device.path_target = ""
+
+
+func _toggle(owner: WorldState, tick: int, key: String, enabled: bool) -> Dictionary:
+	var site: Dictionary = _sites[key]
+	site.enabled = enabled
+	if not enabled:
+		_recall(owner)
+	_last_tick = tick
+	_touch(key)
+	var event := _event(tick, owner.level_id, site, &"field_station_toggled", {"enabled": enabled})
+	return {"ok": true, "code": OK, "events": [event], "data": event.payload.duplicate(true)}
 
 
 func view(world: WorldState) -> Dictionary:
@@ -133,6 +238,7 @@ func view(world: WorldState) -> Dictionary:
 		row["unload_quote"] = quote(world, _terrain, {"action": "unload"})
 		row["toggle_quote"] = quote(world, _terrain, {"action": "pause" if s.enabled else "resume"})
 		row["remove_quote"] = quote(world, _terrain, {"action": "remove"})
+		row["can_move"] = not _busy(s)
 	return row
 
 
@@ -146,16 +252,25 @@ func quote(world: WorldState, map: TestMap, request: Variant) -> Dictionary:
 	var site: Dictionary = _sites.get(key, {})
 	var q := {"world_seed": _seed, "level_id": world.level_id, "action": request.action}
 	var cargo := {}
-	if request.action == "build":
-		if request.size() != 2 or not site.is_empty() or not request.get("position") is Vector2 \
-				or not Sites.validate_field(world, map, request.position):
+	if request.action in ["build", "move"]:
+		var moving: bool = request.action == "move"
+		if request.size() != 2 or not request.get("position") is Vector2:
+			return {}
+		if moving:
+			# 站内、途中及终点待卸的整包都必须清空。机舱不属于站内库存。
+			if site.is_empty() or _busy(site) or not Sites._clear_peer(request.position, site.pos):
+				return {}
+			q.merge({"from": site.pos, "facility_id": site.id, "enabled": site.enabled})
+		elif not site.is_empty():
+			return {}
+		if not Sites.validate_field(world, map, request.position):
 			return {}
 		var path := _route(world, _terrain, request.position)
 		var cells := path.size() - 1
 		if cells < 1:
 			return {}
 		q.merge({"position": request.position, "port": Sites.port(request.position), "path": path,
-			"cells": cells, "ticks": cells * A.TICKS_PER_CELL, "price": BASE_PRICE + cells * A.PRICE_PER_CELL})
+			"cells": cells, "ticks": cells * A.TICKS_PER_CELL, "price": (0 if moving else BASE_PRICE) + cells * A.PRICE_PER_CELL})
 	else:
 		if request.size() != 1 or site.is_empty():
 			return {}
@@ -208,7 +323,7 @@ func command(world: WorldState, map: TestMap, payload: Variant) -> Dictionary:
 	if not payload is Dictionary or not payload.get("action") is String:
 		return _fail(&"invalid_payload")
 	var request := {"action": payload.action}
-	if payload.action == "build":
+	if payload.action in ["build", "move"]:
 		request["position"] = payload.get("position")
 	var q := quote(world, map, request)
 	if not _matches(q, payload) or (_last_tick != world.tick and not can_idle_skip(world)):
@@ -227,14 +342,24 @@ func command(world: WorldState, map: TestMap, payload: Variant) -> Dictionary:
 			_reindex()
 			kind = &"field_station_built"
 			data = {"price": q.price, "cells": q.cells}
+		"move":
+			if world.industry.coins < q.price:
+				return _fail(&"insufficient_coins")
+			# 仅替换站址和重算的专线。清除旧站口目标，不动货舱、启停、建成步和其他区域。
+			world.industry.coins -= q.price
+			_recall(world)
+			site.pos = q.position
+			site.path = q.path
+			site.ticks = q.ticks
+			kind = &"field_station_moved"
+			data = {"from": q.from, "price": q.price, "cells": q.cells, "enabled": site.enabled}
 		"remove":
+			_recall(world)
 			_sites.erase(key)
 			_reindex()
 			kind = &"field_station_removed"
 		"pause", "resume":
-			site.enabled = q.action == "resume"
-			kind = &"field_station_toggled"
-			data = {"enabled": site.enabled}
+			return _toggle(world, world.tick, key, q.action == "resume")
 		"unload":
 			var batch := world.transfer_batch(world.cargo, site)
 			if batch.moved.is_empty():

@@ -4,7 +4,8 @@ extends RefCounted
 ## 权威世界状态。所有资源变化都经由 Simulation 提交，UI 只读取 query() 返回的副本。
 ## 字段与 docs/INTERFACES.md 的「V0.1 只读视图与存档」一节保持一致。
 
-const SCHEMA_VERSION := 34
+const SCHEMA_VERSION := 42
+const SOLAR_ANCHOR_VERSION := 40
 const MAX_TICK := 2147483647
 const Water := preload("res://systems/world/waterways.gd")
 var water := Water.new()
@@ -47,6 +48,11 @@ var map_id: String = "test_map_64"
 ## 整局身份从配置初始化。seed_value 是本区实际生成种子，可能经过重试。
 var world_seed := ConfigLoader.DEFAULT_WORLD_SEED
 var generator_version := GENERATOR_VERSION
+## 环形世界的物理尺寸与野外原生件差异只归当前完整会话，不写入经济区快照。
+var world_size := Vector2i.ZERO
+var field_taken := {}
+## 仅活动世界持有真实到访表。远区不能通过驻留或预览新增到访。
+var visited := {}
 var seed_value: int = 0
 
 ## 机器人：{ id: String, pos: Vector2, radius: float }
@@ -128,6 +134,9 @@ func setup(config: Dictionary) -> void:
 	map_id = str(config.get("map_id", "test_map_64"))
 	world_seed = int(config.get("world_seed", ConfigLoader.DEFAULT_WORLD_SEED))
 	generator_version = int(config.get("generator_version", ConfigLoader.generator_version(world_seed)))
+	world_size = config.get("world_size", Vector2i.ZERO)
+	field_taken = {}
+	visited = {}
 	seed_value = int(config.get("seed", 0))
 	tick = 0
 	base_capacity = int(config.get("cargo_capacity", 12))
@@ -161,11 +170,11 @@ func setup(config: Dictionary) -> void:
 	power = Power.new()
 	remediation = Remediation.new()
 	planet = Planet.new()
-	planet.setup(world_seed)
+	planet.setup(world_seed, generator_version, world_size)
 	journal = Journal.new()
 	journal.setup(world_seed)
 	recovery = RecoveryOrder.new()
-	recovery.setup(world_seed)
+	recovery.setup(world_seed, generator_version, world_size)
 	harvesters = FiberHarvesters.new()
 	harvesters.setup(world_seed)
 	kelp_farm = KelpFarm.new()
@@ -270,10 +279,71 @@ func query_wastes_near(center: Vector2, radius: float) -> Array:
 			"distance": d,
 			"pos": w["pos"],
 		})
-	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		if not is_equal_approx(a["distance"], b["distance"]):
-			return a["distance"] < b["distance"]
-		return str(a["id"]) < str(b["id"]))
+	rows.sort_custom(_nearer_waste)
+	return rows
+
+
+func _nearer_waste(a: Dictionary, b: Dictionary) -> bool:
+	if not is_equal_approx(a["distance"], b["distance"]):
+		return a["distance"] < b["distance"]
+	return str(a["id"]) < str(b["id"])
+
+
+## 画面允许跨经线的局部副本；拿走后所有视图都按同一规范 ID 消失。
+func visible_field(bounds: Rect2) -> Array:
+	var result := []
+	if not ConfigLoader.is_global(generator_version) or water.geo == null:
+		return result
+	for row in water.geo.field_items(level_id, bounds):
+		if not field_taken.has(row.id):
+			result.append(row.duplicate(true))
+	return result
+
+
+## 只在吸附半径内检查。线段穿水或擦过岩石角不能把对岸的原生件拉过来。
+func _dry_reach(a: Vector2, b: Vector2) -> bool:
+	var cell := Vector2i(a.floor())
+	var end_cell := Vector2i(b.floor())
+	var delta := b - a
+	var dx := signi(end_cell.x - cell.x)
+	var dy := signi(end_cell.y - cell.y)
+	while cell != end_cell:
+		var tx := INF if cell.x == end_cell.x else (cell.x + int(dx > 0) - a.x) / delta.x
+		var ty := INF if cell.y == end_cell.y else (cell.y + int(dy > 0) - a.y) / delta.y
+		if is_equal_approx(tx, ty):
+			if water.terrain(cell + Vector2i(dx, 0)) not in [Water.LAND, Water.SHOAL] \
+					or water.terrain(cell + Vector2i(0, dy)) not in [Water.LAND, Water.SHOAL]:
+				return false
+			cell += Vector2i(dx, dy)
+		elif tx < ty:
+			cell.x += dx
+		else:
+			cell.y += dy
+		if water.terrain(cell) not in [Water.LAND, Water.SHOAL]:
+			return false
+	return true
+
+
+## 随行机和驻机按本地索引领任务，不读取野外或邻地的渲染副本。
+func player_wastes_near(center: Vector2, radius: float) -> Array:
+	var global_map := ConfigLoader.is_global(generator_version)
+	var rows := query_wastes_near(center, radius) if not global_map or visited.has(level_id) else []
+	if not global_map or water.geo == null:
+		return rows
+	var count := rows.size()
+	# Rect2 的右下边不包含在内，先稍放宽候选框，再按精确距离筛选。
+	for row in visible_field(Rect2(center, Vector2.ZERO).grow(radius + 0.001)):
+		var distance := center.distance_to(row.position)
+		if distance > radius or row.owner != level_id or not water.geo.owns_position(level_id, row.position):
+			continue
+		var native := water.geo.field_item(row.id)
+		if native.is_empty() or native != row or water.geo.absolute(level_id, Vector2i(row.position.floor())) != row.cell:
+			continue
+		if Water.GOODS.has(row.item_id) or not item_units.has(row.item_id) or not _dry_reach(center, row.position):
+			continue
+		rows.append({"id": row.id, "distance": distance, "pos": row.position, "field_item": row.item_id})
+	if rows.size() != count:
+		rows.sort_custom(_nearer_waste)
 	return rows
 
 
@@ -292,6 +362,63 @@ func used_capacity() -> int:
 
 func capacity_effective() -> int:
 	return cargo_capacity + temp_capacity
+
+
+## 只装配未发布的候选。地名不能改变随身仓，更不能用目标地图的默认占格重算货物。
+func carry_player_from(source: WorldState, position: Vector2, terrain: TestMap) -> bool:
+	if source == self or not source._reservations.is_empty() or not position.is_finite() \
+			or robot.id != source.robot.id or robot.radius != source.robot.radius \
+			or world_seed != source.world_seed or generator_version != source.generator_version or world_size != source.world_size:
+		return false
+	water.equipment = source.water.equipment
+	if not water.can_stand(terrain, position, source.robot.radius):
+		return false
+	if source.base_capacity < 1 or source.temp_capacity < 0 or source.used_capacity() > source.capacity_effective():
+		return false
+	for item in source.cargo:
+		if not source.item_units.has(item) or not item_units.has(item) or source.unit_of(item) != unit_of(item) \
+				or unit_of(item) < 1 or not source.cargo[item] is int or source.cargo[item] < 1:
+			return false
+	robot.pos = position
+	base_capacity = source.base_capacity
+	cargo_capacity = source.cargo_capacity
+	temp_capacity = source.temp_capacity
+	cargo = source.cargo.duplicate()
+	upgrades = source.upgrades.duplicate()
+	active_buffs = source.active_buffs.duplicate()
+	hp = source.hp
+	return true
+
+
+## 驻留机只存在于本地记录；随行机重置本地路径和预约，保留设备身份、货物及分区作业范围。
+func carry_fleet_from(source: WorldState, terrain: TestMap) -> bool:
+	var base: Vector2 = facilities.values()[0].pos
+	for device in source.devices.values():
+		if devices.has(device.id):
+			return false
+		if device.stationed:
+			continue
+		if not terrain.can_stand(base, 0.4):
+			return false
+		var zone: Dictionary = device.zones.get(str(level_id), {})
+		if not zone.is_empty() and not terrain.can_stand(Vector2(zone.x, zone.y), 0.4):
+			return false
+		var used := 0
+		for item in device.cargo:
+			if Water.GOODS.has(item) or not item_units.has(item) or source.unit_of(item) != unit_of(item) \
+					or not device.cargo[item] is int or device.cargo[item] < 1:
+				return false
+			used += unit_of(item) * int(device.cargo[item])
+		if used != device.cargo_used or used > device.capacity:
+			return false
+		add_device(device.id, base, device.capacity)
+		var carried: Dictionary = devices[device.id]
+		carried.cargo = device.cargo.duplicate()
+		carried.cargo_used = used
+		carried.grade = device.grade
+		carried.paused = device.paused
+		carried.zones = device.zones.duplicate(true)
+	return true
 
 
 func remaining_capacity() -> int:
@@ -344,7 +471,7 @@ func facility_input_used(facility: Dictionary) -> int:
 
 
 ## 同时预留来源件数和目标空间。只有提交才修改货舱，取消直接释放。
-func reserve_batch(source: Dictionary, facility: Dictionary) -> Dictionary:
+func reserve_batch(source: Dictionary, facility: Dictionary, require_full := false) -> Dictionary:
 	var free := int(facility.input_limit) - facility_input_used(facility)
 	var available := source.duplicate()
 	for held in _reservations.values():
@@ -370,8 +497,13 @@ func reserve_batch(source: Dictionary, facility: Dictionary) -> Dictionary:
 		if count > 0:
 			moved.append({"item_id": id, "quantity": count})
 			free -= count * unit
-	if moved.is_empty():
+	# 整车到货必须一次容纳所有原件。预留不足时不发票、不占位，旧交料仍可分批。
+	if moved.is_empty() or (require_full and moved.size() != source.size()):
 		return {"ticket": 0, "accepted": accepted}
+	if require_full:
+		for row in moved:
+			if row.quantity != source[row.item_id]:
+				return {"ticket": 0, "accepted": accepted}
 	_ticket_id += 1
 	_reservations[_ticket_id] = {
 		"source": source, "facility": facility, "space": initial_free - free, "moved": moved,
@@ -406,8 +538,8 @@ func commit_batch(ticket: int) -> Array:
 
 
 ## 交料仅入队。已预留的在制品仍占用输入空间。
-func transfer_batch(source: Dictionary, facility: Dictionary) -> Dictionary:
-	var held := reserve_batch(source, facility)
+func transfer_batch(source: Dictionary, facility: Dictionary, require_full := false) -> Dictionary:
+	var held := reserve_batch(source, facility, require_full)
 	var moved := commit_batch(held.ticket)
 	for row in moved:
 		facility.input[row.item_id] = int(facility.input.get(row.item_id, 0)) + row.quantity
@@ -456,6 +588,31 @@ func add_device(device_id: String, pos: Vector2, capacity: int) -> void:
 		"path": [],
 		"path_target": "", "grade": 0, "zones": {}, "work": 0, "paused": false, "stationed": false,
 	}
+
+
+## 接收位置必须属于真实普通处理场相通的原生陆地，不许把世界地图上的荒野投到站旁。
+func sweeper_target(terrain: TestMap, point: Vector2) -> bool:
+	if terrain == null or facilities.size() != 1 or not point.is_finite() or not terrain.can_stand(point, 0.4):
+		return false
+	var base: Vector2 = facilities.values()[0].pos
+	return terrain.reachable_from(Vector2i(base.floor())).has(Vector2i(point.floor()))
+
+
+func adopt_sweeper(row: Dictionary, terrain: TestMap) -> bool:
+	var point := Vector2(row.target_x, row.target_y)
+	if row.target != level_id or devices.has(row.id) or not sweeper_target(terrain, point):
+		return false
+	add_device(row.id, point, row.capacity)
+	var device: Dictionary = devices[row.id]
+	device.grade = row.grade
+	device.paused = row.paused
+	device.stationed = true
+	device.zones = row.zones.duplicate(true)
+	if is_same(row.get("whole_region"), true):
+		device.zones.erase(str(level_id))
+	else:
+		device.zones[str(level_id)] = {"x": point.x, "y": point.y}
+	return true
 
 
 func get_device(device_id: String) -> Dictionary:
@@ -668,7 +825,7 @@ func _device_rows(residents_only: bool) -> Array:
 		var task := {}
 		var key := str(d.target_id)
 		if d.mode == "return":
-			key = "@home"
+			key = "@field" if d.path_target == "@field" and not d.path.is_empty() else "@home"
 		elif d.mode != "collect" or not wastes.has(key):
 			key = ""
 		if not key.is_empty():
@@ -676,7 +833,7 @@ func _device_rows(residents_only: bool) -> Array:
 			if d.path_target == key:
 				for cell: Vector2i in d.path:
 					steps.append(cell.x + cell.y * pollution.width)
-			task = {"target": key, "work": d.work if key != "@home" else 0, "steps": steps}
+			task = {"target": key, "work": d.work if d.mode == "collect" else 0, "steps": steps}
 		device_rows.append({
 			"id": device_id, "task": task,
 			"x": d["pos"].x, "y": d["pos"].y,
@@ -767,6 +924,13 @@ func to_save() -> Dictionary:
 		"hp_max": hp_max,
 		"temp_capacity": temp_capacity,
 	})
+	# 水域账的其他消费者无需感知玩家层；只在玩家完整存档中写出。
+	result.water["diving"] = water.diving
+	if ConfigLoader.is_global(generator_version):
+		result["world_size"] = [world_size.x, world_size.y]
+		var ids := field_taken.keys()
+		ids.sort()
+		result["field_taken"] = ids
 	# 无分拣的档不产生额外空账；实体线路与货箱只在全局快照保存一次。
 	var sorting := ports.snapshot()
 	if not sorting.get("lines", []).is_empty():

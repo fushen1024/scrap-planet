@@ -72,7 +72,7 @@ func bind_active(world: WorldState) -> void:
 static func _away_quality(world: WorldState, plot: Meadow) -> int:
 	var sea := world.water
 	if sea.active or plot.profile != WEST or sea.world_seed != plot._seed or world.world_seed != plot._seed \
-			or world.generator_version != ConfigLoader.generator_version(plot._seed) \
+			or world.generator_version != plot._generator or world.world_size != plot._size \
 			or plot._total <= 0 or sea.finds.size() != plot._total or sea.taken.size() > plot._total:
 		return -1
 	var quality := plot._wet_quality(world)
@@ -83,9 +83,8 @@ static func _away_quality(world: WorldState, plot: Meadow) -> int:
 	for id in sea.taken:
 		if not sea.finds.has(id) or not is_same(sea.taken[id], true):
 			return -1
-		var cell := Vector2i(sea.finds[id].position.floor())
-		var index := cell.y * (WorldState.Water.WIDTH + 1) - cell.x
-		if index < 0 or index >= sea.tiles.size() or sea.tiles[index] > sea.equipment:
+		var layer := sea.find_layer(id)
+		if layer < WorldState.Water.SURFACE or layer > sea.equipment:
 			return -1
 	return quality
 
@@ -360,7 +359,8 @@ func restore(world: WorldState, raw: Variant, version: int, other_banks: Diction
 				return false
 		else:
 			var bank = world if key == str(world.level_id) else other_banks.get(key)
-			if not bank is WorldState or bank.world_seed != world.world_seed or str(bank.level_id) != key:
+			if not bank is WorldState or bank.world_seed != world.world_seed or str(bank.level_id) != key \
+					or bank.generator_version != world.generator_version or bank.world_size != world.world_size:
 				return false
 			var burden: int = world.remediation.load_for(world, int(key))
 			if not candidate.setup(bank, burden) or not candidate.advance_sample(world.tick, bank, burden) \
@@ -379,22 +379,27 @@ func kelp_evidence(world: WorldState) -> bool:
 	return world != null and water != null and water.kelp_readiness(world) == &"ok"
 
 
+## 浮航只是玩家当前层。深海上方也能浮航，但不能因此隔着海沟采收浅水海藻。
+static func _kelp_cell(sea, cell: Vector2i) -> bool:
+	return sea.skimmer_depth(cell) == sea.SURFACE and sea.terrain(cell) == sea.SURFACE
+
+
 ## 负坐标必须向下取整。与水域拣拾相同，视线每 1/4 格检查同水层；对角也不穿礁石或跨深浅水。
 static func _can_reach_kelp(world: WorldState, grid: TestMap, target: Vector2) -> bool:
 	var sea := world.water
 	var p: Vector2 = world.robot.pos
 	var radius: float = world.robot.radius
 	if not p.is_finite() or p.x >= 0 or p.distance_to(target) > KELP_RANGE or sea.form(p) != sea.SURFACE \
-			or not sea.can_stand(grid, p, radius):
+			or not _kelp_cell(sea, Vector2i(p.floor())) or not sea.can_stand(grid, p, radius):
 		return false
 	var a := Vector2i(p.floor())
 	var b := Vector2i(target.floor())
 	if a.x != b.x and a.y != b.y:
-		if sea.terrain(Vector2i(a.x, b.y)) != sea.SURFACE or sea.terrain(Vector2i(b.x, a.y)) != sea.SURFACE:
+		if not _kelp_cell(sea, Vector2i(a.x, b.y)) or not _kelp_cell(sea, Vector2i(b.x, a.y)):
 			return false
 	for i in range(1, 4):
 		var point := p.lerp(target, i * 0.25)
-		if sea.form(point) != sea.SURFACE or not sea.can_stand(grid, point, radius):
+		if not _kelp_cell(sea, Vector2i(point.floor())) or not sea.can_stand(grid, point, radius):
 			return false
 	return true
 
@@ -422,7 +427,7 @@ func kelp_view(world: WorldState, grid: TestMap) -> Dictionary:
 	var target := Vector2(anchors[n - 1]) + Vector2.ONE * 0.5
 	var sea := world.water
 	if target.x >= 0 or sea.form(target) != sea.SURFACE or sea.area(target) != "近海" \
-			or not sea.can_stand(grid, target, world.robot.radius):
+			or not _kelp_cell(sea, Vector2i(target.floor())) or not sea.can_stand(grid, target, world.robot.radius):
 		view.reason = &"habitat_mismatch"
 		return view
 	view.target = target
