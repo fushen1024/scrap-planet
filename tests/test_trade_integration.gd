@@ -3,6 +3,7 @@ extends SceneTree
 ## 商会扩展只走 Simulation 入口。用内存夹具准备库存和星际币，不借真实存档。
 const EXPECTED := 35
 const HAUL := "salvage_union"
+const MarketFixture := preload("res://tests/test_merchant_integration.gd")
 const EMPTY := {"version": 1, "epoch": 0, "purchased": {}, "fulfilled": {}, "rules": {}}
 var sim: Simulation
 var passed := 0
@@ -56,9 +57,7 @@ func _versions() -> void:
 	var q := sim.query({"kind": "merchant_quote", "merchant_id": HAUL, "id": "metal", "quantity": 1})
 	if not _check("先使用旧商会出售接口", _cmd("merchant_sale", q).ok):
 		return
-	var legacy := sim.snapshot()
-	legacy.schema_version = 16
-	legacy.erase("journal")
+	var legacy := MarketFixture.early_market_frame(sim.snapshot(), 16)
 	legacy.erase("trade")
 	_check("v16 迁移不重置旧需求和币，不自动开启交易", sim.restore(legacy).ok and sim.snapshot().trade == EMPTY
 		and sim.snapshot().merchants == legacy.merchants and sim.state.industry.coins == 6)
@@ -66,8 +65,8 @@ func _versions() -> void:
 	no_eco.erase("ecology")
 	_check("v16 仍须有生态账，不能借空值注入交易", _reject(no_eco) and _reject(legacy.merged({"trade": null})))
 	_check("旧档显式同轮空表可经 JSON 恢复", sim.restore(JSON.parse_string(JSON.stringify(legacy.merged({"trade": EMPTY}), "", true, true))).ok)
-	sim.unlocked_level = 2
-	if not _check("切换区域不产生第二份交易表", sim.load_level(ConfigLoader.load_level_config(1)).ok
+	if not _check("切换区域不产生第二份交易表", MarketFixture.prepare_market_travel(sim)
+			and MarketFixture.travel_at_same_tick(sim, 2)
 			and not sim.snapshot().regions["1"].has("trade")):
 		return
 	var illicit := sim.snapshot()
@@ -92,12 +91,13 @@ func _receipt(result: Dictionary, action: String, delta: int) -> bool:
 
 func _market() -> void:
 	_new()
+	var route_ready := MarketFixture.prepare_market_travel(sim)
 	sim.state.industry.coins = 100
 	sim.state.add_materials({"metal": 2, "plastic": 1})
 	var before := sim.snapshot()
 	var buy := _buy()
 	var order := _order()
-	if not _check("有库存才出订单，有余额才出整包报价", buy.get("price") == 39 and order.get("price") == 19):
+	if not _check("有库存才出订单，有余额才出整包报价", route_ready and buy.get("price") == 39 and order.get("price") == 19):
 		return
 	var plain := sim.query({"kind": "merchants"})
 	_check("默认及非布尔选项只给稳定看板，不包含临时确认", plain.merchants[0].supplies[0].quote.is_empty()
@@ -129,14 +129,17 @@ func _market() -> void:
 		and _refused("merchant_buy", pending) and not _buy().is_empty())
 	var forged := raw.duplicate(true)
 	forged.merchants.stock[HAUL].metal = 1
-	_check("交单要有同轮完整收购记录，非空账禁止伪装 v16", _reject(forged) and _reject(raw.merged({"schema_version": 16}, true)))
+	var downgrade := MarketFixture.early_market_frame(raw, 16)
+	var control := downgrade.duplicate(true)
+	control.erase("trade")
+	_check("交单要有同轮完整收购记录，非空账禁止伪装 v16", _reject(forged)
+		and Simulation.new().restore(control).ok and _reject(downgrade))
 	var other := raw.duplicate(true)
 	other.trade.purchased[HAUL].metal = 3
 	_check("超量采购、未知字段原子拒绝", _reject(other)
 		and _reject(raw.merged({"trade": raw.trade.merged({"extra": 1})}, true)))
 	pending = _buy()
-	sim.unlocked_level = 2
-	_check("切区继承订单和余货但不继承旧确认", sim.load_level(ConfigLoader.load_level_config(1)).ok
+	_check("切区继承订单和余货但不继承旧确认", MarketFixture.travel_at_same_tick(sim, 2)
 		and _refused("merchant_buy", pending) and _buy().remaining == 1 and _order().is_empty())
 	_check("最后一包售罄后无借口重购", _receipt(_cmd("merchant_buy", _buy()), "buy", -39)
 		and _buy().is_empty() and sim.state.material_count("metal") == 8 and sim.state.industry.coins == 41)
@@ -152,6 +155,7 @@ func _rule(id := "metal", minimum := 4, keep := 3, enabled := true) -> Dictionar
 
 func _automatic() -> void:
 	_new()
+	var route_ready := MarketFixture.prepare_market_travel(sim)
 	sim.state.add_materials({"metal": 15})
 	_check("拒绝跨世界或不合法规则", _refused("set_auto_sale", _rule().merged({"world_seed": -1}, true))
 		and _refused("set_auto_sale", _rule("metal", 0)))
@@ -159,11 +163,12 @@ func _automatic() -> void:
 	if not _check("只登记规则，不立即变现", set_rule.ok and set_rule.events.size() == 1
 			and set_rule.events[0].type == &"auto_sale_changed" and sim.state.industry.coins == 0):
 		return
-	sim.unlocked_level = 2
-	_check("换区后 149 步仍不成交", sim.load_level(ConfigLoader.load_level_config(1)).ok
-		and sim.advance_to(149).all(func(e): return e.type != &"traded") and sim.state.material_count("metal") == 15)
+	_check("换区后 149 步仍不成交", route_ready and sim.state.tick == 0 and MarketFixture.travel_at_same_tick(sim, 2)
+		and sim.advance_to(149).all(func(e): return e.type != &"traded") and sim.state.tick == 149
+		and sim.state.industry.coins == 0 and sim.state.material_count("metal") == 15)
 	var copy := Simulation.new()
-	if not _check("交易窗口前一步能完整重开", copy.restore(JSON.parse_string(JSON.stringify(sim.snapshot(), "", true, true))).ok):
+	if not _check("交易窗口前一步能完整重开", copy.restore(JSON.parse_string(JSON.stringify(sim.snapshot(), "", true, true))).ok
+			and copy.state.level_id == 2 and copy.state.tick == 149):
 		return
 	var events := sim.advance_to(150)
 	var trades := events.filter(func(e): return e.type == &"traded")

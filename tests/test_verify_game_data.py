@@ -45,7 +45,31 @@ class DataOnly(unittest.TestCase):
         actual = {p.relative_to(check.ROOT).as_posix()
                   for base in ("core", "data", "systems", "scenes/game", "ui")
                   for p in (check.ROOT / base).rglob("*.gd")}
-        self.assertEqual(set(check.STAGES["Y"]), actual)
+        # Keep historical exported Y strict: live source adds explicitly reviewed modules.
+        current_additions = {"systems/world/west_pages.gd", "scenes/game/trade_counter_panel.gd", "systems/world/virgin_region_preview.gd", "scenes/game/shore_pages.gd", "systems/world/land_surface.gd", "systems/world/remote_land.gd", "scenes/game/mall_blueprint_panel.gd"}  # AP, AS, AX, BJ, BR, BS, MALL
+        current_additions |= {
+            "systems/progress/depot_line_upgrade.gd",
+            "systems/progress/world_migration.gd",
+            "systems/world/world_coordinates.gd",
+            "systems/world/world_geography.gd",
+        }
+        current_additions |= {
+            "data/field_sites.gd",
+            "scenes/game/atlas_projection.gd",
+            "scenes/game/landmark_layer.gd",
+            "scenes/game/stream_scheduler.gd",
+            "scenes/game/terrain_layer.gd",
+            "scenes/game/world_atlas.gd",
+            "systems/world/arrival_cache.gd",
+            "systems/world/field_catalog.gd",
+            "systems/world/sweeper_dispatch.gd",
+            "systems/world/sweeper_route.gd",
+            "systems/world/terrain_transition.gd",
+        }
+        historical_y = set(check.STAGES["Y"])
+        self.assertTrue(current_additions.isdisjoint(historical_y))
+        self.assertEqual(historical_y | current_additions, actual)
+        actual -= current_additions
         actual -= {"core/field_station.gd", "scenes/game/field_station_panel.gd"}
         self.assertEqual(set(check.STAGES["X"]), actual)
         actual -= {"systems/eco/kelp_farm.gd"}

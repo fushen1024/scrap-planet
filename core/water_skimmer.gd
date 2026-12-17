@@ -59,7 +59,7 @@ func totals() -> Dictionary:
 
 
 static func _surface(row: Dictionary, water) -> bool:
-	return row.item_id in ["wet_drum", "wet_net"] and water.skimmer_cell(Vector2i(row.position.floor()))
+	return water.find_layer(row.id) == Water.SURFACE
 
 
 ## 每份固定原图只在安装和读档时重建。缺少任一目标的实际路径则拒绝，不把不可达当作已清理。
@@ -83,7 +83,7 @@ static func _paths(water, deep := false) -> Dictionary:
 	var routes := {}
 	for id in water.finds:
 		var row: Dictionary = water.finds[id]
-		if (row.item_id == "wet_wreck") != deep:
+		if (Water.item_layer(row.item_id) == Water.DEEP) != deep:
 			continue
 		var cell := Vector2i(row.position.floor())
 		if not _valid_cell(water, row, deep) or not parent.has(cell) or cell == origin or row.position != Vector2(cell) + HALF:
@@ -99,13 +99,13 @@ static func _paths(water, deep := false) -> Dictionary:
 
 
 static func _valid_cell(water, row: Dictionary, deep: bool) -> bool:
-	if deep and row.item_id == "wet_wreck":
-		return water.equipment == Water.DEEP and water.skimmer_depth(Vector2i(row.position.floor())) == Water.DEEP
-	return _surface(row, water)
+	var layer: int = water.find_layer(row.id)
+	# deep 是独立的转子改装资格；玩家下潜、上浮都不改变艇的作业范围。
+	return layer == Water.SURFACE or (deep and layer == Water.DEEP and water.equipment == Water.DEEP)
 
 
 static func _wreck(water, id: String) -> bool:
-	return not id.is_empty() and water.finds[id].item_id == "wet_wreck"
+	return not id.is_empty() and Water.item_layer(water.finds[id].item_id) == Water.DEEP
 
 
 static func _before(water, routes: Dictionary, a: String, b: String) -> bool:
@@ -213,6 +213,8 @@ func marker(world: WorldState) -> Dictionary:
 	var target: Vector2 = _routes[_boat.target_id].back() if _boat.target_id != "" else Vector2.INF
 	var target_deep := _wreck(world.water, _boat.target_id)
 	var position := _position(dock, _deep_grade if target_deep else _grade)
+	var depth: int = world.water.skimmer_depth(Vector2i(position.floor()))
+	var submerged := target_deep and _deep_grade >= 0 and depth == Water.DEEP
 	var remaining := 0
 	var deep_remaining := 0
 	for id in world.water.finds:
@@ -224,7 +226,9 @@ func marker(world: WorldState) -> Dictionary:
 			remaining += 1
 	return {"installed": true, "position": position, "dock": dock, "grade": _grade, "casing": _boat.casing,
 		"upgraded": _deep_grade >= 0, "deep_grade": _deep_grade, "rotor": _boat.get("deep", {}).get("rotor", ""),
-		"target_deep": target_deep, "submerged": world.water.skimmer_depth(Vector2i(position.floor())) == Water.DEEP,
+		"target_deep": target_deep, "submerged": submerged, "depth": depth,
+		"max_depth": Water.DEEP if _deep_grade >= 0 else Water.SURFACE,
+		"layer": Water.DEEP if submerged else Water.SURFACE,
 		"deep_remaining": deep_remaining, "deep_edge_ticks": EDGE_TICKS[_deep_grade] if _deep_grade >= 0 else 0,
 		"deep_pick_ticks": PICK_TICKS[_deep_grade] if _deep_grade >= 0 else 0,
 		"working": _boat.working, "phase": _boat.phase, "target_id": _boat.target_id, "target": target,
@@ -242,7 +246,8 @@ func view(world: WorldState) -> Dictionary:
 		"cargo": {}, "remaining": 0, "grade": -1, "casing": "", "edge_ticks": 0, "pick_ticks": 0,
 		"build_reason": &"wrong_region", "working_quote": {}, "upgraded": false, "rotor": "", "rotors": {},
 		"deep_grade": -1, "deep_remaining": 0, "deep_edge_ticks": 0, "deep_pick_ticks": 0, "target_deep": false,
-		"submerged": false, "upgrade_reason": &"wrong_region"}
+		"submerged": false, "depth": Water.LAND, "max_depth": Water.LAND, "layer": Water.LAND,
+		"upgrade_reason": &"wrong_region"}
 	if _boat.is_empty():
 		for id in world.water.finds:
 			if world.water.taken.has(id):
@@ -442,7 +447,8 @@ func step(world: WorldState, events: Array) -> bool:
 				var row: Dictionary = water.finds[id]
 				if not _valid_cell(water, row, _deep_grade >= 0) or row.position != _routes[id].back() or not _boat.cargo.is_empty():
 					return false
-				water.taken[id] = true
+				if not water.take_find(id, Water.item_layer(row.item_id)):
+					return false
 				_boat.cargo[row.item_id] = 1
 				_boat.phase = "returning"
 				_collected += 1

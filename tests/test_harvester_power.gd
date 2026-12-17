@@ -93,7 +93,16 @@ func _bank(id: int) -> bool:
 func _setup() -> bool:
 	sim = Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, 38157))
-	sim.unlocked_level = 2
+	# Explicit historical entitlement for the isolated two-bank power fixture.
+	var old := sim.snapshot()
+	old.schema_version = 41
+	old.unlocked_level = 2
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	if not sim.restore(old).ok:
+		_check("历史两岸交通样本可按原协议载入",false)
+		return false
 	sim.state.industry.coins = 900
 	sim.state.industry.products = {"precision_rotor/4": 2}
 	sim.state.industry.discovered = {"precision_rotor": true}

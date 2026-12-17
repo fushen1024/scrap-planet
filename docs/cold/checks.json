@@ -1,0 +1,55 @@
+{
+  "stage": "COLD",
+  "parent_commit": "5e033e65497c513ab26db79036b3344b02cfd2ce",
+  "comparison_commit": "a0e9f3b66eff1335df0565a517d7134400f706e7",
+  "test_only": true,
+  "check_total": 43,
+  "seed": 42,
+  "measured_sample_count": 12,
+  "furthest_static_steps": 88,
+  "pickup_tick": 37415,
+  "land_waste": 1312,
+  "west_water_waste": 23,
+  "coins_earned": 6389,
+  "coins_spent": 3201,
+  "coins_remaining": 3188,
+  "checkpoint_tick": 222847,
+  "first_complete_tick": 222848,
+  "reopened_save_tick": 222878,
+  "parent_and_comparison_raw_equivalence": true,
+  "evidence_sha256": "03f8a5acd10538ee80871c6b18349aeb089868160bbeba6bf476578cfb43c4fb",
+  "comparison_evidence_sha256": "2eddabbc40a8bec81f9c31600b1d68d0a6f71614213f1cd17954ae75834e351e",
+  "mirror_sha256": "8b5e41f7a9a27c968860e9a0f3318133b7ab83efcc11b7e812c17e8477bbcee2",
+  "stages": {
+    "cold": {
+      "checks": 5,
+      "log": "30e071b4804f43bade94e1d48a6a4a59393ad24c2c338eb63eb9aa24e76261e6",
+      "pair": {
+        "save_v1.bak.json": "530450f7fed4c37b0600811a89c8280aca4d9028e258e64b389a93caf34738ae",
+        "save_v1.json": "d233dffde75c6b3271c2b39cff7c973e4750e6e0e336ae79ba4a88f760e65925"
+      },
+      "trace": "79ea53521cc489db044c76a888568e74bea396d879f9b78c515d6650317ae8d1"
+    },
+    "measure": {
+      "checks": 13,
+      "log": "6440867352aa67fb8b59222263c6db392948fc5b8a28d9dec0d3c61e2be83d8d",
+      "pair": {},
+      "trace": "8c418a131e1c3b384e38a4f3da3723bb8b10c4ee6b09d53b3127787b2ca19c5b"
+    },
+    "play": {
+      "checks": 25,
+      "log": "0a4906a5a2ec6e0a00e78fb1aacb29ab464a6cb9ff56736852fbee5db6acc528",
+      "pair": {
+        "save_v1.bak.json": "71b11437c3bdc1c8bf8e6a41bba35ea9d311ef00e96cf73b154d8b08237166f7",
+        "save_v1.json": "7661fa433595a97aefbad789c2d1490f8d8e9c8a1e28eaaf2a55bd0768485ca7"
+      },
+      "trace": "f242e785ed0be4e5f4fc5f74f1881bd0a0ace817d84ae9e71fd386b5d2eade95"
+    }
+  },
+  "test_source_sha256": {
+    "docs/superpowers/plans/2026-12-15-cold-planet-journey.md": "0443d220926b996cb372dd3c8e7b156aefa6328ba43ba9e5708d3660723bb7f4",
+    "tests/run_cold_planet_journey.py": "d25ec0cb46f9817a025d4f62c1b5b154aebfac20f672ba94e329034a191a078d",
+    "tests/slow_cold_planet_journey.gd": "b71a585d46059fef126463a75eb3a5a7625ef6631420c10bfb71200d92069a28",
+    "tests/slow_cold_planet_journey.gd.uid": "d76ec9fbbe06543e21fcc47dd91b26a2f0ab95303dda9c0ecb3727d2ac48cdbe"
+  }
+}

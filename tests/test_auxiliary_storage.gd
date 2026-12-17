@@ -10,6 +10,7 @@ const START := 1700000000
 const EMPTY := {"version": 1, "world_seed": SEED, "sites": {}}
 const KIT := "factory_kit/0"
 const Sites := preload("res://core/refinery_sites.gd")
+const HistoryFixture := preload("res://tests/test_planet_integration.gd")
 const EXPECTED := 47
 var passed := 0
 var failed := 0
@@ -147,8 +148,17 @@ func _supply(sim: Simulation, amount: int) -> bool:
 ## 只在隔离世界提供套件与两趟原废品。落地、实付、交料、分电、切区与提货走正式逻辑。
 func _built(amount := 12, extra := false) -> Simulation:
 	SaveManager.use_test_directory()
-	var sim: Simulation = SaveManager.start_slot(1, "new", SEED).simulation
-	sim.unlocked_level = 2
+	# 历史通行权在隔离空槽第一次保存前通过真实 codec 解码；不重写活档的权利或预置到访。
+	var seed_world := Simulation.new()
+	seed_world.setup(ConfigLoader.load_level_config(0, SEED))
+	if not HistoryFixture.legacy_fixture_access(seed_world, 2) \
+			or not seed_world.submit({"type": &"set_guide", "payload": {"world_seed": SEED, "enabled": true}}).ok \
+			or not SaveManager.save(seed_world):
+		return null
+	var opened := SaveManager.start_slot(1, "continue")
+	if not opened.ok:
+		return null
+	var sim: Simulation = opened.simulation
 	var w := sim.state
 	w.industry.discovered["factory_kit"] = true
 	w.industry.products[KIT] = 2 if extra else 1
@@ -330,9 +340,13 @@ func _cap() -> void:
 	if not _check("先启机六十步，后续只待领可快进，超限钟不拆分", row.phase == &"done" and row.capped
 			and row.report.processed == 1 and row.report.credited_seconds == 43200 and row.completed_ticks == 1296000
 			and row.simulation.snapshot().auxiliaries.sites["1"].output == {"organic": 12}
-			and SaveManager._read(1, SaveManager.SAVE).last_wall_time == START + 43201 and _cold(43201).report.is_empty()):
+			and SaveManager._read(1, SaveManager.SAVE).last_wall_time == START + 43201):
 		return
-	var clone: Simulation = row.simulation
-	_check("快进后原位首步仍可按正确电网时钟重新开批", _action(clone, {"action": "collect"})
-		and _supply(clone, 6) and clone._advance_automation(1296000, 1296001).ok
+	# 同时刻重开不重复结算，但会正式接管；后续手工测试必须由新前台签单。
+	var reopened := _cold(43201)
+	var clone: Simulation = reopened.simulation
+	_check("同刻重开无重复产出，原位首步仍可按正确电网时钟重新开批", reopened.phase == &"done"
+		and reopened.report.is_empty() and clone.snapshot().auxiliaries.sites["1"].output == {"organic": 12}
+		and _action(clone, {"action": "collect"}) and _supply(clone, 6)
+		and clone._advance_automation(1296000, 1296001).ok
 		and clone.snapshot().auxiliaries.sites["1"].job.remaining == 59)

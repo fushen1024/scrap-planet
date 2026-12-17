@@ -15,6 +15,10 @@
 
 两个重复图像组均单列路径，不能按摘要合并后遗漏用途：`equipment/quality/cargo_module/epic.png` 与 `equipment/quality/precision_parts_case/epic.png`；`equipment/states/expanded_cargo_mounted_fine.png` 与 `expanded_cargo_mounted_ordinary.png`。PNG 只含 IHDR、IDAT、IEND，WAV 只含 fmt、data 块；未见可作为授权凭据的嵌入记录。[素材说明](../assets/README.md) 和美术验收文档提供用途及规格，不证明作者或许可。不能由缺少记录反推侵权，也不能反推自制、免费或开源。
 
+## 隔离的待审原创源稿
+
+[基础陆地废品像素源稿](art-source/common-ground-waste/README.md)及其[独立来源清单](art-source/common-ground-waste/SOURCE_PROVENANCE.csv)记录四份新写的 SVG 文本。它们位于 `docs/.gdignore` 区，不是正式玩法资源，不计入上表和正式 CSV；未转 PNG、未导入、未发布。原有四张 PNG 仍按正式 CSV 标记为 `unverified`，不能用新源稿的制作记录给旧媒体补证。若将来替换旧图，再对最终生成文件登记精确摘要、生成来源和分发证据。
+
 ## 预览与正式玩法的边界
 
 - 主入口为 `project.godot` 指向的 `res://scenes/game/game.tscn`。静态检查范围：入口、`scenes/game`、`core`、`systems`、`data`、`ui`、`assets` 内脚本、场景、JSON、文本资源及着色器。

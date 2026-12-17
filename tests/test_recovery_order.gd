@@ -13,7 +13,9 @@ static func exhausted(seed_id: int = 2024) -> Simulation:
 		return null
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, seed_id))
-	sim.unlocked_level = 20
+	# Test-only historical permission uses the production v41 decoder.
+	if not preload("res://tests/test_planet_integration.gd").legacy_fixture_access(sim, 20):
+		return null
 	sim.state.water.equipment = WorldState.Water.DEEP
 	for id in sim.state.water.finds:
 		sim.state.water.taken[id] = true

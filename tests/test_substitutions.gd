@@ -192,6 +192,10 @@ func _stock_contract() -> void:
 	sim.setup(ConfigLoader.load_level_config(0))
 	var old := sim.snapshot()
 	old.schema_version = 13
+	old.unlocked_level = 1
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
 	old.erase("merchants")
 	_check(sim.restore(old).ok and sim.snapshot().schema_version >= 14 and not sim.state.materials.has("bio_resin")
 		and not sim.state.materials.has("plant_fiber"), "旧档迁移不赠送纤维或树脂")

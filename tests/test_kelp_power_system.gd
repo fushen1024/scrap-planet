@@ -2,6 +2,7 @@ extends SceneTree
 
 ## 只在隔离世界检查燃料选择、交割、余炉与交易防重放；直接注入库存不作为正式玩家旅程。
 const SEED := 38157
+const Near := preload("res://tests/test_planet_integration.gd")
 const KELP := "kelp_biomass"
 const ORGANIC := "organic"
 const EMPTY := {ORGANIC: 0, KELP: 0}
@@ -29,10 +30,12 @@ func _plant(w: WorldState, kind := "biomass") -> bool:
 	return w.power.install(w, {"world_seed": w.world_seed, "level_id": w.level_id, "kind": kind}).ok
 
 
-func _fixture() -> Simulation:
+func _fixture(legacy_travel := false) -> Simulation:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
-	sim.unlocked_level = 2
+	# 只为同拍换区夹具恢复历史通行权，未到访的二区仍没有访问记录。
+	if legacy_travel and not Near.legacy_fixture_access(sim, 2):
+		return null
 	return sim
 
 
@@ -51,7 +54,10 @@ func _denied(w: WorldState, payload: Variant) -> bool:
 
 
 func _commands() -> void:
-	var sim := _fixture()
+	var sim := _fixture(true)
+	if sim == null:
+		_check("同拍切区电网夹具可读", false)
+		return
 	var w := sim.state
 	var p := w.power
 	var req := _request(w)
@@ -105,7 +111,9 @@ func _commands() -> void:
 		and not p.set_biomass_fuel(plain, req).ok)
 	plain.power.bind_active(plain)
 	_check("纯域夹具显式绑定后可用", plain.power.set_biomass_fuel(plain, req).ok)
-	_check("换区后旧首区引用不能再改共用电网", sim.load_level(ConfigLoader.load_level_config(1, SEED)).ok
+	_check("换区后旧首区引用不能再改共用电网", sim.query({"kind": "visited"}) == {1: true}
+		and sim.load_level(ConfigLoader.load_level_config(1, SEED)).ok
+		and sim.query({"kind": "visited"}) == {1: true, 2: true}
 		and sim.state.power == p and _denied(w, req) and _denied(sim.state, req))
 	var snapshot := p.snapshot()
 	w.tick = 1
@@ -169,11 +177,15 @@ func _usage() -> void:
 
 
 func _mixed() -> void:
-	var sim := _fixture()
+	var sim := _fixture(true)
+	if sim == null:
+		_check("双炉同拍夹具可读", false)
+		return
 	var w := sim.state
 	if not _check("首区选藻异区有机，共享同一调度器", _plant(w)
-			and w.power.set_biomass_fuel(w, _request(w)).ok
+			and w.power.set_biomass_fuel(w, _request(w)).ok and sim.query({"kind": "visited"}) == {1: true}
 			and sim.load_level(ConfigLoader.load_level_config(1, SEED)).ok
+			and sim.query({"kind": "visited"}) == {1: true, 2: true} and sim.state.tick == 0
 			and w.power == sim.state.power and _plant(sim.state)):
 		return
 	var p := w.power

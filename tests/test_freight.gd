@@ -14,13 +14,14 @@ var output: Dictionary
 var events := []
 
 
-func _check(label: String, ok: bool) -> void:
+func _check(label: String, ok: bool) -> bool:
 	if ok:
 		passed += 1
 		print("  [PASS] ", label)
 	else:
 		failed += 1
 		print("  [FAIL] ", label)
+	return ok
 
 
 func _world(id: int) -> WorldState:
@@ -176,15 +177,34 @@ func _visit(sim: Simulation, id: int) -> bool:
 	return true
 
 
+## 合成旧档快移许可，不伪造到访。用正式恢复入口把历史正网与新路线分开。
+func _legacy_data(simulation: Simulation) -> Dictionary:
+	var data := simulation.snapshot()
+	data.schema_version = 41
+	data.unlocked_level = 3
+	data.erase("visited")
+	data.erase("waypoints")
+	data.water.erase("diving")
+	return data
+
+
 func _integrate() -> void:
 	_setup()
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0))
-	sim.unlocked_level = 3
 	sim.state.logistics = a.logistics
 	var command := {"type": "freight", "payload": {"target": 2}}
-	_check("已解锁但未造访的区域不可接货", not sim.submit(command).ok and sim.snapshot().freight.is_empty())
-	_check("造访后可发车", _visit(sim, 2) and _visit(sim, 1) and sim.submit(command).ok)
+	if not _check("恢复旧快移权不假造到访，仍不能收货", sim.restore(_legacy_data(sim)).ok
+			and not sim.submit(command).ok and sim.snapshot().freight.is_empty()):
+		return
+	# 今日免费调度使用 network=0。把已访问两端制成历史 v41 同线，实迁后验证正网末车。
+	var planned: bool = _visit(sim, 2) and _visit(sim, 1) and sim.submit(command).ok
+	var old := _legacy_data(sim)
+	if planned:
+		old.freight[0]["network"] = 3
+	if not _check("实际造访后可发车，旧版正网仍可恢复", planned and sim.restore(old).ok
+			and sim.snapshot().freight[0].network == 3):
+		return
 	sim._first_facility().input = {"crushed_can": 4}
 	var sent := sim.advance_to(1)
 	_check("发车先于原场加工", sent.size() == 1 and sent[0].type == &"dispatch_sent" and sim._first_facility().input.is_empty())
@@ -192,7 +212,8 @@ func _integrate() -> void:
 	sim.advance_to(19)
 	var resumed := Simulation.new()
 	_check("双远区末车实际落盘恢复", SaveManager.save(sim) and SaveManager.load_into(resumed)
-		and resumed.query({"kind": "industry"}).freight.lines[0].remaining == 42)
+		and resumed.query({"kind": "industry"}).freight.lines[0].remaining == 42
+		and resumed.snapshot().freight[0].trip.network == 3)
 	var invalid := resumed.snapshot()
 	invalid.freight[0].trip.cargo = {"crushed_can": 7}
 	_check("无效货单不会覆盖当前会话", not resumed.restore(invalid).ok and resumed.snapshot() == sim.snapshot())

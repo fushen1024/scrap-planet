@@ -1,12 +1,14 @@
 extends "res://tests/test_renewable_industry.gd"
 
-## 06.1–06.3、10.1：正常摇杆与命令，过闸才可换区，绝不注资、改坐标、废品或解锁。
+## 06.1–06.3、10.1：首次进区用正常摇杆跨缝，回访只用已访权限；不注资、改坐标、废品或解锁。
 ## 主线安装与通关/回顾走正式触控；另从三个真实中途快照验证独立的未达标状态。
 ## 以模拟步加速，非真机实耗时间；只将故意损坏的副本传给拒绝测试。
 const PRICES := {"meadow": 136, "dry": 158, "forest": 260, "marsh": 184, "coast": 192, "west_water": 256}
 const ZONES := [3, 13, 14, 15, 16]
 const BUTTERFLY := "meadow_butterfly"
 const SAMPLE_END := {"amounts": [0, 1, 2]}
+# 真实共享接边改变拾取/增益时机。这次原生陆水路径实得 1089/790/773 再按原价全卖。
+const OLD_ROAD_SALE := 1089 * 3 + 790 * 2 + 773 * 2
 var game: GameRoot
 var _wet_limit := {}
 var _record := {}
@@ -24,7 +26,7 @@ func _main() -> void:
 		game.free()
 	await process_frame
 	print("通过 %d 项，失败 %d 项" % [passed, failed])
-	quit(0 if failed == 0 else 1)
+	quit(0 if failed == 0 and passed == 32 else 1)
 
 
 func _planet() -> Dictionary:
@@ -44,7 +46,9 @@ func _command(kind: String, payload: Dictionary) -> Dictionary:
 
 
 func _move(id: int) -> bool:
-	return sim.unlocked_level >= id and (sim.state.level_id == id or sim.load_level(ConfigLoader.load_level_config(id - 1)).ok)
+	if not sim.state.visited.has(id):
+		return false
+	return sim.state.level_id == id or (_command("fast_travel", {"id": id}).ok and sim.state.level_id == id)
 
 
 func _filters() -> int:
@@ -195,7 +199,7 @@ func _load_branch(actual: Dictionary) -> bool:
 func _reject_version_or_zone() -> bool:
 	var original := sim.snapshot()
 	var bad := original.duplicate(true)
-	bad.schema_version += 1
+	bad.schema_version = SaveManager.Migration.SWEEPER_SCHEMA + 1
 	var denied := sim.restore(bad)
 	if denied.ok or not denied.events.is_empty() or sim.snapshot() != original:
 		return false
@@ -380,8 +384,8 @@ func _present() -> bool:
 func _restore_planet() -> bool:
 	if not _exhaust():
 		return false
-	if not _check(_wet_limit.get("water", {}).get("taken", []).size() == 22 and sim.state.industry.coins == 6719,
-			"确实经过只剩一件水货时刻；全部拆卖得 6719 币"):
+	if not _check(_wet_limit.get("water", {}).get("taken", []).size() == 22 and sim.state.industry.coins == OLD_ROAD_SALE,
+			"确实经过只剩一件水货时刻；实际接边线路全部拆卖得 6393 币"):
 		print("水域分支 ", _wet_limit.keys())
 		return false
 	if not _check(_make_filters(6), "回购 6 塑料、12 有机，正常投入 150 币制造 6 个实物滤芯"):
@@ -398,7 +402,8 @@ func _restore_planet() -> bool:
 	if not _check(_plant_branch(active.snapshot()), "真实中途副本：全部净化、其他物种达标，仅少一株纤维草仍不能通关"):
 		return false
 	sim = active
-	if not _check(_cultivate(BUTTERFLY) and sim.state.industry.coins == 3493, "主线 15 区和西水付费引种，试验站还差一只蝴蝶"):
+	if not _check(_cultivate(BUTTERFLY) and sim.state.industry.coins == OLD_ROAD_SALE - 150 - (3088 - 12),
+			"主线 15 区和西水付费引种，试验站还差一只蝴蝶"):
 		return false
 	if not _check(_reject_version_or_zone(), "未来版本和错区植被副本均拒绝，原档、库存与历史完全不动"):
 		return false

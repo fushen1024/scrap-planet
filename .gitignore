@@ -32,3 +32,6 @@ Thumbs.db
 **/telemetry/
 *.log
 __pycache__/
+
+# Imported local project archives and private build caches
+/history/

@@ -30,8 +30,12 @@ static func _land(world, map: TestMap, pos: Vector2) -> bool:
 	return true
 
 
-static func depot_clear_of_base(pos: Vector2, base: Vector2) -> bool:
-	var store := _at(STORE, pos)
+static func depot_footprint(pos: Vector2, global_world := false) -> Rect2:
+	return Sites.depot_footprint(pos, global_world)
+
+
+static func depot_clear_of_base(pos: Vector2, base: Vector2, global_world := false) -> bool:
+	var store := depot_footprint(pos, global_world)
 	return pos.distance_to(base) >= 2.0 and pos.distance_to(base + GATE) >= 1.5 \
 		and not store.intersects(_at(PLANT, base)) and not store.intersects(_at(BENCH, base))
 
@@ -42,15 +46,28 @@ static func valid_depot_site(world, map: TestMap, pos: Vector2) -> bool:
 	var refinery: Vector2 = world.refineries.position_for(world.level_id)
 	var auxiliary: Vector2 = world.auxiliary.position_for(world.level_id)
 	var station: Vector2 = world.field_station.position_for(world.level_id)
-	if (refinery.is_finite() and not Sites.clear_depot(refinery, pos)) \
-			or (auxiliary.is_finite() and not Sites.clear_depot(auxiliary, pos)) \
-			or (station.is_finite() and not Sites.clear_depot(station, pos)):
+	var solar: Vector2 = world.power.position_for(world.level_id)
+	var global_world: bool = ConfigLoader.is_global(world.generator_version)
+	if (solar.is_finite() and not Sites.clear_depot(solar, pos, global_world)) \
+			or (refinery.is_finite() and not Sites.clear_depot(refinery, pos, global_world)) \
+			or (auxiliary.is_finite() and not Sites.clear_depot(auxiliary, pos, global_world)) \
+			or (station.is_finite() and not Sites.clear_depot(station, pos, global_world)):
 		return false
-	if not depot_clear_of_base(pos, world.facilities.values()[0].pos):
+	if not depot_clear_of_base(pos, world.facilities.values()[0].pos, global_world):
 		return false
 	if world.water.active and pos.distance_to(world.water.SHORE) < 2.0:
 		return false
-	var footprint := _at(STORE, pos).grow(0.5)
+	var store := depot_footprint(pos, global_world)
+	if global_world:
+		# 横向内收后仍须整座落在经营中心的真实陆地，不借邻区水面或地表外的空间。
+		for y in range(floori(store.position.y), ceili(store.end.y)):
+			for x in range(floori(store.position.x), ceili(store.end.x)):
+				if not _land(world, map, Vector2(x + 0.5, y + 0.5)):
+					return false
+		for waste in world.query_wastes_near(pos, 3.0):
+			if store.grow(0.5).has_point(waste.pos):
+				return false
+	var footprint := store.grow(0.5)
 	for item in world.site_features:
 		if footprint.has_point(Vector2(item.x, item.y)):
 			return false
@@ -83,7 +100,9 @@ static func validate_site(world, map: TestMap, pos: Vector2, live := true) -> bo
 	var refinery: Vector2 = world.refineries.position_for(world.level_id)
 	var auxiliary: Vector2 = world.auxiliary.position_for(world.level_id)
 	var station: Vector2 = world.field_station.position_for(world.level_id)
-	if (refinery.is_finite() and not Sites.clear_base(refinery, pos)) \
+	var solar: Vector2 = world.power.position_for(world.level_id)
+	if (solar.is_finite() and not Sites.clear_base(solar, pos)) \
+			or (refinery.is_finite() and not Sites.clear_base(refinery, pos)) \
 			or (auxiliary.is_finite() and not Sites.clear_base(auxiliary, pos)) \
 			or (station.is_finite() and not Sites.clear_base(station, pos)):
 		return false
@@ -91,7 +110,7 @@ static func validate_site(world, map: TestMap, pos: Vector2, live := true) -> bo
 	if live and (pos == old or pos.distance_to(old + GATE) < 1.5 or not _clear_now(world, pos)):
 		return false
 	for d in world.logistics.depots:
-		if not depot_clear_of_base(d.pos, pos):
+		if not depot_clear_of_base(d.pos, pos, ConfigLoader.is_global(world.generator_version)):
 			return false
 	if world.water.active and (_occupied(pos, world.water.SHORE) or pos.distance_to(world.water.SHORE) < 3.5):
 		return false
@@ -117,7 +136,8 @@ static func _busy(world) -> bool:
 			or world.field_station.bound(world.level_id):
 		return true
 	for d in world.logistics.depots:
-		if d.remaining > 0 or d.blocked or not d.packet.is_empty():
+		# 即使末包已结清，明确断线或取消停发前也不重铺这条普通线。
+		if is_same(d.get("draining"), true) or d.remaining > 0 or d.blocked or not d.packet.is_empty():
 			return true
 	return false
 
@@ -137,8 +157,9 @@ static func quote(world, map: TestMap, position: Vector2) -> Dictionary:
 		var price := (path.size() - 1) * A.PRICE_PER_CELL
 		total += price
 		routes.append({"index": i, "price": price, "path": path})
-	return {"world_seed": world.world_seed, "level_id": world.level_id, "target": "facility",
-		"index": 0, "from": world.facilities.values()[0].pos, "position": position, "price": total, "routes": routes}
+	return world.logistics.seal_layout(world, {"world_seed": world.world_seed, "level_id": world.level_id,
+		"target": "facility", "index": 0, "from": world.facilities.values()[0].pos,
+		"position": position, "price": total, "routes": routes})
 
 
 static func move_facility(world, map: TestMap, payload: Dictionary) -> StringName:
@@ -158,6 +179,5 @@ static func move_facility(world, map: TestMap, payload: Dictionary) -> StringNam
 	# 只提交新算出的路径，绝不保存调用方可改写的报价数组。
 	world.industry.coins -= offer.price
 	world.facilities.values()[0].pos = offer.position
-	for route in offer.routes:
-		world.logistics.depots[route.index].path = route.path
+	world.logistics.rebase(offer.routes)
 	return &""

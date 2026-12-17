@@ -60,12 +60,9 @@ func _build(index: int) -> bool:
 
 
 func _setup() -> bool:
-	_tap(game._slots.seed_rect(1))
-	for digit in str(SEED_A):
-		_tap(game._slots.digit_rect(int(digit)))
-	_tap(game._slots.seed_confirm_rect())
+	var started := _new_historical_ring(1, SEED_A)
 	var w := game.sim.state
-	if not _check("38157 空档：无钱、无仓、无原料", SaveManager.active_slot == 1 and w.world_seed == SEED_A
+	if not _check("38157 v3 空档：无钱、无仓、无原料", started and SaveManager.active_slot == 1 and w.world_seed == SEED_A
 			and w.materials.is_empty() and w.logistics.depots.is_empty() and w.industry.coins == 0):
 		return false
 	for i in 3:
@@ -458,13 +455,27 @@ func _cross_region() -> bool:
 			and w.wastes.is_empty() and w.cargo.is_empty() and dry.input.is_empty() and dry.output.is_empty()
 			and direct.packet.is_empty() and w.water.station.output == {"plastic": 2}):
 		return false
-	if not _walk(game.sim.gate_position(), true) or not game._hud.is_region_open() or game.sim.unlocked_level != 2:
+	var before := game.sim.snapshot()
+	var locked := game.sim.submit({"type": &"fast_travel", "payload": {"id": 2}})
+	if not _check("清场不会解锁未到访邻岸；快移不改世界、车辆与仓账", locked.code == &"level_locked"
+			and game.sim.snapshot() == before and game.sim.query({"kind": &"visited"}) == {1: true}):
 		return false
-	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	if not _follow([game.sim.gate_position()]):
+	# 新档导航给出整条路径。先驾到首区最后一格，再开线并实际驶过接缝，
+	# 让途中包仍能在 24 步到达前于另区存档，而不提前越界或跳时间。
+	var geo := w.water.geo
+	if geo == null:
 		return false
 	var route: Array = game.sim.query({"kind": "directions", "id": 2}).get("path", [])
-	if route.is_empty() or not _follow(route) or game._neighbor_id != 2:
+	var approach := []
+	var crossing := Vector2.ZERO
+	for point: Vector2 in route:
+		if geo.owns_position(w.level_id, point):
+			approach.append(point)
+			continue
+		if not approach.is_empty() and geo.locate(w.level_id, point).get("id") == 2:
+			crossing = point - Vector2(approach.back())
+		break
+	if crossing.length_squared() != 1.0 or not _follow(approach) or game.sim.state.level_id != 1:
 		return false
 	if not await _open_sort() or not await _switch("wet", 0, true):
 		return false
@@ -472,12 +483,14 @@ func _cross_region() -> bool:
 	var start := w.tick
 	var stock := w.materials.duplicate()
 	for i in 20:
-		_step(Vector2.RIGHT)
+		_step(crossing)
 		if game.sim.state.level_id == 2:
 			break
 	var away := game.sim.state
 	print("SORTING CROSS ", start, " → ", away.tick, " ", away.robot.pos, " ", away.materials, " ", _sort().bins)
 	if not _check("自然边界驶入二区，西水实货仍驶向一区 A，异区不开放远程提货", away.level_id == 2
+			and game.sim.query({"kind": &"visited"}).get(2) == true
+			and game.sim.query({"kind": &"waypoints"}).get(2) == true
 			and _packet("wet", 0, 2, 25 - (away.tick - start)) and _box(0).reserved == 2
 			and game.sim.query({"kind": "sorting_quote", "request": {"action": "collect", "index": 0}}).is_empty()):
 		return false

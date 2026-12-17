@@ -25,10 +25,22 @@ func _check(label: String, ok: bool) -> void:
 		print("  [FAIL] ", label)
 
 
+## 合成历史快移权，由正式读端分开恢复许可与实际到访。
+func _legacy(data: Dictionary, version := 41) -> Dictionary:
+	data.schema_version = version
+	data.unlocked_level = 3
+	data.erase("visited")
+	data.erase("waypoints")
+	data.water.erase("diving")
+	return data
+
+
 func _new(count: int) -> Simulation:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0))
-	sim.unlocked_level = 3
+	if not sim.restore(_legacy(sim.snapshot())).ok:
+		push_error("驻留旧档夹具未能恢复")
+		return sim
 	sim.state.robot.pos = sim._first_facility().pos
 	for i in count:
 		sim.state.add_device("dev_%d" % i, sim.state.robot.pos, 4)
@@ -51,8 +63,7 @@ func _view(sim: Simulation) -> Dictionary:
 
 func _ownership() -> void:
 	var sim := _new(2)
-	var legacy := sim.snapshot()
-	legacy.schema_version = 9
+	var legacy := _legacy(sim.snapshot(), 9)
 	for d in legacy.devices:
 		d.erase("stationed")
 	var clone := Simulation.new()
@@ -108,8 +119,19 @@ func _sweep() -> void:
 	_check("远区摘要实时更新", info.current_region == 2 and info.outposts.size() == 2 and info.outposts[0].remaining < 36 and info.outposts[0].stationed == 4)
 	info.outposts[0].stationed = 0
 	_check("工坊摘要与权威状态隔离", _view(sim).outposts[0].stationed == 4)
-	var clone := Simulation.new()
-	_check("远区清扫中途写盘恢复", SaveManager.save(sim) and SaveManager.load_into(clone) and _view(clone).outposts == _view(sim).outposts)
+	# load_into 是同代只读观察者，正式继续槽位才获得手动快移许可。
+	var observer := Simulation.new()
+	var readable := SaveManager.save(sim) and SaveManager.load_into(observer)
+	var observed := observer.snapshot() if readable else {}
+	var denied: bool = readable and not observer.load_level(ConfigLoader.load_level_config(0)).ok \
+		and observer.snapshot() == observed
+	var reopened := SaveManager.start_slot(1, "continue") if denied else {}
+	var active: bool = reopened.get("ok", false)
+	var clone: Simulation = reopened.get("simulation")
+	_check("远区清扫中途写盘恢复，观察者不能冒用快移权限", active
+		and _view(clone).outposts == _view(sim).outposts and observed == clone.snapshot())
+	if not active:
+		return
 	for i in 300:
 		events.append_array(clone.advance_to(clone.state.tick + 60))
 		if clone._remote.order.is_empty():

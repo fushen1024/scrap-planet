@@ -1,6 +1,7 @@
 extends RefCounted
 
 ## 西岸只有一台采藻机。种群和库存归生态及世界管理，设备只记工时、留量与配额。
+const M := preload("res://data/merchant_rules.gd")
 const Work := preload("res://core/powered_work.gd")
 const Bed := preload("res://systems/eco/meadow_habitat.gd")
 const PERIODS := [1800, 1350, 900, 750, 600]
@@ -31,7 +32,7 @@ static func _grade_of(key: Variant) -> int:
 
 func restore(world: WorldState, raw: Variant, version: int) -> bool:
 	if version < 33 or version > WorldState.SCHEMA_VERSION or world.kelp_farm != self \
-			or not _unit.is_empty() or not raw is Dictionary or raw.size() != 10 \
+			or not _unit.is_empty() or not raw is Dictionary or raw.size() != 10 + int(raw.has("sale")) \
 			or not Bed._integer(raw.get("version"), 1, 1) or not Bed._integer(raw.get("world_seed"), world.world_seed, world.world_seed) \
 			or not Bed._integer(raw.get("level_id"), 1, 1) or not raw.get("enabled") is bool \
 			or not Bed._integer(raw.get("keep"), 6, 11) or not Bed._integer(raw.get("quota"), -1, 12) \
@@ -56,9 +57,16 @@ func restore(world: WorldState, raw: Variant, version: int) -> bool:
 	var elapsed := world.tick - int(raw.installed_tick)
 	if done * duration * Work.SCALE + credit > elapsed * Work.SCALE:
 		return false
+	if raw.has("sale"):
+		if version < 36 or not raw.sale is Dictionary or raw.sale.size() != 2 \
+				or not Bed._integer(raw.sale.get("keep"), 0, 99) \
+				or not Bed._integer(raw.sale.get("min_price"), M.KELP.remote, M.KELP.docked):
+			return false
 	_unit = {"version": 1, "world_seed": world.world_seed, "level_id": 1, "rotor": raw.rotor,
 		"installed_tick": int(raw.installed_tick), "enabled": raw.enabled, "keep": int(raw.keep),
 		"quota": quota, "job": job, "harvested": done}
+	if raw.has("sale"):
+		_unit.sale = {"keep": int(raw.sale.keep), "min_price": int(raw.sale.min_price)}
 	_last_tick = world.tick
 	_grade = grade
 	return true
@@ -123,6 +131,7 @@ func view(world: WorldState) -> Dictionary:
 		"periods": PERIODS.duplicate(), "population": _population(world), "stored": world.material_count(Bed.BIOMASS),
 		"harvested": total()}
 	if not _unit.is_empty():
+		row["sale"] = world.merchants.kelp_sale_view(world)
 		row.enabled = _unit.enabled
 		row.keep = _unit.keep
 		row.quota = _unit.quota
@@ -176,6 +185,31 @@ func configure(world: WorldState, p: Dictionary) -> Dictionary:
 	_unit.keep = p.keep
 	_unit.quota = p.quota
 	return _ok(world, &"kelp_farm_changed", p.duplicate())
+
+
+func sale_enabled() -> bool:
+	return _unit.has("sale")
+
+
+func sale_rule() -> Dictionary:
+	return _unit.get("sale", {}).duplicate()
+
+
+func configure_sale(world: WorldState, p: Dictionary) -> Dictionary:
+	if _unit.is_empty() or _prepared or world.kelp_farm != self or world.level_id != 1 \
+			or not world.water.active or world.water.world_seed != world.world_seed \
+			or p.size() != 5 or not is_same(p.get("world_seed"), world.world_seed) or not is_same(p.get("level_id"), 1) \
+			or not p.get("enabled") is bool or not p.get("keep") is int or p.keep < 0 or p.keep > 99 \
+			or not p.get("min_price") is int or p.min_price not in [M.KELP.remote, M.KELP.docked]:
+		return _fail(&"invalid_payload")
+	var rule := {"keep": p.keep, "min_price": p.min_price} if p.enabled else {}
+	if rule == sale_rule():
+		return _fail(&"unchanged")
+	if p.enabled:
+		_unit.sale = rule
+	else:
+		_unit.erase("sale")
+	return _ok(world, &"kelp_sale_changed", p.duplicate())
 
 
 func prepare(world: WorldState) -> int:

@@ -65,11 +65,7 @@ func _legacy() -> void:
 	var started := SaveManager.start_slot(1, "new")
 	if not _check("创建旧版迁移夹具", started.ok):
 		return
-	var raw := SaveManager._read(1, SaveManager.SAVE)
-	raw.erase("planet")
-	raw.erase("remediation")
-	raw.erase("journal")
-	raw.schema_version = 20
+	var raw := Fixture.legacy_v20_before_ending(SaveManager._read(1, SaveManager.SAVE))
 	var fd := FileAccess.open(SaveManager.path(SaveManager.SAVE), FileAccess.WRITE)
 	fd.store_string(JSON.stringify(raw, "", true, true))
 	fd.close()

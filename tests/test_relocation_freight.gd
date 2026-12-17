@@ -38,7 +38,15 @@ func _visit(region: int) -> bool:
 func _new() -> bool:
 	sim = Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0))
-	sim.unlocked_level = 3
+	# 合成旧版三地快移权。恢复只授予到访能力；_visit 实际进入后才能开免费车。
+	var historical := sim.snapshot()
+	historical.schema_version = 41
+	historical.unlocked_level = 3
+	historical.erase("visited")
+	historical.erase("waypoints")
+	historical.water.erase("diving")
+	if not sim.restore(historical).ok:
+		return false
 	sim.state.industry.coins = 200
 	sim.state.add_materials({"metal": 13, "plastic": 10})
 	return _submit("depot", {"position": STORE}).ok \

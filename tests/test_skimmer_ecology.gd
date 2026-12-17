@@ -54,12 +54,13 @@ func _plant(action: String, id: String, n: int) -> bool:
 func _shallow() -> bool:
 	sim = Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
-	sim.unlocked_level = 2
+	if not Near.legacy_fixture_access(sim, 2):
+		return false
 	var w := sim.state
 	w.industry.coins = 200
 	w.water.equipment = W.SURFACE
 	for id in w.water.finds:
-		if id != LAST and w.water.form(w.water.finds[id].position) == W.SURFACE:
+		if id != LAST and w.water.find_layer(id) == W.SURFACE:
 			w.water.taken[id] = true
 	return w.water.taken.size() == 14 and w.ecology.advance(w, {}) \
 			and _plant("buy_specimen", KELP, 3) and _plant("introduce_species", KELP, 3) \
@@ -90,11 +91,12 @@ func _sampling() -> void:
 	w.water.taken["not-native"] = true
 	_check("新增假 ID 不能刷新环境或部分推进", not e.advance(w, running) and e.revision == old and e.snapshot() == before)
 	w.water.taken.erase("not-native")
-	w.water.taken[LAST] = true
-	_check("异区新增第15件：只结旧时段一次，忽略驻留副本", e.advance(w, running)
+	var claimed := w.water.take_find(LAST, W.SURFACE)
+	_check("异区新增第15件：只结旧时段一次，忽略驻留副本", claimed and e.advance(w, running)
 			and _sample(6521, 4, 0) and e.revision == old + 1)
 	old = e.revision
-	_check("同一步重复采样不增长、不重复使报告失效", e.advance(w, {}) and _sample(6521, 4, 0) and e.revision == old)
+	_check("同一步重复拾取和采样均不增加、不重复使报告失效",
+		not w.water.take_find(LAST, W.SURFACE) and e.advance(w, {}) and _sample(6521, 4, 0) and e.revision == old)
 	_check("仍不允许异地投放或采藻", not _plant("introduce_species", LEAF, 1)
 			and sim.query({"kind": "ecology"}).west_water.is_empty() and not sim.query({"kind": "kelp"}).supported)
 	_check("摄取后全球报告与局部采样同值", sim.query({"kind": "planet"}).regions.west_water.quality == 6521
@@ -141,8 +143,10 @@ func _fifteenth() -> void:
 	var revision := w.ecology.revision
 	_check("航线和拣拾倒计时不预支第15件", not w.water.taken.has(LAST) and _sample(6086, 3, 899)
 			and not w.skimmer.has_buffered() and not _plant("introduce_species", LEAF, 1))
-	sim.advance_to(900)
-	_check("真实远区艇在第51步拾取，恰遇900步只长一株", w.water.taken.size() == 15
+	var picked := sim.advance_to(900).filter(func(e): return e.type == &"skimmer_collected")
+	_check("真实远区艇在第51步拾取，恰遇900步只长一株", picked.size() == 1
+			and picked[0].payload.waste_id == LAST and not w.water.take_find(LAST, W.SURFACE)
+			and w.water.taken.size() == 15
 			and w.water.taken.has(LAST) and w.skimmer.has_buffered() and _sample(6521, 4, 0)
 			and w.ecology.revision == revision + 1 and not _plant("introduce_species", LEAF, 1))
 	_check("不重开、不多走一步，回首岸即可投浮叶", _move(1) and _sample(6521, 4, 0)
@@ -201,8 +205,10 @@ func _last_native() -> void:
 	var last := sim._advance_automation(50, 51)
 	var w := sim.state
 	var first := _only_first(last.events)
+	var receipt: Array = last.events.filter(func(event): return event.type == &"skimmer_collected")
 	var history := sim.query({"kind": "planet_archive"})
 	_check("真实第23件同步采样，当步首达且历史唯一", last.ok and first.size() == 1 and first[0].tick == 51
+			and receipt.size() == 1 and receipt[0].payload.waste_id == LAST and not w.water.take_find(LAST, W.SURFACE)
 			and w.water.taken.has(LAST) and _sample(10000, 7, 51) and w.planet.completed_tick == 51
 			and history.get("tick") == 51 and history.regions.west_water.quality == 10000)
 	_check("离区已有真实西水采收凭证，但不能远采或凭空入库", w.ecology.kelp_evidence(w)

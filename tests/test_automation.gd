@@ -30,6 +30,53 @@ func _new() -> void:
 	sim.state.industry.coins = 100
 
 
+
+## 夹具只设置踩线前的起点，不改到访账、货舱或目的地。
+func _drive_edge(world: Simulation, target: int) -> bool:
+	var source := world.state.level_id
+	var cfg := ConfigLoader.load_level_config(target - 1, world.state.world_seed)
+	for edge in world.state.water.roads:
+		if edge.target != target:
+			continue
+		var normal := Vector2(edge.dir)
+		for k in range(1, edge.kind.length() - 1):
+			if edge.kind[k] != "L":
+				continue
+			var at: Vector2 = edge.center
+			if normal.x != 0.0:
+				at.y = k + 0.5
+			else:
+				at.x = k + 0.5
+			var entry := at - normal * 63.0
+			if not world.state.water.can_stand(world.map, at, world.state.robot.radius):
+				continue
+			# 本组只观察在制品和真实货包。避免普通吸附干扰空舱快移。
+			if world.state.wastes.values().any(func(w): return at.distance_to(w.pos) < 2.0) \
+					or cfg.wastes.any(func(w): return entry.distance_to(w.pos) < 2.0):
+				continue
+			world.state.robot.pos = at
+			if not world.submit({"type": &"set_move_input", "payload": {"direction": normal}}).ok:
+				return false
+			for step in range(12):
+				for event in world.advance_to(world.state.tick + 1):
+					if event.type == &"road_crossed" and event.payload.from == source and event.payload.level_id == target:
+						world.submit({"type": &"set_move_input", "payload": {"direction": Vector2.ZERO}})
+						return world.state.level_id == target and world.state.cargo.is_empty()
+	return false
+
+
+## 只构建历史样例；训练数据仍保留当时确实存在的路网许可和离区记录。
+func _project_legacy(data: Dictionary, schema: int) -> void:
+	data.schema_version = schema
+	data.unlocked_level = 1
+	for key in data.regions:
+		data.unlocked_level = maxi(data.unlocked_level, int(key))
+	data.erase("visited")
+	data.erase("waypoints")
+	data.water.erase("diving")
+
+
+
 func _do(kind: String, payload: Dictionary) -> Dictionary:
 	return sim.submit({"type": kind, "payload": payload})
 
@@ -124,16 +171,22 @@ func _freight() -> void:
 	var bad := sim.snapshot()
 	bad.depots[0].packet.metal = 7
 	_check("超载存档拒绝", not sim.restore(bad).ok)
-	sim.unlocked_level = 2
-	var other := Simulation.new()
-	_check("堵塞时切区重开再回访", sim.load_level(ConfigLoader.load_level_config(1)).ok and SaveManager.save(sim)
-		and SaveManager.load_into(other) and other.load_level(ConfigLoader.load_level_config(0)).ok)
-	sim = other
+	var crossed := _drive_edge(sim, 2)
+	var reopened := SaveManager.start_slot(1, "continue") if crossed and SaveManager.save(sim) else {}
+	var returned: Dictionary = {}
+	if reopened.get("ok", false):
+		sim = reopened.simulation
+		returned = sim.submit({"type": &"fast_travel", "payload": {"id": 1}})
+	var saved_depots: Array = sim.state.logistics.depots
+	_check("货包堵塞时实驶离开，活动会话重开再回访保留原包", returned.get("ok", false)
+			and sim.state.level_id == 1 and not saved_depots.is_empty() and saved_depots[0].blocked
+			and saved_depots[0].packet == {"metal": 6} and sim.state.material_count("metal") == 97)
 	_do("trade", {"action": "sell", "id": "metal", "quantity": 4})
-	sim.advance_to(35)
-	_check("腾仓只到账一次", sim.state.material_count("metal") == 99 and sim.state.logistics.depots[0].packet.is_empty())
+	sim.advance_to(sim.state.tick + 3)
+	_check("腾仓只到账一次", sim.state.material_count("metal") == 99
+			and not sim.state.logistics.depots.is_empty() and sim.state.logistics.depots[0].packet.is_empty())
 	var v5 := sim.snapshot()
-	v5.schema_version = 5
+	_project_legacy(v5, 5)
 	v5.erase("journal")
 	v5.erase("production")
 	v5.erase("depots")

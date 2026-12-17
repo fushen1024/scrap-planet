@@ -27,7 +27,7 @@ func _init() -> void:
 	_test_level_advance()
 	_test_upgrades()
 	_test_device_permanent()
-	_test_gate_requires_empty_cargo()
+	_test_fast_travel_requires_empty_cargo()
 	_test_devices_do_not_clump()
 	_test_devices_cross_water()
 	_test_devices_deliver_home()
@@ -324,7 +324,7 @@ func _test_level_advance() -> void:
 	var sim := _make_level_sim(0)
 	_check("初始地块是 1", sim.state.level_id == 1)
 
-	# 清空并推进，闸口应当出现
+	# 清空夹具只验证旧清场反馈，不授予新地名的快移权。
 	for waste_id in sim.state.wastes.keys():
 		while sim.state.has_waste(waste_id):
 			sim.state.take_one_waste(waste_id)
@@ -334,25 +334,20 @@ func _test_level_advance() -> void:
 		if e["type"] == &"level_cleared":
 			cleared = true
 	_check("清空后发出 level_cleared", cleared)
-	_check("闸口已激活", sim.is_gate_active())
+	_check("清除本地废品仍保留原清场标志", sim.is_gate_active())
 
-	# 走到闸口，应当发出到闸事件
-	sim.state.robot["pos"] = sim.gate_position()
-	var events2 := sim.advance_to(sim.state.tick + 3)
-	var reached := false
-	for e in events2:
-		if e["type"] == &"level_gate_reached":
-			reached = true
-	_check("站上闸口发出 level_gate_reached", reached)
+	var routes := sim.query({"kind": &"directions", "id": 2})
+	var unvisited := sim.submit({"type": &"fast_travel", "payload": {"id": 2}})
+	_check("清场只通知；未访邻地可引路但拒绝快移", unvisited.code == &"level_locked"
+			and not routes.get("path", []).is_empty() and not sim.query({"kind": &"visited"}).has(2))
 
-	# 换到下一块地，材料和清扫机要跟着走
+	# 用确定的旧版合法接边点布置夹具，跨边仍只提交方向、走逐步模拟。
 	sim.state.add_materials({"metal": 7})
 	sim.state.add_device("dev_keep", Vector2(8.0, 27.0), 4)
-	var next_cfg := ConfigLoader.load_level_config(1)
-	sim.load_level(next_cfg)
-	_check("进入第 2 块地", sim.state.level_id == 2)
+	_check("实际驶入第 2 块地并登记到访和快移点", _drive_test_edge(sim, 2)
+			and sim.query({"kind": &"visited"}).has(2) and sim.query({"kind": &"waypoints"}).has(2))
 	_check("材料被带过去", sim.state.material_count("metal") == 7)
-	_check("清扫机被带过去", sim.state.devices.size() == 1)
+	_check("清扫机被带过去", sim.state.devices.has("dev_keep"))
 	_check("新地块垃圾更多", sim.state.wastes.size() > 36)
 
 
@@ -495,33 +490,30 @@ func _test_device_permanent() -> void:
 	_check("清扫机保留原编号", sim.state.devices.has(device.id) and not device.has("charges"))
 
 
-func _test_gate_requires_empty_cargo() -> void:
+func _test_fast_travel_requires_empty_cargo() -> void:
 	var sim := _make_level_sim(0)
 	for waste_id in sim.state.wastes.keys():
 		while sim.state.has_waste(waste_id):
 			sim.state.take_one_waste(waste_id)
 	sim.advance_to(sim.state.tick + 5)
-	_check("清空后闸口激活", sim.is_gate_active())
+	var unvisited := sim.submit({"type": &"fast_travel", "payload": {"id": 2}})
+	_check("空舱仍不允许快移到未访地", unvisited.code == &"level_locked" and sim.state.level_id == 1)
 
-	# 带着货站在闸口上，不应被传送
 	sim.state.add_cargo("scrap_metal", 1)
-	sim.state.robot["pos"] = sim.gate_position()
-	var events := sim.advance_to(sim.state.tick + 5)
-	var passed_with_cargo := false
-	for e in events:
-		if e["type"] == &"level_gate_reached":
-			passed_with_cargo = true
-	_check("带着货不会被传送", not passed_with_cargo)
+	var crossed := _drive_test_edge(sim, 2)
+	var prior := sim.snapshot()
+	var refused := sim.submit({"type": &"fast_travel", "payload": {"id": 1}})
+	_check("带货能驾驶过界，却不能快移或改写状态", crossed and sim.state.cargo.get("scrap_metal", 0) >= 1
+			and refused.code == &"cargo_not_empty" and sim.snapshot() == prior)
 
-	# 卸空货舱后，再站上去就能过
-	sim.state.cargo.clear()
-	sim.state.robot["pos"] = sim.gate_position()
-	var events2 := sim.advance_to(sim.state.tick + 5)
-	var passed_empty := false
-	for e in events2:
-		if e["type"] == &"level_gate_reached":
-			passed_empty = true
-	_check("空货舱站在闸口可以过", passed_empty)
+	# 站点旁夹具；真实卸载后才能快移至已经来过的地点。
+	var facility: Dictionary = sim.state.facilities.values()[0]
+	sim.state.robot.pos = facility.pos
+	var unload := sim.submit({"type": &"unload_cargo", "payload": {"facility_id": facility.id}})
+	var returned := sim.submit({"type": &"fast_travel", "payload": {"id": 1}})
+	_check("卸空后成功快移回已访地", unload.ok and sim.state.cargo.is_empty()
+			and returned.ok and not returned.events.is_empty() and returned.events[0].type == &"fast_traveled"
+			and sim.state.level_id == 1)
 
 
 # ---------------------------------------------------------------- 多机协作
@@ -598,33 +590,25 @@ func _test_advance_into_generated_region() -> void:
 	var list := ConfigLoader.load_level_list()
 	_check("区域列表至少 4 块", list.size() >= 4)
 
-	# 从第三块地清空，走闸口，进入第四块（生成区域）
-	var gen_index := 3
 	var sim := _make_level_sim(2)
 	for waste_id in sim.state.wastes.keys():
 		while sim.state.has_waste(waste_id):
 			sim.state.take_one_waste(waste_id)
 	sim.state.cargo.clear()
 	sim.advance_to(sim.state.tick + 5)
-	_check("第三块清空后闸口激活", sim.is_gate_active())
+	_check("第三块清空有反馈但第四块仍未访", sim.is_gate_active() and not sim.query({"kind": &"visited"}).has(4))
 
-	sim.state.robot["pos"] = sim.gate_position()
-	var events := sim.advance_to(sim.state.tick + 3)
-	var reached := false
-	for e in events:
-		if e["type"] == &"level_gate_reached":
-			reached = true
-	_check("能走到闸口", reached)
-
-	var next_cfg := ConfigLoader.load_level_config(gen_index)
-	sim.load_level(next_cfg)
-	_check("进入第 4 块地", sim.state.level_id == 4)
-	_check("第 4 块是生成区域", str(next_cfg.get("map_id", "")).begins_with("gen_"))
+	var route := sim.query({"kind": &"directions", "id": 4})
+	_check("有真实陆地接边路线", route.get("hops", []) == [4] and not route.get("path", []).is_empty())
+	var crossed := _drive_test_edge(sim, 4)
+	_check("实际驶入第 4 块地", crossed and sim.state.level_id == 4)
+	_check("第 4 块是生成区域", sim.state.map_id.begins_with("gen_"))
 	_check("生成区域有垃圾", sim.state.wastes.size() > 0)
-	_check("生成区域地形非空", not next_cfg.get("terrain_rows", []).is_empty())
+	var loaded := sim.session_land_view()
+	_check("实际进入后生成区域地形非空", loaded.get("level_id") == 4
+			and sim.state.water.surface_line(2).length() == sim.map.width)
 	print("    第 4 块：%s，%d 件垃圾，地图 %dx%d" % [
-		sim.state.level_name, sim.state.wastes.size(),
-		next_cfg.get("map_width", 0), next_cfg.get("map_height", 0)])
+		sim.state.level_name, sim.state.wastes.size(), sim.map.width, sim.map.height])
 
 
 ## 水域多的地块：机器不能卡在水边不动
@@ -696,6 +680,34 @@ func _test_devices_deliver_home() -> void:
 
 
 # ---------------------------------------------------------------- 工具
+
+## 只布置起步位置；不手写目的地、到访表或接缝事件。
+func _drive_test_edge(sim: Simulation, target: int) -> bool:
+	var source := sim.state.level_id
+	for edge in sim.state.water.roads:
+		if edge.target != target:
+			continue
+		var normal := Vector2(edge.dir)
+		for i in range(1, edge.kind.length() - 1):
+			if edge.kind[i] != "L":
+				continue
+			var at: Vector2 = edge.center
+			if normal.x != 0.0:
+				at.y = i + 0.5
+			else:
+				at.x = i + 0.5
+			if not sim.state.water.can_stand(sim.map, at, sim.state.robot.radius):
+				continue
+			sim.state.robot.pos = at
+			if not sim.submit({"type": &"set_move_input", "payload": {"direction": normal}}).ok:
+				return false
+			for step in range(12):
+				for event in sim.advance_to(sim.state.tick + 1):
+					if event.type == &"road_crossed" and event.payload.from == source and event.payload.level_id == target:
+						sim.submit({"type": &"set_move_input", "payload": {"direction": Vector2.ZERO}})
+						return sim.state.level_id == target
+	return false
+
 
 func _make_sim() -> Simulation:
 	var sim := Simulation.new()

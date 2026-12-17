@@ -15,6 +15,7 @@ const FIBER := "plant_fiber"
 const RESIN := "bio_resin"
 const LIMIT := 2147483647
 var _seed := -1
+var _active_id := 0
 var _sites := {}
 var _order := []
 var _routes := {}
@@ -28,6 +29,12 @@ var _restored := false
 func setup(world_seed: int) -> void:
 	if _seed < 0:
 		_seed = world_seed
+
+
+## 精炼账本由多区共享，只有当前活动区可改站址。离区后旧 WorldState 仍可能持有本对象。
+func bind_active(world: WorldState) -> void:
+	if _owns(world) and not _ready:
+		_active_id = world.get_instance_id()
 
 
 func snapshot() -> Dictionary:
@@ -162,7 +169,52 @@ func configure(world: WorldState, payload: Dictionary) -> Dictionary:
 		return _fail(&"unchanged")
 	s.enabled = payload.enabled
 	s.keep = payload.keep
+	_touch(str(world.level_id))
 	return _ok(world, &"refinery_changed", {"enabled": s.enabled, "keep": s.keep})
+
+
+## 已扣的输入只在 job 中，空线也须明确解绑；不把暂停或到站受阻当作已清空。
+func _move_reason(world: WorldState, s: Dictionary) -> StringName:
+	if s.is_empty() or world.get_instance_id() != _active_id:
+		return &"unknown_entity"
+	var key := str(world.level_id)
+	if _ready or key in _pending or _last_tick != world.tick:
+		return &"busy"
+	if not s.link.is_empty() or _routes.has(key):
+		return &"connected"
+	if not s.job.is_empty():
+		return &"processing"
+	if s.output != 0:
+		return &"output"
+	return &"ok"
+
+
+func move_quote(world: WorldState, map: TestMap, position: Variant) -> Dictionary:
+	if not _owns(world) or map == null or not position is Vector2:
+		return {}
+	var s: Dictionary = _sites.get(str(world.level_id), {})
+	if _move_reason(world, s) != &"ok":
+		return {}
+	var origin := position_for(world.level_id)
+	var land := Sites.terrain(world)
+	if not Sites._clear_peer(position, origin) or not Sites.validate(world, land, origin, false) \
+			or not Sites.validate(world, land, position):
+		return {}
+	return _seal(world, "move", {"facility_id": "refiner_%02d_01" % world.level_id, "from": origin,
+		"position": position, "port": Sites.port(position), "price": 0, "kit": s.kit,
+		"built_tick": s.built_tick, "keep": s.keep, "enabled": s.enabled})
+
+
+func move_site(world: WorldState, map: TestMap, payload: Dictionary) -> Dictionary:
+	var q := move_quote(world, map, payload.get("position"))
+	if not _matches(q, payload):
+		return _fail(&"quote_changed")
+	var key := str(world.level_id)
+	var s: Dictionary = _sites[key]
+	s.x = floori(q.position.x)
+	s.y = floori(q.position.y)
+	_touch(key)
+	return _ok(world, &"refinery_moved", {"from": q["from"], "position": q.position, "price": q.price})
 
 
 func route_quote(world: WorldState, map: TestMap, index: Variant) -> Dictionary:
@@ -213,6 +265,47 @@ func disconnect_line(world: WorldState, payload: Dictionary) -> Dictionary:
 	_routes.erase(key)
 	_touch(key)
 	return _ok(world, &"refinery_disconnected", {"index": payload.index, "refund": 0})
+
+
+## 仅活动玩家可撤回已到站却无法自动入库的原包；不会改变正常收发。
+func _return_active(world: WorldState, actor: Simulation) -> bool:
+	return _owns(world) and actor != null and actor.state == world and actor._manual_world() \
+		and SaveManager.owns_active_session(actor) and not actor._outside_unvisited_center() \
+		and world.get_instance_id() == _active_id
+
+
+func _return_quote(world: WorldState, s: Dictionary, actor: Simulation) -> Dictionary:
+	if not _return_active(world, actor) or s.is_empty():
+		return {}
+	var key := str(world.level_id)
+	if _ready or key in _pending or _last_tick != world.tick or s.enabled or not s.job.is_empty() \
+			or s.output > CAPACITY - OUTPUT or world.materials.is_read_only():
+		return {}
+	var link: Dictionary = s.link
+	var stock := world.material_count(RESIN)
+	if link.get("sent_tick", -1) < 0 or not _routes.has(key) or _remaining(key, world.tick) != 0 \
+			or stock <= A.AUTO_STOCK - OUTPUT:
+		return {}
+	return _seal(world, "return_delivery", {"index": link.index, "position": position_for(world.level_id),
+		"to": _routes[key].to, "sent_tick": link.sent_tick, "linked_tick": link.linked_tick,
+		"id": RESIN, "quantity": OUTPUT, "refund": 0, "output": s.output, "stock": stock})
+
+
+func return_delivery(world: WorldState, payload: Dictionary, actor: Simulation) -> Dictionary:
+	if not _return_active(world, actor):
+		return _fail(&"invalid_command")
+	var key := str(world.level_id)
+	var s: Dictionary = _sites.get(key, {})
+	var q := _return_quote(world, s, actor)
+	if not _matches(q, payload):
+		return _fail(&"quote_changed")
+	# 原线路占用代表整包。只转回本站出料箱，不入总库，也没有旧线费用退款。
+	s.output += OUTPUT
+	s.link = {}
+	_routes.erase(key)
+	_touch(key)
+	return _ok(world, &"refinery_delivery_returned", {"index": q.index, "sent_tick": q.sent_tick,
+		"materials": {RESIN: OUTPUT}, "refund": 0})
 
 
 func _collect_quote(world: WorldState, s: Dictionary) -> Dictionary:
@@ -277,7 +370,7 @@ func pending_sites(world: WorldState) -> Array:
 	return rows
 
 
-func view(world: WorldState, map: TestMap) -> Dictionary:
+func view(world: WorldState, map: TestMap, actor: Simulation = null) -> Dictionary:
 	if not _owns(world):
 		return {}
 	var s: Dictionary = _sites.get(str(world.level_id), {})
@@ -285,7 +378,7 @@ func view(world: WorldState, map: TestMap) -> Dictionary:
 	var board := {"world_seed": _seed, "level_id": world.level_id, "supported": supported, "installed": not s.is_empty(),
 		"position": Vector2.INF, "port": Vector2.INF, "kit": "", "kits": {}, "enabled": false, "keep": 0,
 		"period_ticks": PERIOD, "input": 0, "job": {}, "output": 0, "limit": CAPACITY, "route": {}, "packet": 0,
-		"remaining": 0, "blocked": false, "reason": &"not_installed", "collect_quote": {}, "disconnect_quote": {}}
+		"remaining": 0, "blocked": false, "reason": &"not_installed", "collect_quote": {}, "disconnect_quote": {}, "return_quote": {}}
 	if s.is_empty():
 		for grade in R.GRADES.size():
 			var kit := "factory_kit/%d" % grade
@@ -300,8 +393,10 @@ func view(world: WorldState, map: TestMap) -> Dictionary:
 	board.job = s.job.duplicate()
 	board.output = s.output
 	board.reason = _reason(world, s)
+	board["move_reason"] = _move_reason(world, s)
 	board.collect_quote = _collect_quote(world, s)
 	board.disconnect_quote = _disconnect_quote(world, s)
+	board["return_quote"] = _return_quote(world, s, actor)
 	return board
 
 

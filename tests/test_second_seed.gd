@@ -5,22 +5,50 @@ var audit_seed := 38157
 
 
 func _move(id: int) -> bool:
-	return sim.unlocked_level >= id and (sim.state.level_id == id \
-		or sim.load_level(ConfigLoader.load_level_config(id - 1, audit_seed)).ok)
+	return sim.state.level_id == id or (sim.state.visited.has(id) and sim.state.cargo.is_empty()
+		and _command("fast_travel", {"id": id}).ok and sim.state.level_id == id)
+
+
+## 第一次只能真实驾驶。记录清场后的拒绝，再用父脚本的真实接边和落脚。
+func _first_visit(id: int) -> bool:
+	var before := sim.snapshot()
+	var crossing_from := sim.state.level_id
+	var denied := _command("fast_travel", {"id": id})
+	if denied.ok or denied.code != &"level_locked" or not denied.events.is_empty() or sim.snapshot() != before:
+		return false
+	if not _drive_to_adjacent(id) or sim.state.level_id != id or not sim.state.visited.has(id):
+		return false
+	print("FIRST ROAD ", crossing_from, " -> ", id, " arrived_pickups=", _arrived_pickups, " tick=", sim.state.tick)
+	return true
+
+
+func _clear_native_region(id: int) -> bool:
+	return sim.state.level_id == id and sim.state.visited.has(id) and _run_region(false, true) \
+		and clears == 1 and gates == 0 and items + _arrived_pickups == sim.state.initial_waste_count \
+		and sim.state.cargo.is_empty() and sim._first_facility().input.is_empty() \
+		and sim._first_facility().job.is_empty() and sim._first_facility().output.is_empty()
 
 
 func _clear_second() -> bool:
 	sim.setup(ConfigLoader.load_level_config(0, audit_seed))
 	if not _check(sim.state.world_seed == audit_seed and sim.state.generator_version == 2 and sim.state.materials.is_empty()
-			and sim.state.industry.coins == 0 and sim.unlocked_level == 1, "非默认生成器从空档首区开始"):
+			and sim.state.industry.coins == 0 and sim.state.visited == {1: true} and sim.query({"kind": "waypoints"}) == {1: true}, "非默认生成器从空档首区开始"):
 		return false
 	var count := 0
+	var crossed := 0
+	_arrived_pickups = 0
 	for level in range(1, 21):
-		if not _move(level) or not _run_region(level == 20):
+		if not _clear_native_region(level):
 			print("SEED BLOCK ", audit_seed, " region=", level, " robot=", sim.state.robot.pos, " left=", sim.state.wastes.size())
 			return false
-		count += items
-	if not _check(_move(1) and _drain_water() and _depleted(), "解锁并跑完二十区及西侧水域，全部原生货归零"):
+		count += items + _arrived_pickups
+		if level < 20:
+			if not _first_visit(level + 1):
+				return false
+			crossed += 1
+	if not _check(count == 1312 and crossed == 19 and sim.state.visited.size() == 20
+			and _move(1) and _drain_water() and _depleted() and sim.state.water.taken.size() == 23,
+			"十九次真实驾驶接边，二十区与西侧水域原生货归零"):
 		return false
 	var w := sim.state
 	print("SEED CLEARED ", audit_seed, " land=", count, " west=", w.water.taken.size(), " tick=", w.tick, " raw=", w.materials)

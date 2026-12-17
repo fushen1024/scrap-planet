@@ -21,9 +21,17 @@ func _init() -> void:
 			"目标已移除且尚未驶离时，拒绝缺失艇货并保持原实例")
 	_check(sim.restore(pending).ok, "恢复到玩家抢先取件前")
 	sim.state.robot.pos = sim.state.water.finds[WRECK].position
-	sim.advance_to(248)
-	_check(_view().phase == "returning" and _view().cargo.is_empty()
-			and sim.state.cargo == {"wet_wreck": 1} and _roundtrip(), "同拍玩家先取，空艇已返航一拍，仍可读档")
+	var above := []
+	sim.state.water.collect(sim.state, 0.1, above)
+	var dove: bool = above.is_empty() and not sim.state.water.taken.has(WRECK) \
+			and _command("water_layer", {"diving": true}).ok
+	var events := sim.advance_to(248)
+	var picked := events.filter(func(e): return e.type == &"waste_collected" and e.payload.waste_id == WRECK)
+	var boat_claimed := events.any(func(e): return e.type == &"skimmer_collected")
+	_check(dove and picked.size() == 1 and not boat_claimed and _view().phase == "returning" \
+			and _view().cargo.is_empty() and sim.state.cargo == {"wet_wreck": 1}
+			and sim.snapshot().skimmer.progress == pending.skimmer.progress - 1
+			and _roundtrip() and sim.state.water.diving, "同拍玩家先取，空艇已返航一拍，仍可读档")
 	var claimed := sim.snapshot()
 	var short := claimed.duplicate(true)
 	short.skimmer.deep.upgraded_tick = short.tick - short.skimmer.progress - 1

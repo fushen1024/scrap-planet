@@ -97,7 +97,8 @@ func _start_boat() -> bool:
 		return false
 	for id in w.water.finds:
 		var row: Dictionary = w.water.finds[id]
-		match w.water.form(row.position):
+		# 原生件所属作业层独立于机器人形态；沉船上方默认仍可浮航。
+		match w.water.find_layer(id):
 			W.SURFACE:
 				targets[id] = row
 				expected_goods = _plus(expected_goods, W.GOODS[row.item_id].materials)
@@ -287,10 +288,33 @@ func _sail_and_wait() -> bool:
 	return true
 
 
+## 本旧地理的导航末点在缝外；过界后的坐标已重锚，不能继续追旧末点。
+func _drive_west_edge(target: int) -> bool:
+	var hints := game.sim.query({"kind": "directions", "id": target})
+	if hints.get("hops", []) != [target] or hints.get("path", []).is_empty():
+		return false
+	var origin := game.sim.state.level_id
+	for point: Vector2 in hints.path:
+		for tick in 100:
+			var delta: Vector2 = point - game.sim.state.robot.pos
+			if delta.length() < 0.075:
+				break
+			if tick == 99:
+				print("接缝前无法到达 ", origin, " → ", target, " ", point, " 从 ", game.sim.state.robot.pos)
+				return false
+			_step((delta * 4.0).limit_length())
+			if game.sim.state.level_id != origin:
+				_step(Vector2.ZERO)
+				return game.sim.state.level_id == target and game._level_index == target - 1 \
+					and game.world_config.get("world_seed") == SITE_SEED \
+					and game.sim.query({"kind": "visited"}).has(target)
+	return false
+
+
 func _handoff() -> bool:
 	var start := game.sim.snapshot()
-	if not _check("自然穿过闸口到二区，水面机仍携第四件，不重开首区第二艘", await _next_land(2, Vector2.RIGHT)
-			and game.sim.state.level_id == 2 and game.sim.snapshot().water == start.water
+	if not _check("驾驶穿过自然边界到二区，水面机仍携第四件，不重开首区第二艘",
+			_drive_west_edge(2) and game.sim.state.level_id == 2 and game.sim.snapshot().water == start.water
 			and game.sim.snapshot().skimmer == start.skimmer):
 		print("越区差异 ", game.sim.snapshot().skimmer, " ", _boat())
 		return false
@@ -325,7 +349,7 @@ func _handoff() -> bool:
 			break
 	print("SKIMMER REFERENCE ", anchor.tick, " → ", oracle.state.tick, " ", elapsed, " ", batches, " ", oracle.snapshot().water)
 	if not _check("逐步对照已逐件真取真交15件，实箱36满，另三件完整滞留", drops == 15 and maximum == 36
-			and anchor.tick == 8861 and elapsed == 7140 and batches == 10 and oracle.state.tick == 16001
+			and elapsed == 7140 and batches == 10 and oracle.state.tick == anchor.tick + 7140
 			and _boat(oracle).cargo.is_empty() and _boat(oracle).remaining == 0
 			and oracle.state.water.station.blocked and _wet_sum(oracle.state.water.station.output) == 36
 			and _wet_sum(oracle.state.water.station.input) == 3 and _conservation(oracle, _boat(oracle))):
@@ -386,17 +410,12 @@ func _handoff() -> bool:
 
 
 func _back_to_shore() -> bool:
-	if not _walk(W.SHORE, true):
-		return false
-	if game._hud.is_region_open():
-		game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-		if not _follow([game.sim.gate_position()]) or not _walk(W.SHORE):
-			return false
-	return game.sim.state.robot.pos.distance_to(W.SHORE) <= 0.1
+	return _walk(W.SHORE) and game.sim.state.water.station_access(game.sim.state.robot.pos) \
+		and game.sim.state.robot.pos.distance_to(W.SHORE) <= 0.1
 
 
 func _withdraw() -> bool:
-	if not _check("由实路回首区，15浅已取、8深仍在，靠岸前未代领", _cross(1, Vector2.LEFT)
+	if not _check("由实路回首区，15浅已取、8深仍在，靠岸前未代领", _drive_west_edge(1)
 			and game.sim.state.water.taken.size() == 15 and _boat().remaining == 0
 			and game.sim.state.materials == AFTER_COST and _back_to_shore() and _sim_time(90)):
 		return false

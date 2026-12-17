@@ -3,6 +3,7 @@ extends SceneTree
 ## 双岸存档、时钟与模拟入口。仅使用内存夹具及隔离槽，购买和放归均走正式指令。
 const EMPTY := {"version": 2, "stock": {}, "plots": {}}
 const GRASS := "fiber_grass"
+const Carry := preload("res://data/collection_rules.gd")
 var sim: Simulation
 var passed := 0
 var failed := 0
@@ -18,11 +19,24 @@ func _check(label: String, ok: bool) -> bool:
 	return ok
 
 
+## 从合法旧记录恢复编号快移，保持生态夹具原定的钟表步数。
+## 旧版没有探索、快移点或主动潜水字段。
+func _historical_profile(source: Dictionary, schema: int, limit: int) -> Dictionary:
+	var old := source.duplicate(true)
+	old.schema_version = schema
+	old.unlocked_level = limit
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	return old
+
+
 func _new(seed_value := 2024) -> void:
 	sim = Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, seed_value))
 	sim.state.industry.coins = 300
-	sim.unlocked_level = 3
+	var migrated := sim.restore(_historical_profile(sim.snapshot(), 41, 3))
+	assert(migrated.ok)
 
 
 func _clear() -> void:
@@ -68,9 +82,8 @@ func _versions() -> void:
 	_check("v16 缺生态账及显式 null 均拒绝", _reject(missing) and _reject(before.merged({"ecology": null}, true)))
 	var ok := true
 	for version in range(3, 16):
-		var old := missing.duplicate(true)
+		var old := _historical_profile(missing, version, 3)
 		old.erase("trade")
-		old.schema_version = version
 		if version < 15:
 			old.erase("power")
 		if version < 14:
@@ -99,8 +112,7 @@ func _versions() -> void:
 	_check("准备已交易且装太阳能的存档", sim.submit({"type": "merchant_sale", "payload": q}).ok
 		and sim.submit({"type": "power_install", "payload": solar}).ok)
 	sim.advance_to(25)
-	var v15 := sim.snapshot()
-	v15.schema_version = 15
+	var v15 := _historical_profile(sim.snapshot(), 15, 3)
 	v15.erase("journal")
 	v15.erase("ecology")
 	_check("v15 维持时钟、商会、电网和真实余额", sim.restore(v15).ok and sim.snapshot().ecology == EMPTY
@@ -114,7 +126,9 @@ func _versions() -> void:
 	_check("购买两枚真实草种，不自动引种", _buy(GRASS, 2) and sim.state.industry.coins == 290
 		and sim.snapshot().ecology.stock == {GRASS: 2} and sim.query().populations.is_empty())
 	var paid := sim.snapshot()
-	_check("旧版本偷带非空苗库被拒，正常存读不再扣币", _reject(paid.merged({"schema_version": 15}, true))
+	var invalid_old := _historical_profile(paid, 15, 3)
+	invalid_old.erase("journal")
+	_check("旧版本偷带非空苗库被拒，正常存读不再扣币", _reject(invalid_old)
 		and sim.restore(paid).ok and sim.snapshot() == paid)
 
 
@@ -225,9 +239,12 @@ func _bad_plots(raw: Dictionary, dirty: Dictionary) -> void:
 	wrong.regions["1"].waste = dirty.waste
 	wrong.regions["1"].pollution = dirty.pollution
 	_check("真实远区仍脏，不采信已投种的伪造记录", _reject(wrong))
-	wrong = raw.duplicate(true)
+	wrong = _historical_profile(raw, 15, 3)
+	wrong.erase("journal")
 	wrong.ecology.stock = {}
-	wrong.schema_version = 15
+	var historic_base: int = ConfigLoader.load_level_config(1, sim.state.world_seed).cargo_capacity
+	wrong.base_capacity = historic_base
+	wrong.cargo_capacity = historic_base + Carry.CAPACITY_PER_LEVEL * int(wrong.upgrades.get("capacity", 0))
 	_check("非空地块即使没有剩余种子也不能降级", _reject(wrong))
 	for key in ["", "1", "2"]:
 		var future := raw.duplicate(true)

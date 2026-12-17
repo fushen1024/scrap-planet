@@ -2,6 +2,7 @@ extends RefCounted
 
 ## 一条相邻边只计算一次，两侧按同一切向坐标采样。
 ## 只替换旧地图最外层的封闭格。往内的过渡只改变普通地表贴图。
+const Geography := preload("res://systems/world/world_geography.gd")
 const SIZE := 64
 const REACH := 4
 const GREEN := ["forest", "snowforest", "river", "wetland", "reedmarsh", "greenhouse"]
@@ -96,7 +97,11 @@ static func _protected_cells(cfg: Dictionary) -> Dictionary:
 
 
 ## 不改原配置、污染、已付费的运输路线或设备可达格。
-static func apply(cfg: Dictionary, terrain_rows: Array, edges: Array, land: Dictionary, rocks: Dictionary, water: Dictionary) -> void:
+static func apply(cfg: Dictionary, terrain_rows: Array, edges: Array, land: Dictionary, rocks: Dictionary,
+		water: Dictionary, deferred: Variant = null) -> void:
+	# 新世界中心行和阻挡已由地理层按规范格配对，不再叠一次旧公路边。
+	if Geography.is_globe(cfg.get("generator_version")):
+		return
 	var protected := _protected_cells(cfg)
 	for edge in edges:
 		var dir: Vector2i = edge.dir
@@ -104,21 +109,30 @@ static func apply(cfg: Dictionary, terrain_rows: Array, edges: Array, land: Dict
 			var cell := cell_at(dir, k)
 			if cell.x == 0 and cfg.level_id == 1:
 				continue
+			var glyph := ""
 			match edge.kind[k]:
 				"R":
 					rocks[cell] = true
-					terrain_rows[cell.y][cell.x] = ","
+					glyph = ","
 				"W":
 					water[cell] = true
-					terrain_rows[cell.y][cell.x] = "w"
+					glyph = "w"
 				"L":
 					land[cell] = true
-					terrain_rows[cell.y][cell.x] = edge.ground[k]
+					glyph = edge.ground[k]
+			if deferred != null:
+				deferred[cell] = glyph
+			elif not glyph.is_empty():
+				terrain_rows[cell.y][cell.x] = glyph
 			# 岸边的过渡带按斑块起伏，原内陆水、硬化地和建筑保持原样。
 			var extent := roundi(REACH * RegionGenerator._value_noise(k, 0, edge.seed + 91, 0.25))
 			for i in range(1, extent + 1):
 				var p := cell - dir * i
 				if p.x < 1 or p.y < 1 or p.x >= SIZE - 1 or p.y >= SIZE - 1 or protected.has(p):
 					continue
-				if terrain_rows[p.y][p.x] in [".", ",", "g", "u"]:
-					terrain_rows[p.y][p.x] = edge.ground[k] if edge.kind[k] == "L" else ","
+				var patch: String = edge.ground[k] if edge.kind[k] == "L" else ","
+				if deferred != null:
+					# 过渡结果仍为可覆盖的普通地表，交错处保留最后一笔即可。等原始页出现再判定。
+					deferred[p] = patch
+				elif terrain_rows[p.y][p.x] in [".", ",", "g", "u"]:
+					terrain_rows[p.y][p.x] = patch

@@ -150,6 +150,10 @@ func _earned() -> bool:
 		return false
 	var old := sim.snapshot()
 	old.schema_version = 23
+	old.unlocked_level = 1
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
 	old.erase("harvester_license")
 	old.erase("harvesters")
 	if not _check(sim.restore(JSON.parse_string(JSON.stringify(old, "", true, true))).ok and _licence() == EMPTY_LICENSE

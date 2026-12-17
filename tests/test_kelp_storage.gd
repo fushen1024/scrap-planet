@@ -80,7 +80,7 @@ func _legacy() -> void:
 		and line.remaining == 15 and line.packet == 3 and sim.state.material_count("bio_resin") == 6)
 	_check("v25 连显式零藻料也不收", _reject(sim, _added(before, 0)) and _reject(sim, _added(before, 1)))
 	_check("无潜水、清场和西水种群的 v26 档也不能带藻料", _reject(sim, _added(before.merged({"schema_version": 26}, true), 1)))
-	_check("未知的下一版本仍受未来档保护", _reject(sim, before.merged({"schema_version": VERSION + 1}, true),
+	_check("未知的下一版本仍受未来档保护", _reject(sim, before.merged({"schema_version": SaveManager.Migration.SWEEPER_SCHEMA + 1}, true),
 		&"unsupported_save_version"))
 	var continued := _settle(1)
 	if not _check("离线三十步旧车只送一次，不能计为采收或卖货", continued.phase == &"done"
@@ -133,16 +133,28 @@ func _ready(sim: Simulation, leave_one := false, plant := true) -> bool:
 		and _introduce(sim, "reef_fish", 4))
 
 
+## 合成旧地理夹具只转换存档形状，保留实物、种群和首通记录；实际旧档原件另有 SHA 校验。
+func _legacy_shape(data: Dictionary, version: int, access: int) -> Dictionary:
+	var old := data.duplicate(true)
+	old.schema_version = version
+	old.unlocked_level = access
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	return old
+
+
 func _guards() -> void:
 	var sim := Simulation.new()
 	if not _check("西水完成装备、清单及三种投放后首次真实采收", _ready(sim) and _cut(sim)
 			and sim.state.material_count(KELP) == 1 and _counts(sim) == 7):
 		return
-	var good := sim.snapshot()
-	good.schema_version = 26  # 单独保留首个支持藻料版本的正反例。
+	var good := _legacy_shape(sim.snapshot(), 26, 2)  # 首个支持藻料版本与旧通行资格。
 	var row: Dictionary = good.materials.back()
 	if not _check("仅写普通材料行，不存报价和交易令牌", row == {"id": KELP, "quantity": 1}
-			and sim.restore(JSON.parse_string(JSON.stringify(good, "", true, true))).ok):
+			and sim.restore(JSON.parse_string(JSON.stringify(good, "", true, true))).ok
+			and sim.query({"kind": "visited"}) == {1: true}
+			and sim.query({"kind": "waypoints"}) == {1: true, 2: true}):
 		return
 	_check("已达西水条件仍不允许把新料带回旧档", _reject(sim, good.merged({"schema_version": 25}, true)))
 	var clean := good.duplicate(true)
@@ -170,7 +182,6 @@ func _guards() -> void:
 	short = alternate.snapshot()
 	short.water.equipment = 1
 	_check("浅水模块不能冒充已潜水", _reject(sim, _added(short, 1)))
-	sim.unlocked_level = 2
 	if not _check("携藻离开首区后仍可重开，不能异地采收", _visit(sim, 2) and sim.restore(sim.snapshot()).ok
 			and sim.state.level_id == 2 and sim.state.material_count(KELP) == 1 and not _cut(sim)):
 		return
@@ -217,7 +228,7 @@ func _ending() -> void:
 	var false_archive := raw.duplicate(true)
 	false_archive.planet.archive.regions[WEST].populations.coastal_kelp = 13
 	_check("历史上限仍为12，旧版没有西水采后回落特权", _reject(sim, false_archive)
-		and _reject(sim, _without_stock(raw).merged({"schema_version": 25}, true)))
+		and _reject(sim, _legacy_shape(_without_stock(raw), 25, 20)))
 	var reopened := _settle(0)
 	if not _check("同刻重开不重播，仍为西水六株与六份实物", reopened.phase == &"done" and reopened.archive.is_empty()
 			and _counts(reopened.simulation) == 6 and reopened.simulation.state.material_count(KELP) == 6

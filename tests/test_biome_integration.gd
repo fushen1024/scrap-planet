@@ -3,6 +3,7 @@ extends SceneTree
 ## 只在隔离目录构造环境。清场、材料和余额为夹具；引种、换区、重开走实际模拟。
 const Settlement  := preload("res://systems/progress/offline_settlement.gd")
 const SEED := 38157
+const Carry := preload("res://data/collection_rules.gd")
 const WEST := "west_water"
 const LEVELS := {4: "dune_grass", 9: "copper_pine", 12: "river_reed", 17: "coastal_kelp"}
 const EXPECTED := 55
@@ -21,11 +22,24 @@ func _check(label: String, ok: bool) -> bool:
 	return ok
 
 
+## 从合法旧记录恢复编号快移，保持生态夹具原定的钟表步数。
+## 旧版没有探索、快移点或主动潜水字段。
+func _historical_profile(source: Dictionary, schema: int, limit: int) -> Dictionary:
+	var old := source.duplicate(true)
+	old.schema_version = schema
+	old.unlocked_level = limit
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	return old
+
+
 func _new() -> void:
 	sim = Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
 	sim.state.industry.coins = 3000
-	sim.unlocked_level = 20
+	var migrated := sim.restore(_historical_profile(sim.snapshot(), 41, 20))
+	assert(migrated.ok)
 
 
 func _visit(id: int) -> bool:
@@ -87,10 +101,14 @@ func _versions() -> void:
 	var actual := sim.snapshot()
 	# 旧版只有种群事实；迁移不可凭这些种群倒推引种时间。
 	actual.journal = raw.journal
+	# v16–19 的基础舱由当时所在东岸决定。只把预期恢复快照投影成历史容量，
+	# 不修改正在运行的 v42 随身舱，也不改物品、生态或时钟。
+	var historic_base: int = ConfigLoader.load_level_config(1, SEED).cargo_capacity
+	actual.base_capacity = historic_base
+	actual.cargo_capacity = historic_base + Carry.CAPACITY_PER_LEVEL * int(actual.upgrades.get("capacity", 0))
 	for version in range(16, 20):
 		# 旧版只有双岸三种。直接使用旧版六字段记录而非把新版账本降版本。
-		var old := actual.duplicate(true)
-		old.schema_version = version
+		var old := _historical_profile(actual, version, 20)
 		old.erase("journal")
 		old.erase("planet")
 		old.erase("remediation")
@@ -116,10 +134,12 @@ func _versions() -> void:
 			var opened := SaveManager.prepare_continue(1, START + 1)
 			_check("v19 磁盘水位不重置，候选仍含原种群", opened.ok and opened.source.last_wall_time == START
 				and opened.source.tick == 27 and opened.simulation.snapshot() == actual)
-	var wrong := actual.duplicate(true)
-	wrong.schema_version = 19
+	var wrong := _historical_profile(actual, 19, 20)
+	wrong.erase("journal")
+	wrong.erase("planet")
+	wrong.erase("remediation")
 	_check("生态 v2 非空不可藏进 v19", _reject(wrong))
-	wrong = actual.duplicate(true)
+	wrong = sim.snapshot()
 	wrong.ecology.version = 1
 	_check("v20 拒绝旧格式账本", _reject(wrong))
 
@@ -299,13 +319,20 @@ func _false_water() -> void:
 	var real := WorldState.new()
 	real.setup(ConfigLoader.load_level_config(0))
 	real.water.equipment = 2
-	for id in real.water.finds:
-		real.water.taken[id] = true
 	dry.water = real.water.snapshot()
+	dry.water.diving = false
+	var restored := fake.restore(dry)
+	var snapshot := fake.snapshot()
 	var with_plot := dry.duplicate(true)
 	with_plot.ecology.plots[WEST] = {"version": 1, "world_seed": dry.world_seed, "region": WEST,
 		"tick": 0, "populations": {"coastal_kelp": 1}, "elapsed": {"coastal_kelp": 0}}
-	_check("测试地图有合法水域记录也不是西岸真实入口", fake.restore(dry).ok and _reject(with_plot))
+	# v42 可保留玩家装备，但实际西水收取必须有已核验的真首岸来源。
+	var no_origin := dry.duplicate(true)
+	no_origin.water.taken = real.water.finds.keys()
+	_check("测试地图的装备有效，但不能冒充真实西岸或凭空承认收取",
+		restored.ok and fake.state.water.equipment == 2 and not fake.state.water.active
+		and fake.query({"kind": "habitat_sites"}).get("water", {}) == {}
+		and not fake.restore(no_origin).ok and not fake.restore(with_plot).ok and fake.snapshot() == snapshot)
 
 
 func _init() -> void:

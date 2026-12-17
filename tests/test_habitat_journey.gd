@@ -64,6 +64,9 @@ func _photo(label: String) -> void:
 
 func _reopen() -> bool:
 	var snap := game.sim.snapshot()
+	# 过界换路径后会在不同的小数步保存。只按实际 JSON 读写规范化
+	# 增益计时器的浮点尾数；其余快照含两个种群账、所在区和货舱仍逐项相等。
+	snap.buff_timer = float(JSON.parse_string(JSON.stringify(snap.buff_timer, "", true, true)))
 	game.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	game.free()
 	_boot()
@@ -345,12 +348,16 @@ func _two_banks() -> bool:
 	if not await _garden() or not await _pay(0, 1):
 		return false
 	await _panel(285, 15)
-	if not _check("沿道路准备前进，西岸闸门正常解锁东岸", _walk(game.sim.gate_position(), true)
-			and game._hud.is_region_open() and game.sim.unlocked_level == 2):
+	var before := game.sim.snapshot()
+	var guide := game.sim.query({"kind": &"directions", "id": 2})
+	var early := game.sim.submit({"type": &"fast_travel", "payload": {"id": 2}})
+	if not _check("西岸清场后可引路，未到访东岸不能快移或改变西岸种群",
+			not guide.get("path", []).is_empty() and not guide.get("blocked", false)
+			and not game._hud.is_region_open() and early.code == &"level_locked"
+			and game.sim.snapshot() == before and not game.sim.query({"kind": &"visited"}).has(2)):
 		return false
-	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	if not _check("沿陆路抵达二区，东岸地块没有继承西岸种群", _follow([game.sim.gate_position()])
-			and _cross(2, Vector2.RIGHT) and _eco().supported and _counts() == [0, 0, 0] and _seeds() == [1, 0, 0]):
+	if not _check("沿陆路实驶抵达二区，东岸地块没有继承西岸种群",
+			_cross(2, Vector2.RIGHT) and _eco().supported and _counts() == [0, 0, 0] and _seeds() == [1, 0, 0]):
 		return false
 	if not await _garden():
 		return false

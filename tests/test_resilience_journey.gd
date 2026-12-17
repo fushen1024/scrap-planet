@@ -14,7 +14,7 @@ func _main() -> void:
 		game.free()
 	await process_frame
 	print("通过 %d 项，失败 %d 项" % [passed, failed])
-	quit(0 if failed == 0 else 1)
+	quit(0 if failed == 0 and passed == 33 else 1)
 
 
 func _order() -> Dictionary:
@@ -63,15 +63,16 @@ func _photo(label: String) -> void:
 func _run_shortage() -> bool:
 	if not _exhaust() or not _move(2):
 		return false
-	if not _check(_wallet(6719) and _eco().stock.is_empty() and _eco().quality == 10000 and _depleted(),
-			"全星 1312+23 件拆卖得 6719 币，东岸无苗、原生物资耗尽"):
+	if not _check(_wallet(OLD_ROAD_SALE) and _eco().stock.is_empty() and _eco().quality == 10000 and _depleted(),
+			"全星 1312+23 件沿真实接边路线拆卖得 6393 币，东岸无苗、原生物资耗尽"):
 		return false
 	var funded := _order()
-	for n in [620, 220, 80, 23, 9, 4, 1]:
+	for n in [600, 200, 70, 25, 8, 3, 1]:
 		if not _loss("metal", n, 10, 3):
 			return false
-	if not _check(_wallet(20) and _loss("organic", 2, 8, 2) and _wallet(8),
-			"来回交易 957 金属、2 有机，净亏 6711 币且原料归零"):
+	if not _check(_wallet(44) and _loss("organic", 3, 8, 2) and _wallet(26)
+			and _loss("organic", 3, 8, 2) and _wallet(8),
+			"来回交易 907 金属、6 有机，净亏 6385 币，原料归零且仍准确剩下 8 币"):
 		return false
 	if not await _boot() or not await _garden():
 		return false

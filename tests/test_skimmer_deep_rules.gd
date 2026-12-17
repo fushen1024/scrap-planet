@@ -5,6 +5,7 @@ const W := WorldState.Water
 const Report := preload("res://systems/progress/offline_report.gd")
 const Policy := preload("res://systems/progress/offline_policy.gd")
 const SEED := 38157
+const Near := preload("res://tests/test_planet_integration.gd")
 const EXPECTED := 30
 var passed := 0
 var failed := 0
@@ -74,7 +75,9 @@ func _depths() -> void:
 func _fixture() -> Simulation:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
-	sim.unlocked_level = 2
+	# 隔离历史通行证可兼顾本例的精确航时，二区仍不是提前到访。
+	if not Near.legacy_fixture_access(sim, 2):
+		return null
 	var w := sim.state
 	w.robot.pos = W.SHORE
 	w.add_materials(W.FLOAT)
@@ -90,8 +93,13 @@ func _load(sim: Simulation, n: int) -> bool:
 	var picked := []
 	for row in w.water.finds.values():
 		if row.item_id == "wet_wreck" and picked.size() < n:
+			# 位置是容量夹具；作业层必须通过正式命令切换。
 			w.robot.pos = row.position
+			if not sim.submit({"type": "water_layer", "payload": {"diving": true}}).ok:
+				return false
 			w.water.collect(w, 0.1, picked)
+			if not sim.submit({"type": "water_layer", "payload": {"diving": false}}).ok:
+				return false
 	w.robot.pos = W.SHORE
 	return picked.size() == n and sim.submit({"type": "unload_cargo", "payload": {"facility_id": W.WET}}).ok
 

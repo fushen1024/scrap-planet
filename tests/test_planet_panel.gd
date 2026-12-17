@@ -1,5 +1,7 @@
 extends "res://tests/test_ecology_ui.gd"
 
+const AtlasDriver := preload("res://tests/world42_atlas_driver.gd")
+
 ## 正常摇杆采集、制造和治理。仅在测试目录阻塞暂存文件以验证失败未收费。
 func _picture(key: String) -> void:
 	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().has("--capture"):
@@ -13,7 +15,7 @@ func _map() -> void:
 	game._hud.refresh(sim.query())
 	game._open_region_select()
 	await _frame()
-	game._press(game._hud.planet_rect().get_center(), 1)
+	await AtlasDriver.action(game._hud, &"planet")
 	await _frame()
 
 
@@ -33,10 +35,10 @@ func _live() -> void:
 	game._open_region_select()
 	await _frame()
 	var rect: Rect2 = game._hud.planet_rect()
-	_check(not rect.intersects(game._hud._menu_rect(0)) and not rect.intersects(game._hud.region_rect(0)),
-		"星球入口不与声音或地图格重叠")
+	_check(rect.has_area() and not rect.intersects(game._hud._atlas.button(&"menu"))
+			and not rect.intersects(game._hud.region_rect(0)), "星球入口不与选项或地图标记重叠")
 	await _picture("map")
-	game._press(rect.get_center(), 1)
+	await AtlasDriver.action(game._hud, &"planet")
 	await _frame()
 	var state: Dictionary = sim.query({"kind": "planet"})
 	_check(panel.planet.active and panel.planet.mode == "live" and not game._hud.is_region_open()
@@ -57,10 +59,13 @@ func _live() -> void:
 	await _picture("clean")
 	await _tap(257, 167)
 	_check(not panel.visible and not panel.planet.active, "继续游戏关闭面板")
+	var after_play := sim.snapshot()
+	var disk := FileAccess.get_sha256(SaveManager.path(SaveManager.SAVE))
 	game._on_sim_event({"type": "level_gate_reached", "payload": {"final": true}})
-	_check(game._hud.is_region_open() and not panel.visible and not panel.planet.first,
-		"末闸事件只打开地图，不代表星球恢复")
-	game._hud.close_region_select()
+	_check(not game._hud.is_region_open() and not panel.visible and not panel.planet.first
+		and panel.planet.record.is_empty() and after_play == sim.snapshot()
+		and FileAccess.get_sha256(SaveManager.path(SaveManager.SAVE)) == disk,
+		"退役的末闸回执不会弹图、写档或宣告星球恢复")
 	game._on_sim_event({"type": "planet_restored", "tick": sim.state.tick, "payload": {"world_seed": sim.state.world_seed}})
 	_check(not panel.visible and panel.planet.record.is_empty(), "伪造恢复事件不能打开档案")
 
@@ -189,12 +194,13 @@ func _ending_filter() -> void:
 	await _tap(257, 167)
 	game._process(0.05)
 	_check(sim.state.tick > 0 and not panel.visible, "临界夹具 · 继续游戏后仍可推进")
-	game._jump_to_level(0)
-	game._on_industry_command({"type": "power_install", "payload": {"world_seed": sim.state.world_seed,
-		"level_id": 1, "kind": "biomass"}})
+	var home := await _select_place(1, true)
+	if home:
+		game._on_industry_command({"type": "power_install", "payload": {"world_seed": sim.state.world_seed,
+			"level_id": 1, "kind": "biomass"}})
 	await _map()
-	_check(not panel.planet.live.complete and panel.planet.live.display_basis_points < 10000
-		and panel.planet.record == archive, "临界夹具 · 新机组令实时分回落，首次档案不变")
+	_check(home and not panel.planet.live.complete and panel.planet.live.display_basis_points < 10000
+		and panel.planet.record == archive, "临界夹具 · 从地图回已访首区，新机组令实时分回落，首次档案不变")
 	await _picture("regression")
 	await _tap(155, 167)
 	_check(not panel.planet.first and panel.planet.mode == "archive" and panel.planet.record == archive,
@@ -258,6 +264,56 @@ func _ending_offline() -> void:
 	await _tap(257, 167)
 
 
+## 地图触点只选择引路或已访快移；所选按钮必须已绘制并且状态可用。
+func _select_place(target: int, travel: bool) -> bool:
+	var hud := game._hud
+	hud.refresh(sim.query())
+	game._open_region_select()
+	if not await AtlasDriver.place(hud, target) or hud._atlas._can_travel() != travel:
+		return false
+	if not await AtlasDriver.action(hud, &"travel" if travel else &"guide"):
+		return false
+	await _frame()
+	return not hud.is_region_open() and (sim.state.level_id == target if travel else not game._world_view.navigation.is_empty())
+
+
+## 本回归的旧地图同样必须沿自然接边首次驶入；不制造到访或领取资格。
+func _drive_for_cleanup(target: int) -> bool:
+	if not await _select_place(target, false):
+		return false
+	var outward := Vector2.ZERO
+	for road in sim.state.water.roads:
+		if road.target == target:
+			outward = Vector2(road.dir)
+	if outward.is_zero_approx():
+		return false
+	for point: Vector2 in game._world_view.navigation.duplicate():
+		for tick in 100:
+			var delta := point - Vector2(sim.state.robot.pos)
+			if delta.length() < 0.075:
+				break
+			if tick == 99 or not sim.submit({"type": &"set_move_input",
+					"payload": {"direction": (delta * 4.0).limit_length()}}).ok:
+				return false
+			game._dispatch_events(sim.advance_to(sim.state.tick + 1))
+	if not sim.submit({"type": &"set_move_input", "payload": {"direction": outward}}).ok:
+		return false
+	for tick in 30:
+		game._dispatch_events(sim.advance_to(sim.state.tick + 1))
+		if sim.state.level_id == target:
+			# 水陆权威通行允许接边格，但旧测试的干地 AStar 不认识边缘借位；实走进内一格再清理。
+			for inner in 20:
+				if not sim.map.is_cell_blocked(Vector2i(sim.state.robot.pos.floor())):
+					break
+				game._dispatch_events(sim.advance_to(sim.state.tick + 1))
+			sim.reset_move_input()
+			last_dir = Vector2.ZERO
+			game._update_camera(true)
+			return sim.query({"kind": &"visited"}).has(target) and not panel.planet.first
+	sim.reset_move_input()
+	return false
+
+
 func _flow() -> void:
 	var supported: bool = panel.get("planet") != null and game._hud.has_method("planet_rect")
 	_check(supported, "地图和工坊提供星球恢复面板")
@@ -265,10 +321,8 @@ func _flow() -> void:
 		return
 	await _live()
 	for id in range(1, 4):
-		if id > 1:
-			game._jump_to_level(id - 1)
-		if sim.state.level_id != id or not _run_region(false):
-			_check(false, "正常解锁和清理 %02d 区" % id)
+		if (id > 1 and not await _drive_for_cleanup(id)) or sim.state.level_id != id or not _run_region(false, true):
+			_check(false, "实际驾驶首访并清理 %02d 区" % id)
 			return
 	await _make_filter()
 	await _install()

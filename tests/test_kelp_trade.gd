@@ -3,6 +3,7 @@ extends SceneTree
 ## 只在隔离世界校验售点。边界夹具直接注入库存、预留和余额；
 ## 实采路径另用真实装备、物种、采收和商会命令，不将夹具当成玩家旅程。
 const Fixture := preload("res://tests/test_recovery_integration.gd")
+const Near := preload("res://tests/test_planet_integration.gd")
 const SEED := 38157
 const GUILD := "growers_guild"
 const OTHER := "salvage_union"
@@ -23,12 +24,15 @@ func _check(label: String, ok: bool) -> bool:
 	return ok
 
 
-func _setup(n: int) -> void:
+func _setup(n: int, legacy_travel := false) -> bool:
 	sim = Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
-	sim.unlocked_level = 20
+	# 报价拒绝例必须在同一时钟跨岸，只恢复通行权，不预造东岸或17区到访。
+	if legacy_travel and not Near.legacy_fixture_access(sim, 17):
+		return false
 	if n > 0:
 		sim.state.add_materials({ITEM: n})
+	return true
 
 
 func _quote() -> Dictionary:
@@ -100,7 +104,9 @@ func _trade() -> void:
 
 
 func _channels() -> void:
-	_setup(3)
+	if not _setup(3, true):
+		_check("同拍切区售点夹具可读", false)
+		return
 	sim.state.industry.coins = 100
 	var bid := _quote()
 	var denied := _reject(bid, "trade") and _reject(bid, "merchant_buy") and _reject(bid, "merchant_order")
@@ -129,9 +135,12 @@ func _channels() -> void:
 	sim.state.water.world_seed -= 1
 	_check("西水停用或世界种子不符不准交易", dry and prior == sim.snapshot())
 	var inactive := sim.state
-	var away := true
+	var visited := {1: true}
+	var away: bool = sim.query({"kind": "visited"}) == visited
 	for level in [2, 17]:
+		visited[level] = true
 		away = away and sim.load_level(ConfigLoader.load_level_config(level - 1, SEED)).ok \
+			and sim.query({"kind": "visited"}) == visited and sim.state.tick == 0 \
 			and _offer().reason == &"habitat_mismatch" and _offer().quote.is_empty() and _quote().is_empty() and _reject(bid)
 	_check("东岸与同种海藻的其他海岸不能代售", away)
 	_check("回到相同西岸也需新凭据", sim.load_level(ConfigLoader.load_level_config(0, SEED)).ok

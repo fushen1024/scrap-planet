@@ -189,7 +189,7 @@ func _conflicts() -> void:
 		and not SaveManager.save(sim) and after == _disk())
 	sim = _fresh()
 	paused = SaveManager.suspend(sim)
-	edited = _replace(SaveManager.BACKUP, {"schema_version": WorldState.SCHEMA_VERSION + 1})
+	edited = _replace(SaveManager.BACKUP, {"schema_version": SaveManager.Migration.SWEEPER_SCHEMA + 1})
 	after = _disk()
 	_check("未来备份锁槽，零秒返回也不解锁或改写", edited and _stale(SaveManager.prepare_resume(sim, paused.lease))
 		and not SaveManager.prepare_continue(1).ok and not SaveManager.save(sim) and after == _disk())

@@ -46,11 +46,9 @@ func _step(direction: Vector2) -> void:
 	game._process(1.0 / Simulation.STEPS_PER_SECOND)
 
 
-func _follow(points: Array, gate := false) -> bool:
+func _follow(points: Array, _legacy_gate := false) -> bool:
 	for point in points:
 		for tick in 100:
-			if gate and game._hud.is_region_open():
-				return true
 			var delta: Vector2 = point - game.sim.state.robot.pos
 			if delta.length() < 0.075:
 				break
@@ -63,7 +61,7 @@ func _follow(points: Array, gate := false) -> bool:
 	return true
 
 
-func _walk(goal: Vector2, gate := false) -> bool:
+func _walk(goal: Vector2, _legacy_gate := false) -> bool:
 	var start := Vector2i(game.sim.state.robot.pos)
 	var nav := game.sim.state.water.navigation_map(game.sim.map)
 	var cells := nav.find_path(start, Vector2i(goal), false)
@@ -72,7 +70,7 @@ func _walk(goal: Vector2, gate := false) -> bool:
 	var points := [Vector2(start) + Vector2.ONE * 0.5]
 	for cell in cells:
 		points.append(Vector2(cell) + Vector2.ONE * 0.5)
-	return _follow(points, gate)
+	return _follow(points)
 
 
 func _pick_nearest() -> bool:
@@ -117,19 +115,68 @@ func _clear_first() -> bool:
 				if not claim.ok:
 					return false
 				game._dispatch_events(claim.events)
-	if not game.sim.is_gate_active() or not _walk(game.sim.gate_position(), true):
-		return false
-	if not game._hud.is_region_open() or game.sim.unlocked_level != 2:
-		return false
-	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	# 避免导航从闸口半径外沿反复进出，先行至闸心再规划跨区路线。
-	return not game._hud.is_region_open() and world.wastes.is_empty() and world.cargo.is_empty() \
-			and _follow([game.sim.gate_position()])
+	# 清场只显示结果。真实去邻岸靠驾驶；此前地图可引路，但无快移权。
+	var before := game.sim.snapshot()
+	var blocked := game.sim.submit({"type": &"fast_travel", "payload": {"id": 2}})
+	return game.sim.is_gate_active() and not game._hud.is_region_open() and world.wastes.is_empty() \
+			and world.cargo.is_empty() and base.input.is_empty() and base.job.is_empty() and base.output.is_empty() \
+			and blocked.code == &"level_locked" and game.sim.snapshot() == before \
+			and game.sim.query({"kind": &"visited"}) == {1: true} \
+			and game.sim.query({"kind": &"waypoints"}) == {1: true}
+
+
+## 照着新版整条导航逐格开。当真正跨缝时，只把尚未走完的导航复制到新坐标系，
+## 绝不移动玩家位置或替它持有快移许可。GameRoot 仍按自己的事件更新视口。
+func _cross_global(target: int, path: Array) -> bool:
+	var geo := game.sim.state.water.geo
+	var shift := Vector2.ZERO
+	var seen_preview := false
+	var sampled := Vector2.INF
+	var start_id := game.sim.state.level_id
+	for raw_point in path:
+		var arrived := false
+		for step in 100:
+			var id := game.sim.state.level_id
+			var prior: Vector2 = game.sim.state.robot.pos
+			var d: Vector2 = raw_point + shift - prior
+			if not seen_preview and (not sampled.is_finite() or prior.distance_to(sampled) >= 2.0):
+				# 手动步进的无头主场景没有壁钟相机缓动；按真实车位请求正式相机更新。
+				game._update_camera(true)
+				sampled = prior
+			var preview: WorldView = game._centers.get(target)
+			if id != target and preview != null and preview.sim != null:
+				seen_preview = seen_preview or (preview.sim.state.world_seed == SEED_A
+						and preview.sim.state.level_id == target)
+			if d.length() < 0.075:
+				arrived = true
+				break
+			var stride := Simulation.ROBOT_SPEED * game.sim.state.buff_mult("speed") / float(Simulation.STEPS_PER_SECOND)
+			_step((d * 4.0).limit_length())
+			var next_id := game.sim.state.level_id
+			if next_id != id:
+				var moved: Vector2 = game.sim.state.robot.pos - prior
+				var correction := Vector2(geo.anchor(id) - geo.anchor(next_id))
+				correction.x += roundf((moved.x - correction.x) / geo.world_size.x) * geo.world_size.x
+				if (moved - correction).length() > stride + 0.002 \
+						or not geo.owns_position(next_id, game.sim.state.robot.pos):
+					return false
+				shift += correction
+		if not arrived:
+			print("无法到达全球路径点 ", raw_point + shift, "，当前位置 ", game.sim.state.robot.pos)
+			return false
+	_step(Vector2.ZERO)
+	return seen_preview and game.sim.state.level_id != start_id and game.sim.state.level_id == target \
+			and game._level_index == target - 1 and game.world_config.get("world_seed") == SEED_A \
+			and game.sim.query({"kind": &"visited"}).has(target) and game.sim.query({"kind": &"waypoints"}).has(target)
 
 
 func _cross(target: int, direction: Vector2) -> bool:
 	var path: Array = game.sim.query({"kind": "directions", "id": target}).get("path", [])
-	if path.is_empty() or not _follow(path):
+	if path.is_empty():
+		return false
+	if game.sim.state.water.geo != null:
+		return _cross_global(target, path)
+	if not _follow(path):
 		return false
 	if game._neighbor_id != target or game._neighbor_config.get("world_seed") != SEED_A:
 		return false
@@ -137,7 +184,9 @@ func _cross(target: int, direction: Vector2) -> bool:
 		_step(direction)
 		if game.sim.state.level_id == target:
 			_step(Vector2.ZERO)
-			return game.world_config.get("world_seed") == SEED_A
+			return game.world_config.get("world_seed") == SEED_A and game._level_index == target - 1 \
+					and game.sim.query({"kind": &"visited"}).has(target) \
+					and game.sim.query({"kind": &"waypoints"}).has(target)
 	return false
 
 
@@ -157,7 +206,7 @@ func _journey() -> void:
 	if not _check("触摸选种后进入另一个世界", not menu.visible and SaveManager.active_slot == 2
 			and game.sim.snapshot().get("world_seed") == SEED_A and game.world_config.get("world_seed") == SEED_A):
 		return
-	if not _check("摇杆清理首区、交料并正常过闸解锁", _clear_first()):
+	if not _check("摇杆清理首区并交料，不自动解锁未访邻岸", _clear_first()):
 		return
 	var materials := game.sim.state.materials.duplicate()
 	if not _check("沿自然边缘预览后驾入邻区", _cross(2, Vector2.RIGHT)):
@@ -175,14 +224,18 @@ func _journey() -> void:
 			and not SaveManager.recovered and game.sim.snapshot() == snap):
 		return
 	var cargo := game.sim.state.cargo.duplicate()
-	if not _check("带货沿岸返回首区", _cross(1, Vector2.LEFT)):
+	var before_return := game.sim.snapshot()
+	var rejected := game.sim.submit({"type": &"fast_travel", "payload": {"id": 1}})
+	if not _check("带货拒绝快移，实驶沿岸返回首区", rejected.code == &"cargo_not_empty" \
+			and game.sim.snapshot() == before_return and _cross(1, Vector2.LEFT)):
 		return
 	_check("回访已清区域不重生、不丢货、不重复结算", game.sim.state.wastes.is_empty()
 			and game.sim.state.cargo == cargo and game.sim.state.materials == materials)
 	game._open_slots()
 	_tap(game._slots.slot_rect(1))
 	_check("默认档字节未变，仍为独立开局", FileAccess.get_sha256(prior) == digest
-			and SaveManager.active_slot == 1 and game.sim.unlocked_level == 1
+			and SaveManager.active_slot == 1 and game.sim.query({"kind": &"visited"}) == {1: true}
+			and game.sim.query({"kind": &"waypoints"}) == {1: true}
 			and game.sim.snapshot().get("world_seed") == 2024 and game.sim.state.wastes.size() == 36)
 
 

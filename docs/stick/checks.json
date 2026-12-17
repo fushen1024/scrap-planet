@@ -1,0 +1,1514 @@
+{
+  "total": 250,
+  "failed": [],
+  "passed": 250,
+  "checks": 7810,
+  "changed": [],
+  "stage": "STICK",
+  "revision": "c0444c7700f57440f4d3b3889934ce9041afe02a",
+  "suites": [
+    {
+      "name": "test_core",
+      "code": 0,
+      "checks": 105,
+      "ok": true
+    },
+    {
+      "name": "test_persistence",
+      "code": 0,
+      "checks": 49,
+      "ok": true
+    },
+    {
+      "name": "test_generator",
+      "code": 0,
+      "checks": 8,
+      "ok": true
+    },
+    {
+      "name": "test_scene",
+      "code": 0,
+      "checks": 26,
+      "ok": true
+    },
+    {
+      "name": "test_android",
+      "code": 0,
+      "checks": 18,
+      "ok": true
+    },
+    {
+      "name": "test_joystick_clearance",
+      "code": 0,
+      "checks": 19,
+      "ok": true
+    },
+    {
+      "name": "test_industry",
+      "code": 0,
+      "checks": 46,
+      "ok": true
+    },
+    {
+      "name": "test_automation",
+      "code": 0,
+      "checks": 62,
+      "ok": true
+    },
+    {
+      "name": "test_automation_ui",
+      "code": 0,
+      "checks": 16,
+      "ok": true
+    },
+    {
+      "name": "test_waterways",
+      "code": 0,
+      "checks": 43,
+      "ok": true
+    },
+    {
+      "name": "test_roads",
+      "code": 0,
+      "checks": 91,
+      "ok": true
+    },
+    {
+      "name": "test_slots",
+      "code": 0,
+      "checks": 40,
+      "ok": true
+    },
+    {
+      "name": "test_terrain",
+      "code": 0,
+      "checks": 86,
+      "ok": true
+    },
+    {
+      "name": "test_sweep_finish",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_frontier_ui",
+      "code": 0,
+      "checks": 18,
+      "ok": true
+    },
+    {
+      "name": "test_station",
+      "code": 0,
+      "checks": 42,
+      "ok": true
+    },
+    {
+      "name": "test_freight",
+      "code": 0,
+      "checks": 49,
+      "ok": true
+    },
+    {
+      "name": "test_dispatch_ui",
+      "code": 0,
+      "checks": 23,
+      "ok": true
+    },
+    {
+      "name": "test_dispatch_live",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_fleet_replay",
+      "code": 0,
+      "checks": 160,
+      "ok": true
+    },
+    {
+      "name": "test_seeded_world",
+      "code": 0,
+      "checks": 11,
+      "ok": true
+    },
+    {
+      "name": "test_seed_persistence",
+      "code": 0,
+      "checks": 37,
+      "ok": true
+    },
+    {
+      "name": "test_seed_ui",
+      "code": 0,
+      "checks": 20,
+      "ok": true
+    },
+    {
+      "name": "test_world_integration",
+      "code": 0,
+      "checks": 15,
+      "ok": true
+    },
+    {
+      "name": "test_render_chunks",
+      "code": 0,
+      "checks": 11,
+      "ok": true
+    },
+    {
+      "name": "test_seed_journey",
+      "code": 0,
+      "checks": 10,
+      "ok": true
+    },
+    {
+      "name": "test_depot_relocation",
+      "code": 0,
+      "checks": 35,
+      "ok": true
+    },
+    {
+      "name": "test_base_construction",
+      "code": 0,
+      "checks": 36,
+      "ok": true
+    },
+    {
+      "name": "test_move_persistence",
+      "code": 0,
+      "checks": 36,
+      "ok": true
+    },
+    {
+      "name": "test_relocation_freight",
+      "code": 0,
+      "checks": 31,
+      "ok": true
+    },
+    {
+      "name": "test_relocation_ui",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_relocation_journey",
+      "code": 0,
+      "checks": 13,
+      "ok": true
+    },
+    {
+      "name": "test_planet_recovery",
+      "code": 0,
+      "checks": 57,
+      "ok": true
+    },
+    {
+      "name": "test_offline_policy",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_merchants",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_water_navigation",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_navigation_clearance",
+      "code": 0,
+      "checks": 49,
+      "ok": true
+    },
+    {
+      "name": "test_multistage",
+      "code": 0,
+      "checks": 41,
+      "ok": true
+    },
+    {
+      "name": "test_industrial_ui",
+      "code": 0,
+      "checks": 15,
+      "ok": true
+    },
+    {
+      "name": "test_industry_journey",
+      "code": 0,
+      "checks": 24,
+      "ok": true
+    },
+    {
+      "name": "test_power_grid",
+      "code": 0,
+      "checks": 38,
+      "ok": true
+    },
+    {
+      "name": "test_merchant_integration",
+      "code": 0,
+      "checks": 20,
+      "ok": true
+    },
+    {
+      "name": "test_powered_work",
+      "code": 0,
+      "checks": 23,
+      "ok": true
+    },
+    {
+      "name": "test_substitutions",
+      "code": 0,
+      "checks": 35,
+      "ok": true
+    },
+    {
+      "name": "test_meadow_habitat",
+      "code": 0,
+      "checks": 51,
+      "ok": true
+    },
+    {
+      "name": "test_merchant_ui",
+      "code": 0,
+      "checks": 20,
+      "ok": true
+    },
+    {
+      "name": "test_merchant_journey",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_powered_consumers",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_remote_power",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_power_system",
+      "code": 0,
+      "checks": 38,
+      "ok": true
+    },
+    {
+      "name": "test_power_integration",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_power_journey",
+      "code": 0,
+      "checks": 35,
+      "ok": true
+    },
+    {
+      "name": "test_power_panel",
+      "code": 0,
+      "checks": 26,
+      "ok": true
+    },
+    {
+      "name": "test_habitat_journey",
+      "code": 0,
+      "checks": 47,
+      "ok": true
+    },
+    {
+      "name": "test_ecology_ui",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_ecology_integration",
+      "code": 0,
+      "checks": 43,
+      "ok": true
+    },
+    {
+      "name": "test_ecology",
+      "code": 0,
+      "checks": 62,
+      "ok": true
+    },
+    {
+      "name": "test_renewable_industry",
+      "code": 0,
+      "checks": 28,
+      "ok": true
+    },
+    {
+      "name": "test_habitat_visuals",
+      "code": 0,
+      "checks": 17,
+      "ok": true
+    },
+    {
+      "name": "test_merchant_economy",
+      "code": 0,
+      "checks": 10,
+      "ok": true
+    },
+    {
+      "name": "test_trade_journey",
+      "code": 0,
+      "checks": 38,
+      "ok": true
+    },
+    {
+      "name": "test_auto_sale_panel",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_trade_integration",
+      "code": 0,
+      "checks": 35,
+      "ok": true
+    },
+    {
+      "name": "test_trade_contracts",
+      "code": 0,
+      "checks": 37,
+      "ok": true
+    },
+    {
+      "name": "test_merchant_exchange_ui",
+      "code": 0,
+      "checks": 22,
+      "ok": true
+    },
+    {
+      "name": "test_workbench",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_offline_executor",
+      "code": 0,
+      "checks": 27,
+      "ok": true
+    },
+    {
+      "name": "test_workbench_journey",
+      "code": 0,
+      "checks": 25,
+      "ok": true
+    },
+    {
+      "name": "test_workbench_integration",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_workbench_render",
+      "code": 0,
+      "checks": 15,
+      "ok": true
+    },
+    {
+      "name": "test_workbench_ui",
+      "code": 0,
+      "checks": 25,
+      "ok": true
+    },
+    {
+      "name": "test_idle_habitat",
+      "code": 0,
+      "checks": 28,
+      "ok": true
+    },
+    {
+      "name": "test_offline_journey",
+      "code": 0,
+      "checks": 35,
+      "ok": true
+    },
+    {
+      "name": "test_offline_report",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_offline_ui",
+      "code": 0,
+      "checks": 28,
+      "ok": true
+    },
+    {
+      "name": "test_offline_storage",
+      "code": 0,
+      "checks": 61,
+      "ok": true
+    },
+    {
+      "name": "test_offline_runtime",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_biome_habitats",
+      "code": 0,
+      "checks": 28,
+      "ok": true
+    },
+    {
+      "name": "test_biome_integration",
+      "code": 0,
+      "checks": 55,
+      "ok": true
+    },
+    {
+      "name": "test_biome_journey",
+      "code": 0,
+      "checks": 31,
+      "ok": true
+    },
+    {
+      "name": "test_biome_ecology",
+      "code": 0,
+      "checks": 50,
+      "ok": true
+    },
+    {
+      "name": "test_habitat_panel",
+      "code": 0,
+      "checks": 28,
+      "ok": true
+    },
+    {
+      "name": "test_biome_visuals",
+      "code": 0,
+      "checks": 66,
+      "ok": true
+    },
+    {
+      "name": "test_industrial_remediation",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_filter_economy",
+      "code": 0,
+      "checks": 20,
+      "ok": true
+    },
+    {
+      "name": "test_planet_journey",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_planet_integration",
+      "code": 0,
+      "checks": 47,
+      "ok": true
+    },
+    {
+      "name": "test_planet_tracker",
+      "code": 0,
+      "checks": 26,
+      "ok": true
+    },
+    {
+      "name": "test_planet_panel",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_ending_storage",
+      "code": 0,
+      "checks": 39,
+      "ok": true
+    },
+    {
+      "name": "test_second_seed",
+      "code": 0,
+      "checks": 8,
+      "ok": true
+    },
+    {
+      "name": "test_milestone_rules",
+      "code": 0,
+      "checks": 22,
+      "ok": true
+    },
+    {
+      "name": "test_journal_integration",
+      "code": 0,
+      "checks": 36,
+      "ok": true
+    },
+    {
+      "name": "test_history_journey",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_milestone_journal",
+      "code": 0,
+      "checks": 26,
+      "ok": true
+    },
+    {
+      "name": "test_guide_panel",
+      "code": 0,
+      "checks": 44,
+      "ok": true
+    },
+    {
+      "name": "test_planet_recap",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_journal_storage",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_recovery_integration",
+      "code": 0,
+      "checks": 37,
+      "ok": true
+    },
+    {
+      "name": "test_fiber_outlet",
+      "code": 0,
+      "checks": 14,
+      "ok": true
+    },
+    {
+      "name": "test_recovery_economy",
+      "code": 0,
+      "checks": 19,
+      "ok": true
+    },
+    {
+      "name": "test_recovery_offline",
+      "code": 0,
+      "checks": 20,
+      "ok": true
+    },
+    {
+      "name": "test_resilience_journey",
+      "code": 0,
+      "checks": 33,
+      "ok": true
+    },
+    {
+      "name": "test_recovery_order",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_recovery_panel",
+      "code": 0,
+      "checks": 37,
+      "ok": true
+    },
+    {
+      "name": "test_harvester_license",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_harvester_integration",
+      "code": 0,
+      "checks": 42,
+      "ok": true
+    },
+    {
+      "name": "test_harvester_journey",
+      "code": 0,
+      "checks": 43,
+      "ok": true
+    },
+    {
+      "name": "test_harvester_ui",
+      "code": 0,
+      "checks": 33,
+      "ok": true
+    },
+    {
+      "name": "test_harvester_power",
+      "code": 0,
+      "checks": 23,
+      "ok": true
+    },
+    {
+      "name": "test_fiber_harvesters",
+      "code": 0,
+      "checks": 51,
+      "ok": true
+    },
+    {
+      "name": "test_refinery_integration",
+      "code": 0,
+      "checks": 56,
+      "ok": true
+    },
+    {
+      "name": "test_refinery_power",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_refinery_journey",
+      "code": 0,
+      "checks": 46,
+      "ok": true
+    },
+    {
+      "name": "test_refinery_sites",
+      "code": 0,
+      "checks": 35,
+      "ok": true
+    },
+    {
+      "name": "test_refinery_ui",
+      "code": 0,
+      "checks": 41,
+      "ok": true
+    },
+    {
+      "name": "test_renewable_refineries",
+      "code": 0,
+      "checks": 28,
+      "ok": true
+    },
+    {
+      "name": "test_preview_safe_area",
+      "code": 0,
+      "checks": 24,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_dispatch",
+      "code": 0,
+      "checks": 10,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_blueprint",
+      "code": 0,
+      "checks": 18,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_farm_ui",
+      "code": 0,
+      "checks": 28,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_sale",
+      "code": 0,
+      "checks": 51,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_sale_ui",
+      "code": 0,
+      "checks": 27,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_first_income_journey",
+      "code": 0,
+      "checks": 48,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_milestones",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_field_station_relocation",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_field_station_relocation_ui",
+      "code": 0,
+      "checks": 16,
+      "ok": true
+    },
+    {
+      "name": "test_field_station_relocation_journey",
+      "code": 0,
+      "checks": 11,
+      "ok": true
+    },
+    {
+      "name": "test_recovery_water_gate",
+      "code": 0,
+      "checks": 54,
+      "ok": true
+    },
+    {
+      "name": "test_recovery_water_journey",
+      "code": 0,
+      "checks": 19,
+      "ok": true
+    },
+    {
+      "name": "test_pollution_chunks",
+      "code": 0,
+      "checks": 27,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_relocation",
+      "code": 0,
+      "checks": 33,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_relocation_ui",
+      "code": 0,
+      "checks": 20,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_relocation_journey",
+      "code": 0,
+      "checks": 52,
+      "ok": true
+    },
+    {
+      "name": "test_natural_offline_ending",
+      "code": 0,
+      "checks": 20,
+      "ok": true
+    },
+    {
+      "name": "test_biomass_retirement",
+      "code": 0,
+      "checks": 17,
+      "ok": true
+    },
+    {
+      "name": "test_biomass_retirement_ui",
+      "code": 0,
+      "checks": 18,
+      "ok": true
+    },
+    {
+      "name": "test_biomass_recovery_journey",
+      "code": 0,
+      "checks": 22,
+      "ok": true
+    },
+    {
+      "name": "test_land_sweeper_milestone",
+      "code": 0,
+      "checks": 19,
+      "ok": true
+    },
+    {
+      "name": "test_refinery_relocation",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_refinery_relocation_ui",
+      "code": 0,
+      "checks": 15,
+      "ok": true
+    },
+    {
+      "name": "test_refinery_relocation_journey",
+      "code": 0,
+      "checks": 44,
+      "ok": true
+    },
+    {
+      "name": "test_lazy_west_water",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_pressure_seed",
+      "code": 0,
+      "checks": 18,
+      "ok": true
+    },
+    {
+      "name": "test_trade_counter",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_trade_counter_save",
+      "code": 0,
+      "checks": 50,
+      "ok": true
+    },
+    {
+      "name": "test_trade_counter_ui",
+      "code": 0,
+      "checks": 16,
+      "ok": true
+    },
+    {
+      "name": "test_trade_counter_journey",
+      "code": 0,
+      "checks": 21,
+      "ok": true
+    },
+    {
+      "name": "test_cold_region_precheck",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_workbench_retirement",
+      "code": 0,
+      "checks": 27,
+      "ok": true
+    },
+    {
+      "name": "test_workbench_retirement_ui",
+      "code": 0,
+      "checks": 17,
+      "ok": true
+    },
+    {
+      "name": "test_workbench_recovery_journey",
+      "code": 0,
+      "checks": 24,
+      "ok": true
+    },
+    {
+      "name": "test_bearing_purchase",
+      "code": 0,
+      "checks": 22,
+      "ok": true
+    },
+    {
+      "name": "test_bearing_purchase_storage",
+      "code": 0,
+      "checks": 15,
+      "ok": true
+    },
+    {
+      "name": "test_bearing_purchase_journey",
+      "code": 0,
+      "checks": 17,
+      "ok": true
+    },
+    {
+      "name": "test_bearing_purchase_pending",
+      "code": 0,
+      "checks": 46,
+      "ok": true
+    },
+    {
+      "name": "test_virgin_region_preview",
+      "code": 0,
+      "checks": 39,
+      "ok": true
+    },
+    {
+      "name": "test_kit_reclaim_ui",
+      "code": 0,
+      "checks": 12,
+      "ok": true
+    },
+    {
+      "name": "test_kit_reclaim",
+      "code": 0,
+      "checks": 23,
+      "ok": true
+    },
+    {
+      "name": "test_kit_reclaim_journey",
+      "code": 0,
+      "checks": 10,
+      "ok": true
+    },
+    {
+      "name": "test_rotor_salvage",
+      "code": 0,
+      "checks": 45,
+      "ok": true
+    },
+    {
+      "name": "test_rotor_salvage_journey",
+      "code": 0,
+      "checks": 13,
+      "ok": true
+    },
+    {
+      "name": "test_natural_planet_recap",
+      "code": 0,
+      "checks": 26,
+      "ok": true
+    },
+    {
+      "name": "test_region_plan",
+      "code": 0,
+      "checks": 77,
+      "ok": true
+    },
+    {
+      "name": "test_land_pages",
+      "code": 0,
+      "checks": 23,
+      "ok": true
+    },
+    {
+      "name": "test_performance_window",
+      "code": 0,
+      "checks": 15,
+      "ok": true
+    },
+    {
+      "name": "test_solar_placement",
+      "code": 0,
+      "checks": 25,
+      "ok": true
+    },
+    {
+      "name": "test_solar_placement_storage",
+      "code": 0,
+      "checks": 47,
+      "ok": true
+    },
+    {
+      "name": "test_solar_placement_ui",
+      "code": 0,
+      "checks": 23,
+      "ok": true
+    },
+    {
+      "name": "test_solar_placement_journey",
+      "code": 0,
+      "checks": 45,
+      "ok": true
+    },
+    {
+      "name": "test_shore_pages",
+      "code": 0,
+      "checks": 20,
+      "ok": true
+    },
+    {
+      "name": "test_active_waste_pages",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_pollution_pages",
+      "code": 0,
+      "checks": 38,
+      "ok": true
+    },
+    {
+      "name": "test_planet_land_catalog",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_land_surface",
+      "code": 0,
+      "checks": 23,
+      "ok": true
+    },
+    {
+      "name": "test_remote_land",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_active_land_session",
+      "code": 0,
+      "checks": 40,
+      "ok": true
+    },
+    {
+      "name": "test_crossing_land",
+      "code": 0,
+      "checks": 39,
+      "ok": true
+    },
+    {
+      "name": "test_bench_hud",
+      "code": 0,
+      "checks": 27,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_farm_journey",
+      "code": 0,
+      "checks": 37,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_farm_storage",
+      "code": 0,
+      "checks": 31,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_ecology",
+      "code": 0,
+      "checks": 39,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_economy",
+      "code": 0,
+      "checks": 15,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_inventory",
+      "code": 0,
+      "checks": 16,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_journey",
+      "code": 0,
+      "checks": 36,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_storage",
+      "code": 0,
+      "checks": 35,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_trade",
+      "code": 0,
+      "checks": 49,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_ui",
+      "code": 0,
+      "checks": 30,
+      "ok": true
+    },
+    {
+      "name": "test_sorting_dispatch",
+      "code": 0,
+      "checks": 13,
+      "ok": true
+    },
+    {
+      "name": "test_sorting_journey",
+      "code": 0,
+      "checks": 39,
+      "ok": true
+    },
+    {
+      "name": "test_sorting_network",
+      "code": 0,
+      "checks": 59,
+      "ok": true
+    },
+    {
+      "name": "test_sorting_recovery",
+      "code": 0,
+      "checks": 18,
+      "ok": true
+    },
+    {
+      "name": "test_sorting_routes",
+      "code": 0,
+      "checks": 36,
+      "ok": true
+    },
+    {
+      "name": "test_sorting_storage",
+      "code": 0,
+      "checks": 30,
+      "ok": true
+    },
+    {
+      "name": "test_sorting_ui",
+      "code": 0,
+      "checks": 38,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_fuel_dispatch",
+      "code": 0,
+      "checks": 10,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_grid",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_power_system",
+      "code": 0,
+      "checks": 47,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_fuel_storage",
+      "code": 0,
+      "checks": 39,
+      "ok": true
+    },
+    {
+      "name": "test_biomass_ui",
+      "code": 0,
+      "checks": 27,
+      "ok": true
+    },
+    {
+      "name": "test_kelp_fuel_journey",
+      "code": 0,
+      "checks": 24,
+      "ok": true
+    },
+    {
+      "name": "test_biomass_journey",
+      "code": 0,
+      "checks": 38,
+      "ok": true
+    },
+    {
+      "name": "test_live_resume_input",
+      "code": 0,
+      "checks": 48,
+      "ok": true
+    },
+    {
+      "name": "test_live_resume_journey",
+      "code": 0,
+      "checks": 54,
+      "ok": true
+    },
+    {
+      "name": "test_live_resume_slots",
+      "code": 0,
+      "checks": 25,
+      "ok": true
+    },
+    {
+      "name": "test_resume_recovery",
+      "code": 0,
+      "checks": 37,
+      "ok": true
+    },
+    {
+      "name": "test_resume_settlement",
+      "code": 0,
+      "checks": 41,
+      "ok": true
+    },
+    {
+      "name": "test_resume_storage",
+      "code": 0,
+      "checks": 38,
+      "ok": true
+    },
+    {
+      "name": "test_field_station_journey",
+      "code": 0,
+      "checks": 43,
+      "ok": true
+    },
+    {
+      "name": "test_field_station_ui",
+      "code": 0,
+      "checks": 26,
+      "ok": true
+    },
+    {
+      "name": "test_fleet_field",
+      "code": 0,
+      "checks": 41,
+      "ok": true
+    },
+    {
+      "name": "test_fleet_field_ui",
+      "code": 0,
+      "checks": 6,
+      "ok": true
+    },
+    {
+      "name": "test_station_network",
+      "code": 0,
+      "checks": 49,
+      "ok": true
+    },
+    {
+      "name": "test_station_network_ui",
+      "code": 0,
+      "checks": 16,
+      "ok": true
+    },
+    {
+      "name": "test_station_network_offline",
+      "code": 0,
+      "checks": 7,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_dispatch",
+      "code": 0,
+      "checks": 12,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_power",
+      "code": 0,
+      "checks": 39,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_storage",
+      "code": 0,
+      "checks": 47,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_authority",
+      "code": 0,
+      "checks": 26,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_retirement",
+      "code": 0,
+      "checks": 52,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_retirement_ui",
+      "code": 0,
+      "checks": 14,
+      "ok": true
+    },
+    {
+      "name": "test_mall_blueprint_ui",
+      "code": 0,
+      "checks": 16,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_ui",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_link_journey",
+      "code": 0,
+      "checks": 37,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_link_ui",
+      "code": 0,
+      "checks": 23,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_recycling",
+      "code": 0,
+      "checks": 40,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_recovery",
+      "code": 0,
+      "checks": 17,
+      "ok": true
+    },
+    {
+      "name": "test_auxiliary_journey",
+      "code": 0,
+      "checks": 57,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_dispatch",
+      "code": 0,
+      "checks": 12,
+      "ok": true
+    },
+    {
+      "name": "test_water_skimmer",
+      "code": 0,
+      "checks": 38,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_ecology",
+      "code": 0,
+      "checks": 27,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_storage",
+      "code": 0,
+      "checks": 51,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_water_rules",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_ui",
+      "code": 0,
+      "checks": 37,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_journey",
+      "code": 0,
+      "checks": 39,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_deep",
+      "code": 0,
+      "checks": 35,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_deep_rules",
+      "code": 0,
+      "checks": 30,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_deep_ecology",
+      "code": 0,
+      "checks": 27,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_idle_sync",
+      "code": 0,
+      "checks": 8,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_deep_ui",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_deep_storage",
+      "code": 0,
+      "checks": 17,
+      "ok": true
+    },
+    {
+      "name": "test_skimmer_deep_journey",
+      "code": 0,
+      "checks": 40,
+      "ok": true
+    },
+    {
+      "name": "test_dive_integrity",
+      "code": 0,
+      "checks": 7,
+      "ok": true
+    },
+    {
+      "name": "test_return_panel",
+      "code": 0,
+      "checks": 24,
+      "ok": true
+    },
+    {
+      "name": "test_return_status",
+      "code": 0,
+      "checks": 15,
+      "ok": true
+    },
+    {
+      "name": "bench_frontier",
+      "code": 0,
+      "checks": 0,
+      "ok": true
+    },
+    {
+      "name": "check_levels",
+      "code": 0,
+      "checks": 0,
+      "ok": true
+    },
+    {
+      "name": "check_weather",
+      "code": 0,
+      "checks": 0,
+      "ok": true
+    },
+    {
+      "name": "check_minimap",
+      "code": 0,
+      "checks": 0,
+      "ok": true
+    },
+    {
+      "name": "test_regions",
+      "code": 0,
+      "checks": 0,
+      "ok": true
+    }
+  ],
+  "completion_markers": 5,
+  "source_sha256": "358a487c9fe76963187313056ac451777aa771cb01b08f9b0b505bef30346ccb",
+  "windows_manifest_sha256": "69abdfb23b819b4a917a181280dcedccd97e108fb351c8299b4921ee60b17058"
+}

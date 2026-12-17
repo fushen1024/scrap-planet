@@ -104,13 +104,21 @@ func _test_legacy() -> void:
 	var data := sim.snapshot()
 	data.schema_version = 3
 	data.pollution = sim.state.pollution.to_array()
-	for key in ["regions", "generator_version", "unlocked_level", "gate_inside", "base_capacity", "buff_timer"]:
+	for key in ["regions", "generator_version", "unlocked_level", "gate_inside", "base_capacity", "buff_timer",
+			"visited", "waypoints"]:
 		data.erase(key)
+	data.water.erase("diving")
 	data.facilities[0].stacks = [{"item_id": "crushed_can", "quantity": 120}]
 	data.devices[0].charges = 0
 	var other := _new()
-	_check("v3 跨区配置恢复", other.restore(data).ok and other.state.level_id == 3 and other.state.cargo_capacity == 24 and other.state.upgrades.capacity == 1)
-	_check("旧设备与载货保留", other.state.devices.dev_1.cargo_used == 1 and not other.state.devices.dev_1.has("charges"))
+	var legacy_ok: bool = other.restore(data).ok
+	_check("v3 跨区配置恢复", legacy_ok and other.state.level_id == 3 and other.state.cargo_capacity == 24
+		and other.state.upgrades.capacity == 1 and other.query({"kind":&"visited"}) == {3:true}
+		and other.query({"kind":&"waypoints"}) == {3:true})
+	var device := other.state.get_device("dev_1")
+	_check("旧设备与载货保留", not device.is_empty() and device.cargo_used == 1 and not device.has("charges"))
+	if not legacy_ok:
+		return
 	_check("旧累计输入不再发料", other.state.facilities.facility_starter.input.is_empty() and other.state.materials.is_empty())
 	_check("读档前后压扁罐各产一份金属", _process_one(sim) == 1 and _process_one(other) == 1)
 	other.state.add_cargo("crushed_can", 1)
@@ -193,17 +201,27 @@ func _test_round_trip() -> void:
 	sim.state.take_one_waste(id)
 	var pollution := sim.state.pollution.to_array()
 	_check("模拟阻止未解锁跳区", sim.load_level(b).code == &"level_locked")
-	sim.unlocked_level = 2
-	var consistent := true
+	# Construct an explicit version-41 compatibility fixture. An old entitlement is not evidence of arrival.
+	var old := sim.snapshot()
+	old.schema_version = 41
+	old.unlocked_level = 2
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	var migrated: bool = sim.restore(old).ok
+	_check("迁移旧快移权但不补造到访", migrated and sim.query({"kind":&"visited"}) == {1:true}
+		and sim.query({"kind":&"waypoints"}) == {1:true,2:true})
+	var consistent := migrated
 	for i in range(10):
-		consistent = consistent and sim.load_level(b).ok and sim.state.cargo_capacity == 20
+		consistent = consistent and sim.load_level(b).ok and sim.state.cargo_capacity == 16
 		consistent = consistent and sim.load_level(a).ok and sim.state.cargo_capacity == 16
 	_check("十轮往返无容量叠加", consistent)
 	_check("回访污染、地面和材料守恒", sim.state.pollution.to_array() == pollution and not sim.state.has_waste(id) and sim.state.materials.metal == 1)
 	SaveManager.use_test_directory()
-	var restarted := Simulation.new()
-	var reloaded: bool = sim.load_level(b).ok and SaveManager.save(sim) and SaveManager.load_into(restarted)
-	_check("跨区磁盘重启保留局部进度", reloaded and restarted.load_level(a).ok
+	var written: bool = sim.load_level(b).ok and SaveManager.save(sim)
+	var reopened := SaveManager.start_slot(1, "continue") if written else {}
+	var restarted: Simulation = reopened.get("simulation")
+	_check("跨区磁盘重启保留局部进度", reopened.get("ok", false) and restarted.load_level(a).ok
 		and restarted.state.pollution.to_array() == pollution and not restarted.state.has_waste(id)
 		and restarted.state.materials == sim.state.materials)
 	var clone := Simulation.new()

@@ -153,8 +153,12 @@ func _deep() -> bool:
 	return is_same(report.get("deep_skimmer"), true)
 
 
+func _has_sale() -> bool:
+	return report.get("kelp_sold", 0) > 0
+
+
 func _detail_pages() -> int:
-	return _inventory_pages() + int(_has_fuel()) + int(_dedicated()) + int(_skimmer())
+	return _inventory_pages() + int(_has_fuel()) + int(_dedicated()) + int(_skimmer()) + int(_has_sale())
 
 
 func _pages() -> int:
@@ -179,7 +183,9 @@ func _next_label() -> String:
 		return "返回时待处理 >" if page == _detail_pages() else "下一页待处理 >"
 	if page == _inventory_pages() and _has_fuel():
 		return "点火耗材 >"
-	if _skimmer() and page == _detail_pages() - 1:
+	if _has_sale() and page == _detail_pages() - 1:
+		return "海藻收支 >"
+	if _skimmer() and page == _detail_pages() - 1 - int(_has_sale()):
 		return "水域清扫 >" if _deep() else "水面清扫 >"
 	if _dedicated() and page == _inventory_pages() + int(_has_fuel()):
 		return "精炼专线 >"
@@ -241,12 +247,30 @@ func _deliveries() -> int:
 	return sorted if sorted is int and sorted > 0 else 0
 
 
+func _yard_arrivals() -> int:
+	var arrived = report.get("remote_deliveries")
+	return arrived if arrived is int and arrived > 0 else 0
+
+
 func _shipment() -> String:
-	return "%s %d 趟" % ["总库入账" if _deliveries() > 0 else "到货", report.shipped]
+	if _deliveries() > 0 or _yard_arrivals() > 0:
+		# 只有已记入全局材料库的仓包和精炼直送，不含抵达普通场的废品或分拣箱。
+		var local = report.get("local_deliveries")
+		var refinery = report.get("refinery_deliveries")
+		if local is int and refinery is int:
+			return "总库入账 %d 趟" % (local + refinery)
+		if report.shipped == 0:
+			return "总库入账 0 趟"
+		# 没有逐项给出的旧/精简报告，只能如实展示一般到货，不能推成总库零件。
+	return "到货 %d 趟" % report.shipped
 
 
 func _caption() -> String:
 	var sorted := _deliveries()
+	var yard := _yard_arrivals()
+	if yard > 0:
+		var span := ("封顶" if capped else "计入") + _duration()
+		return "%s 到普通场%d 到箱%d待领" % [span, yard, sorted] if sorted > 0 else "%s  到普通场%d趟" % [span, yard]
 	if sorted > 0:
 		return "%s%s  分拣送到仓箱%d趟，需现场领取" % ["封顶" if capped else "计入", _duration(), sorted]
 	var limit := "已达 12 小时上限" if capped else "上限 12 小时"
@@ -306,7 +330,15 @@ func _summary(menu, origin: Vector2) -> void:
 				menu._center("消耗 %d 份" % n, origin + Vector2(210, y), menu.SAND)
 				y += 21
 		menu._center("已计入库存净变化，不会重复扣料", origin + Vector2(152, 116), menu.SILVER)
-	elif _skimmer() and page == _detail_pages():
+	elif _has_sale() and page == _detail_pages():
+		menu._center("海藻收支  ·  园艺商会", origin + Vector2(152, 46), menu.MINT)
+		menu._center("采收 %d 份  ·  发电 %d 份" % [report.get("kelp_harvested", 0),
+			report.get("fuel_used", {}).get("kelp_biomass", 0)], origin + Vector2(152, 70), menu.CLOUD)
+		menu._center("自动卖出 %d 份  ·  收入 %d 币" % [report.kelp_sold, report.kelp_revenue],
+			origin + Vector2(152, 93), menu.SAND)
+		menu._center("海藻库存净变化  %s" % _signed(report.material_delta.get("kelp_biomass", 0)),
+			origin + Vector2(152, 116), menu.SILVER)
+	elif _skimmer() and page == _detail_pages() - int(_has_sale()):
 		var found := _skimmer_count("skimmer_collected")
 		var unloaded := _skimmer_count("skimmer_unloaded")
 		menu._center("潜航清扫机  ·  西岸" if _deep() else "水面清扫机  ·  西岸", origin + Vector2(152, 46), menu.MINT)

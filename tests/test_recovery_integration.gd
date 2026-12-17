@@ -11,12 +11,25 @@ var failed := 0
 var sim: Simulation
 
 
+## 纯夹具格式投影：旧档没有独立到访、快移列表或主动潜航字段。
+static func historic_profile(data: Dictionary, version: int, unlocked: int) -> Dictionary:
+	var prior := data.duplicate(true)
+	prior.schema_version = version
+	prior.unlocked_level = unlocked
+	prior.erase("visited")
+	prior.erase("waypoints")
+	if prior.get("water") is Dictionary:
+		prior.water.erase("diving")
+	return prior
+
+
 static func exhausted(world_seed: int = SEED) -> Simulation:
 	if not SaveManager.is_test_directory():
 		return null
 	var game := Simulation.new()
 	game.setup(ConfigLoader.load_level_config(0, world_seed))
-	game.unlocked_level = 20
+	if not preload("res://tests/test_planet_integration.gd").legacy_fixture_access(game, 20):
+		return null
 	game.state.add_materials({"metal": 11, "plastic": 7, "organic": 4})
 	for module in ["float", "dive"]:
 		if not game.submit({"type": "water_module", "payload": {"module": module}}).ok:
@@ -82,10 +95,11 @@ func _versions() -> void:
 	var future := raw.duplicate(true)
 	future.recovery.version = 2
 	_check("委托子版本与主版本均须防止按损坏档回退", _reject(future, &"unsupported_save_version")
-		and _reject(raw.merged({"schema_version": WorldState.SCHEMA_VERSION + 1}, true), &"unsupported_save_version"))
-	missing.schema_version = 22
-	_check("v22 原格式不赠送、不补发委托、不改历史", _load(missing) and sim.snapshot() == raw
-		and _load(missing.merged({"recovery": EMPTY})) and sim.snapshot() == raw
+		and _reject(raw.merged({"schema_version": SaveManager.Migration.SWEEPER_SCHEMA + 1}, true), &"unsupported_save_version"))
+	missing = historic_profile(missing, 22, 1)
+	var canonical := raw.merged({"unlocked_level": 1}, true)
+	_check("v22 原格式不赠送、不补发委托、不改历史", _load(missing) and sim.snapshot() == canonical
+		and _load(missing.merged({"recovery": EMPTY})) and sim.snapshot() == canonical
 		and _reject(missing.merged({"recovery": null})))
 	_check("普通未清理河岸即使没钱也不能启动", not _view().get("available", true)
 		and _view().get("quote", {}).is_empty() and _refused({}))
@@ -97,9 +111,8 @@ func _legacy() -> void:
 	var first := {"industry": 5, "depots": 6, "production": 6, "water": 7, "freight": 10, "world_seed": 11,
 		"merchants": 14, "power": 15, "ecology": 16, "trade": 17, "remediation": 21, "planet": 21, "journal": 22}
 	for version in range(3, 23):
-		var raw := fresh.snapshot()
+		var raw := historic_profile(fresh.snapshot(), version, 1)
 		raw.erase("recovery")
-		raw.schema_version = version
 		for field in first:
 			if version < first[field]:
 				raw.erase(field)
@@ -203,7 +216,7 @@ func _route(clean: Dictionary) -> void:
 	var wrong := sim.snapshot()
 	wrong.regions["2"].recovery = EMPTY
 	_check("区域不能夹带第二套委托，v22 不可带非空委托", _reject(wrong)
-		and _reject(first.merged({"schema_version": 22}, true)))
+		and _reject(historic_profile(first, 22, 20)))
 	if not _check("首点可从旧步 JSON 恢复并继续，不继承运行时凭据", _load(first) and sim.snapshot() == first
 			and sim.state.get("recovery") != ledger and _refused(q)):
 		return

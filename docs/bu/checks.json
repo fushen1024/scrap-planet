@@ -1,0 +1,145 @@
+{
+  "stage": "BU",
+  "independent_match_sha256": "6472bd8c3162d04f0eb097e4b409899c5451afec9b21663233a94934b6b6e61f",
+  "parent": "1f3a43f96040d8621148a2731b833b0e71769539",
+  "candidate_manifest": "693c3f0239e4c659f463035074694cbc7f1e7d4a974d9be371fdf1f7bda91240",
+  "reference": "d4bac6261096a83954c8e7a5f00e31fce40b56ae6353203f1b2e2f022beae0b8",
+  "fresh_evidence": "f10f6cafd2f23962e73a05be284213e856a1255a9a51ba5e916ba8c3f906364e",
+  "opt_in_checks": 33,
+  "same_native_save_ledgers": true,
+  "main_driver_sha256": "e692cd6bb847d34d487502bbe154e341c4d33dea8ceb4cc1ee0d836a2403f8a3",
+  "import_sha256": "af255ad67ce44aa63a2c50de0fa807da2233bfb05e9b481dfd8bdc81276d195f",
+  "reports": {
+    "prepare": {
+      "profile": "67128-1478119",
+      "checks": 19,
+      "ledger": {
+        "save_v1.json": {
+          "sha256": "b8f08b96d7006eb093af22577683bca903d03b3f902ea8641422d1bb67e12a82",
+          "tick": 26287,
+          "metal": 98,
+          "coins": 56,
+          "depot": {
+            "connected": true,
+            "packet": {
+              "metal": 2
+            },
+            "remaining": 0,
+            "x": 8,
+            "y": 48
+          }
+        },
+        "save_v1.bak.json": {
+          "sha256": "c7bb8f24d7405e3d6384ffdfe68782999491d7f8257b8edce93b6e779449ccc9",
+          "tick": 26286,
+          "metal": 98,
+          "coins": 56,
+          "depot": {
+            "connected": true,
+            "packet": {
+              "metal": 2
+            },
+            "remaining": 1,
+            "x": 8,
+            "y": 48
+          }
+        },
+        "bu_paid.json": {
+          "sha256": "accd1eb66676527d82a916a916504945b0ec86a1379d33ec77d53eb250bdb647",
+          "tick": 25982,
+          "metal": 98,
+          "coins": 56,
+          "depot": {
+            "connected": true,
+            "packet": {},
+            "remaining": 0,
+            "x": 8,
+            "y": 48
+          }
+        }
+      },
+      "log_sha256": "2cf0999665066b60fc20d5c036c76058863739d5f66898aacd8832906f4ba344"
+    },
+    "cold": {
+      "profile": "64792-1479842",
+      "checks": 11,
+      "ledger": {
+        "save_v1.json": {
+          "sha256": "a9c89f448bdbe9b875b55eb9f40d3a952614524fb228a9dae506207a96bbade5",
+          "tick": 26636,
+          "metal": 99,
+          "coins": 59,
+          "depot": {
+            "connected": true,
+            "packet": {},
+            "remaining": 0,
+            "x": 8,
+            "y": 48
+          }
+        },
+        "save_v1.bak.json": {
+          "sha256": "a9c89f448bdbe9b875b55eb9f40d3a952614524fb228a9dae506207a96bbade5",
+          "tick": 26636,
+          "metal": 99,
+          "coins": 59,
+          "depot": {
+            "connected": true,
+            "packet": {},
+            "remaining": 0,
+            "x": 8,
+            "y": 48
+          }
+        },
+        "bu_offline.json": {
+          "sha256": "7d6e82b4e9ebe7d2bb6b050061bc9a5460aca1b19ea3b84c597d5a61f9adbd12",
+          "tick": 26347,
+          "metal": 98,
+          "coins": 56,
+          "depot": {
+            "connected": true,
+            "packet": {
+              "metal": 2
+            },
+            "remaining": 0,
+            "x": 8,
+            "y": 48
+          }
+        }
+      },
+      "log_sha256": "b8511f4ecebb5b9e3afc7d51e77a5d96996fa3f8f2f2ff05393c2f29ef32053a"
+    },
+    "verify": {
+      "profile": "64152-1502584",
+      "checks": 3,
+      "ledger": {
+        "save_v1.json": {
+          "sha256": "a9c89f448bdbe9b875b55eb9f40d3a952614524fb228a9dae506207a96bbade5",
+          "tick": 26636,
+          "metal": 99,
+          "coins": 59,
+          "depot": {
+            "connected": true,
+            "packet": {},
+            "remaining": 0,
+            "x": 8,
+            "y": 48
+          }
+        },
+        "save_v1.bak.json": {
+          "sha256": "a9c89f448bdbe9b875b55eb9f40d3a952614524fb228a9dae506207a96bbade5",
+          "tick": 26636,
+          "metal": 99,
+          "coins": 59,
+          "depot": {
+            "connected": true,
+            "packet": {},
+            "remaining": 0,
+            "x": 8,
+            "y": 48
+          }
+        }
+      },
+      "log_sha256": "4fb7b2efb365d6aedcc36ad595a137ad2da4d03f5a9ad4c13cb452efccd9b6a7"
+    }
+  }
+}

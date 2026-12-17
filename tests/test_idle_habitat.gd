@@ -99,6 +99,19 @@ func _stale() -> void:
 
 func _growing() -> void:
 	var sim := _fresh()
+	# 周期前一步换地不能多推进一拍。使用真实迁移承认的 v41 快移记录，
+	# 恢复后只有真实首岸到访；历史编号本身不补造区域行或种群。
+	var old := sim.snapshot()
+	old.schema_version = 41
+	old.unlocked_level = 2
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	var migrated := sim.restore(old)
+	if not migrated.ok or sim.query({"kind": &"visited"}) != {1: true} \
+			or sim.query({"kind": &"waypoints"}) != {1: true, 2: true}:
+		_check("历史换地夹具必须保留快移而不伪造到访", false)
+		return
 	var w := sim.state
 	var e := w.ecology
 	for key in w.wastes.keys():
@@ -108,11 +121,13 @@ func _growing() -> void:
 			and _grass(sim, &"buy_specimen") and _grass(sim, &"introduce_species"))
 	_check("活跃种群拒绝长跳", not e.can_idle_skip(w))
 	sim.advance_to(Meadow.TYPES.fiber_grass.period - 1)
-	sim.unlocked_level = 2
 	_check("生长周期前一步换区", sim.load_level(ConfigLoader.load_level_config(1)).ok
 			and sim._remote.running.is_empty() and sim._remote.can_idle_skip(sim._regions))
 	var before := sim.snapshot()
-	_check("冻结区种群不能被当前空区漏掉", not e.can_idle_skip(sim.state) and before == sim.snapshot())
+	var reopened := Simulation.new()
+	var cold := reopened.restore(JSON.parse_string(JSON.stringify(before, "", true, true)))
+	_check("冻结区种群不能被当前空区或重开漏掉", not e.can_idle_skip(sim.state) and before == sim.snapshot()
+		and cold.ok and reopened.snapshot() == before and not reopened.state.ecology.can_idle_skip(reopened.state))
 	sim.state.tick += 1
 	_check("强行调用快进不丢失最后一步", not e.skip_idle(sim.state, 1) and before.ecology == e.snapshot())
 	_check("精确路径按冻结区末次真实样本生长", e.advance(sim.state, {})

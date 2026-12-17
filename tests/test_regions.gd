@@ -18,41 +18,116 @@ func _init() -> void:
 	var levels := ConfigLoader.load_level_list()
 	sim.setup(ConfigLoader.load_level_config(0))
 	var total := 0
-	for i in range(levels.size()):
-		if i > 0:
-			if sim.unlocked_level < i + 1 or not sim.load_level(ConfigLoader.load_level_config(i)).ok:
-				quit(1)
-				return
-		var passed := _run_region(i + 1 == levels.size())
-		print("REGION %02d items=%d units=%d loads=%d remaining=%d cargo=%d input=%d clear=%d gate=%d final=%s %s" % [
-			i + 1, items, units, loads, sim.state.wastes.size(), sim.state.used_capacity(),
-			sim.state.facility_input_used(sim.state.facilities.values()[0]), clears, gates, final_gate,
+	var entry_items := 0
+	var entry_units := 0
+	var crossed := 0
+	for i in levels.size():
+		var id := i + 1
+		var last := id == levels.size()
+		var cleared := sim.state.level_id == id and sim.state.visited.has(id) and _run_region(false, true)
+		var count := items + entry_items
+		var volume := units + entry_units
+		var remaining := sim.state.wastes.size()
+		var cargo := sim.state.used_capacity()
+		var facility := sim._first_facility()
+		var input := sim.state.facility_input_used(facility)
+		var passed: bool = cleared and count == sim.state.initial_waste_count and clears == 1 and gates == 0 \
+				and not final_gate and loads > 0 and remaining == 0 and cargo == 0 and input == 0 \
+				and facility.job.is_empty() and facility.output.is_empty() and sim.state.devices.is_empty()
+		if id == 1:
+			# 这里只核对首区供给，水域完整实跑由 test_waterways 单独验证。
+			print("一区实际收取 ", sim.state.materials)
+			passed = passed and sim.state.can_afford(WorldState.Water.FLOAT)
+		var took_road := false
+		if passed and not last:
+			var before := sim.snapshot()
+			var blocked := sim.submit({"type": &"fast_travel", "payload": {"id": id + 1}})
+			# 清理不是地理通行证；只有实际驾驶越界才取得邻区到访权。
+			passed = blocked.code == &"level_locked" and blocked.events.is_empty() and sim.snapshot() == before
+			var old_items := items
+			var old_units := units
+			took_road = passed and _regions_drive_next(id + 1)
+			passed = took_road
+			# 包括抵达当步吸到的废品；父脚本 _run_region 会重置计数。
+			entry_items = items - old_items
+			entry_units = units - old_units
+			crossed += int(took_road)
+		print("REGION %02d items=%d units=%d loads=%d remaining=%d cargo=%d input=%d clear=%d gate=%d crossed=%d final=%s %s" % [
+			id, count, volume, loads, remaining, cargo, input, clears, gates, int(took_road), last,
 			"PASS" if passed else "FAIL"])
 		if not passed:
-			print("停在 ", sim.state.robot.pos, " 目标 ", sim.state.wastes.values().slice(0, 1))
+			print("停在 ", sim.state.level_id, " ", sim.state.robot.pos, " 目标 ", sim.state.wastes.values().slice(0, 1))
 			quit(1)
 			return
-		if i == 0:
-			# 这里验证首区供给，水域实跑由 test_waterways 单独验证。
-			print("一区实际收取 ", sim.state.materials)
-			if not sim.state.can_afford(WorldState.Water.FLOAT):
-				quit(1)
-				return
-		total += items
-	var restored := Simulation.new()
+		total += count
+	var expected := sim.snapshot()
+	# 仅按存档 JSON 精度核对浮点尾数；废品、背包、库存、步号与区域账严格全等。
+	var encoded: Dictionary = JSON.parse_string(JSON.stringify(expected, "", true, true))
+	expected.buff_timer = encoded.buff_timer
 	var t0 := Time.get_ticks_msec()
 	var saved := SaveManager.save(sim)
 	var t1 := Time.get_ticks_msec()
 	saved = saved and SaveManager.save(sim)
 	var t2 := Time.get_ticks_msec()
-	saved = saved and SaveManager.load_into(restored)
+	var resumed := SaveManager.start_slot(1, "continue") if saved else {}
 	print("20 区存档耗时(ms) 首次 %d 重写 %d 恢复 %d" % [t1 - t0, t2 - t1, Time.get_ticks_msec() - t2])
-	var ok := levels.size() == 20 and total == 1312 and saved and restored.state.level_id == 20
+	var restored: Simulation = resumed.get("simulation")
+	var ok: bool = levels.size() == 20 and crossed == 19 and total == 1312 and sim.state.visited.size() == 20 \
+			and restored != null and not SaveManager.recovered and SaveManager.owns_active_session(restored) \
+			and restored.state.level_id == 20 and restored.snapshot() == expected
 	if ok:
-		ok = restored.load_level(ConfigLoader.load_level_config(0)).ok and restored.state.wastes.is_empty()
-		ok = ok and restored.state.materials == sim.state.materials and restored.is_gate_active()
+		# 回首区用真实已访快移；首次到达 19 个新区域全由上面的摇杆跨缝完成。
+		var returned := restored.submit({"type": &"fast_travel", "payload": {"id": 1}})
+		ok = returned.ok and restored.state.level_id == 1 and restored.state.wastes.is_empty() \
+				and restored.state.cargo.is_empty() and restored.state.materials == sim.state.materials \
+				and restored.state.tick == sim.state.tick and restored.is_gate_active()
+	print("陆地实收=%d 实际跨缝=%d 账本重开回首区=%s" % [total, crossed, ok])
 	print("20 区连续移动与重启回访 ", "PASS" if ok else "FAIL")
 	quit(0 if ok else 1)
+
+
+## 只供本脚本的二十区主程。旧 _step、_walk 和 _run_region 供子类继续使用。
+func _regions_drive_next(target: int) -> bool:
+	var road := {}
+	for candidate in sim.state.water.roads:
+		if candidate.target == target:
+			road = candidate
+			break
+	if road.is_empty():
+		return false
+	var fwd := Vector2(road.dir)
+	var aim := Vector2(road.center) - fwd * 2.0
+	if not sim.state.water.can_stand(sim.map, aim, sim.state.robot.radius) or not _walk(aim, 0.08):
+		return false
+	for attempt in 100:
+		_step(fwd)
+		if sim.state.level_id == target:
+			return sim.state.visited.has(target) and _regions_reach_inner_bank()
+	print("实际越界受阻 ", sim.state.level_id, " -> ", target, " ", sim.state.robot.pos, " ", sim.state.water.hint)
+	return false
+
+
+func _regions_reach_inner_bank() -> bool:
+	var nav := sim.state.water.navigation_map(sim.map)
+	var cell := Vector2i(sim.state.robot.pos.floor())
+	var target := Vector2i(Vector2(sim._first_facility().pos).floor())
+	var route := nav.find_path(cell, target, false)
+	route.push_front(cell)
+	for next in route:
+		var point := Vector2(next) + Vector2.ONE * 0.5
+		var arrived := false
+		for attempt in 100:
+			var delta: Vector2 = point - sim.state.robot.pos
+			if delta.length() < 0.065:
+				_step(Vector2.ZERO)
+				arrived = true
+				break
+			_step((delta * 4.0).limit_length())
+		if not arrived:
+			return false
+		if sim.map.can_stand(sim.state.robot.pos, sim.state.robot.radius):
+			return true
+	return false
 
 
 func _step(direction: Vector2) -> void:

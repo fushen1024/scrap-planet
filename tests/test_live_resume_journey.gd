@@ -51,7 +51,7 @@ func _use_fuel() -> bool:
 	_epoch = SaveManager.current_generation()
 	_anchor = game.sim.snapshot()
 	if not _check("同 P 实测冷启动前一刻：真工单负载 24，制造余 80，海藻余 299，下炉有机",
-			_anchor.tick == 28749 and _anchor.schema_version == WorldState.SCHEMA_VERSION
+			_anchor.tick > 0 and _anchor.level_id == 1 and _anchor.visited == [1, 2] and _anchor.schema_version == WorldState.SCHEMA_VERSION
 			and _anchor.schema_version >= 28 and _power().installed.enabled
 			and not _power().starter_enabled and _paid(KELP, 299, "organic", 34, 0) and _runway() == 80
 			and SaveManager.active_slot == 2 and SaveManager.is_test_directory()):
@@ -59,7 +59,7 @@ func _use_fuel() -> bool:
 	_finger(true)
 	_drag_east()
 	if not _check("真实手指按住摇杆未松手，尚未推进下一步", game._joystick._active
-			and game.sim._move_input.is_equal_approx(Vector2.RIGHT) and game.sim.state.tick == 28749):
+			and game.sim._move_input.is_equal_approx(Vector2.RIGHT) and game.sim.state.tick == _anchor.tick):
 		return false
 	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	game.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
@@ -68,7 +68,7 @@ func _use_fuel() -> bool:
 	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	game._process(10.0)
 	if not _check("焦点退出后重复暂停只留一个来源，清残余输入，未扣燃料",
-			_untouched() and not _revision.is_empty() and _disk().tick == 28749 and _disk().schema_version == _anchor.schema_version):
+			_untouched() and not _revision.is_empty() and _disk().tick == _anchor.tick and _disk().schema_version == _anchor.schema_version):
 		return false
 	if not SaveManager.set_test_time(T0 + 10):
 		return false
@@ -132,7 +132,7 @@ func _parity(sim: Simulation) -> bool:
 			return false
 	var cold := Simulation.new()
 	return cold.restore(_disk()).ok and cold.snapshot() == current and current.robot == _anchor.robot \
-			and current.cargo == _anchor.cargo and game.sim.unlocked_level == 2
+			and current.cargo == _anchor.cargo and current.visited == _anchor.visited and current.waypoints == _anchor.waypoints
 
 
 func _review_resume() -> bool:
@@ -255,10 +255,10 @@ func _retry_resume() -> bool:
 		return false
 	game._process(1.0 / 30)
 	if not _check("恢复后的普通帧只推进一步，机器人不移动，已付炉时和在制各减一",
-			game.sim.state.tick == 29140 and game.sim.snapshot().robot == current.robot
+			game.sim.state.tick == current.tick + 1 and game.sim.snapshot().robot == current.robot
 			and _runway() == 49 and _paid("organic", 208, "organic", 33, 0)):
 		return false
-	if not _check("最后同秒重启读取相同进度，默认档文件未动", _reopen() and game.sim.state.tick == 29140
+	if not _check("最后同秒重启读取相同进度，默认档文件未动", _reopen() and game.sim.state.tick == current.tick + 1
 			and FileAccess.get_sha256(source_slot) == source_digest and await _controls()):
 		return false
 	await _photo("reopened")

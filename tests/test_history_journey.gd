@@ -88,6 +88,29 @@ func _leave() -> bool:
 	return not game._workshop.visible and not game._joystick._active and game.sim._move_input == Vector2.ZERO
 
 
+## 测试旅程仍经局内选项返回选档；大图控制必须在实际绘制后点击。
+func _switch_menu() -> bool:
+	for i in 2:
+		if not game._workshop.visible:
+			break
+		game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		await _draw_frame()
+	if game._workshop.visible:
+		return false
+	var hud := game._hud
+	_touch(Vector2(hud.size.x - 26, 62))
+	await _draw_frame()
+	if not hud.atlas_interactive() or not hud._atlas.button(&"menu").has_area():
+		return false
+	_touch(hud._atlas.button(&"menu").get_center())
+	await _draw_frame()
+	if not hud._menu_rect(3).has_area():
+		return false
+	_touch(hud._menu_rect(3).get_center())
+	await _draw_frame()
+	return game._slots.visible
+
+
 func _lesson() -> bool:
 	_tap(game._slots.slot_rect(1))
 	source_slot = SaveManager.path(SaveManager.SAVE)
@@ -266,8 +289,56 @@ func _offline(start: int) -> bool:
 			and not game._slots.visible and game.sim.state.tick == start + 180)
 
 
+## 使用实际地图引路和角色位移，跨属地后重新读取已换锚点的路线，绝不改坐标。
+func _drive_east() -> bool:
+	await _shut()
+	var hud := game._hud
+	_touch(Vector2(hud.size.x - 26, 62))
+	await _draw_frame()
+	if not hud.atlas_interactive() or not hud._atlas.button(&"places").has_area():
+		return false
+	# 选择真实绘制的地名辅助控件，而不是假定缩放/聚合后的标记必可独立点击。
+	_touch(hud._atlas.button(&"places").get_center())
+	await _draw_frame()
+	if not hud._atlas.button(&"next").has_area():
+		return false
+	_touch(hud._atlas.button(&"next").get_center())
+	await _draw_frame()
+	if hud._atlas.selected != 1 or not hud.route_action_rect(1).has_area():
+		return false
+	var before := game.sim.snapshot()
+	_touch(hud.route_action_rect(1).get_center())
+	await _draw_frame()
+	if not hud.atlas_interactive() or game.sim.snapshot() != before or not hud.route_action_rect(0).has_area():
+		return false
+	_touch(hud.route_action_rect(0).get_center())
+	if hud.is_region_open() or game._world_view.navigation.is_empty():
+		return false
+	for leg in 4:
+		var origin := game.sim.state.level_id
+		var path := game._world_view.navigation.duplicate()
+		for point: Vector2 in path:
+			for tick in 100:
+				if game.sim.query({"kind": &"visited"}).has(2) or game.sim.state.level_id != origin:
+					break
+				var diff := point - Vector2(game.sim.state.robot.pos)
+				if diff.length() < 0.075:
+					break
+				if tick == 99:
+					return false
+				_step((diff * 4.0).limit_length())
+			if game.sim.query({"kind": &"visited"}).has(2):
+				_step(Vector2.ZERO)
+				return game.sim.state.level_id == 2 and game.sim.query({"kind": &"waypoints"}).has(2)
+			if game.sim.state.level_id != origin:
+				break
+		if game.sim.state.level_id == origin:
+			return false
+	return false
+
+
 func _east() -> bool:
-	if not _check("走过真实闸口进入东岸，首遇地图不随回访或新增区域改写", await _next_land(2, Vector2.RIGHT)
+	if not _check("沿实际引路驾入未访东岸，首遇地图不随回访或新增区域改写", await _drive_east()
 			and _journal().entries == _notes and _journal().archive.is_empty()):
 		print("东岸记录 ", _journal())
 		return false
@@ -275,7 +346,16 @@ func _east() -> bool:
 			and _journal().entries == _notes and _entry("waste_collected").visited_mask == 1):
 		return false
 	var saved := game.sim.snapshot()
-	if not _check("东岸带货读档仍有八个唯一实绩，能力和成就均可查看", _reopen() and _journal().entries == _notes
+	# v3 跨区实驾后的计时器只经过正常 JSON 往返，其他状态仍逐键精确比较。
+	saved.buff_timer = JSON.parse_string(JSON.stringify(saved.buff_timer, "", true, true))
+	game.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	game.free()
+	_boot()
+	_tap(game._slots.slot_rect(2))
+	var reopened := not game._slots.visible and not SaveManager.recovered and SaveManager.active_slot == 2 \
+		and game.sim.snapshot() == saved and int(saved.get("schema_version", 0)) >= 16 \
+		and FileAccess.get_sha256(source_slot) == source_digest
+	if not _check("东岸带货读档仍有八个唯一实绩，能力和成就均可查看", reopened and _journal().entries == _notes
 			and _notes.size() == 8 and _journal().guide_enabled and await _book()):
 		return false
 	await _panel(116, 16)

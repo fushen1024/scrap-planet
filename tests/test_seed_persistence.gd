@@ -39,19 +39,32 @@ func _write(path: String, data: Dictionary) -> String:
 	return text
 
 
-func _two_regions() -> Simulation:
+## Build explicit legacy evidence, not a live level-unlock override. Both center rows use their native seed and capacity.
+func _old(snapshot: Dictionary, last := 2) -> Dictionary:
+	snapshot.schema_version = 41
+	snapshot.unlocked_level = last
+	snapshot.erase("visited")
+	snapshot.erase("waypoints")
+	snapshot.water.erase("diving")
+	return snapshot
+
+
+func _two_regions(seed_value := ConfigLoader.DEFAULT_WORLD_SEED) -> Simulation:
+	var home := Simulation.new()
+	home.setup(ConfigLoader.load_level_config(0,seed_value))
 	var sim := Simulation.new()
-	sim.setup(ConfigLoader.load_level_config(0))
-	sim.unlocked_level = 2
-	sim.load_level(ConfigLoader.load_level_config(1))
+	sim.setup(ConfigLoader.load_level_config(1,seed_value))
 	sim.state.add_materials({"metal": 17})
+	var data := _old(sim.snapshot())
+	data.regions = {"1":home.state.region_save()}
+	_check("历史两区原生记录可经正式恢复 " + str(seed_value), sim.restore(data).ok)
 	return sim
 
 
 func _migration() -> void:
 	var base := _two_regions()
 	for version in range(3, 11):
-		var data := base.snapshot()
+		var data := _old(base.snapshot())
 		data.schema_version = version
 		data.erase("world_seed")
 		data.regions["1"].erase("world_seed")
@@ -158,12 +171,23 @@ func _generated_region() -> void:
 		_check("选种建档", false)
 		return
 	var sim: Simulation = result.simulation
-	sim.unlocked_level = 4
 	sim.state.water.equipment = 2
-	sim.state.water.taken["water_-3_26"] = true
+	var wet_id := "water_-3_26"
+	_check("水道种子的原生水废可登记", sim.state.water.take_find(wet_id,sim.state.water.find_layer(wet_id)))
+	_write(SaveManager.path(SaveManager.SAVE), _old(sim.snapshot(),4))
+	var entitled := SaveManager.start_slot(1,"continue")
+	if not entitled.ok:
+		_check("载入旧远区交通授权",false)
+		return
+	sim = entitled.simulation
 	var generated := ConfigLoader.load_level_config(3, 97)
-	_check("生成区作为当前区可重载",
-		sim.load_level(generated).ok and SaveManager.save(sim) and SaveManager.load_into(sim)
+	var written: bool = sim.load_level(generated).ok and SaveManager.save(sim)
+	var reopened := SaveManager.start_slot(1,"continue") if written else {}
+	if not reopened.get("ok",false):
+		_check("生成区作为当前区可重载",false)
+		return
+	sim = reopened.simulation
+	_check("生成区作为当前区可重载", reopened.ok
 		and sim.state.level_id == 4 and sim.state.seed_value == generated.seed and sim.snapshot().world_seed == 97)
 	var removed: String = sim.state.wastes.keys()[0]
 	for i in int(sim.state.wastes[removed].remaining):
@@ -171,8 +195,10 @@ func _generated_region() -> void:
 	sim.state.add_device("dev_1", sim.state.facilities.values()[0].pos, 4)
 	sim.state.devices.dev_1.stationed = true
 	var old_pollution := sim.state.pollution.sparse_values()
-	var clone := Simulation.new()
-	var ok: bool = sim.load_level(ConfigLoader.load_level_config(1, 97)).ok and SaveManager.save(sim) and SaveManager.load_into(clone)
+	written = sim.load_level(ConfigLoader.load_level_config(1, 97)).ok and SaveManager.save(sim)
+	reopened = SaveManager.start_slot(1,"continue") if written else {}
+	var ok: bool = reopened.get("ok",false)
+	var clone: Simulation = reopened.get("simulation")
 	_check("非首区读档恢复水道和远区种子",
 		ok and clone.state.water.taken.has("water_-3_26") and clone.snapshot().regions["4"].world_seed == 97
 		and clone.snapshot().regions["4"].seed == generated.seed)
@@ -184,10 +210,7 @@ func _generated_region() -> void:
 
 func _invalid_identity() -> void:
 	var sim := _two_regions()
-	var other := Simulation.new()
-	other.setup(ConfigLoader.load_level_config(0, 97))
-	other.unlocked_level = 2
-	other.load_level(ConfigLoader.load_level_config(1, 97))
+	var other := _two_regions(97)
 	var current := other.snapshot()
 	var alien := sim.snapshot()
 	# 让异种子、同区号的旧数据先进入校验缓存，再尝试拼接。
@@ -208,6 +231,8 @@ func _invalid_identity() -> void:
 			"region_version": bad.regions["1"].generator_version = 1
 			"retry": bad.regions["1"].seed += 1
 			"water": bad.water.seed = 2024
-			"downgrade": bad.schema_version = 10
+			"downgrade":
+				bad = _old(bad)
+				bad.schema_version = 10
 		_check("拒绝错配，原世界不变：" + field,
 			warmed and not other.restore(bad).ok and other.snapshot() == current)

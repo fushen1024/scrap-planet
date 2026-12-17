@@ -116,8 +116,12 @@ func _contested() -> void:
 	_check(_advance(434).is_empty() and _view().phase == "picking" and not w.water.taken.has(WRECK)
 		and not w.skimmer.can_idle_skip(w), "普通转子仍需35×12+15步")
 	w.robot.pos = w.water.finds[WRECK].position
+	var above := []
+	w.water.collect(w, 0.1, above)
+	var dove: bool = above.is_empty() and not w.water.taken.has(WRECK) and w.water.form(w.robot.pos) == Water.SURFACE \
+		and _command("water_layer", {"diving": true}).ok
 	var both := sim.advance_to(435)
-	_check(both.filter(func(e): return e.type == &"waste_collected" and e.payload.waste_id == WRECK).size() == 1
+	_check(dove and both.filter(func(e): return e.type == &"waste_collected" and e.payload.waste_id == WRECK).size() == 1
 		and w.cargo == {"wet_wreck": 1} and w.water.taken.size() == 16 and not w.skimmer.has_buffered()
 		and _view().phase == "returning", "玩家同拍优先取走真实深件，艇只空舱原路返航")
 	_check(_roundtrip() and _advance(419).is_empty() and _view().phase == "idle" and sim.state.water.station.input.is_empty()
@@ -159,7 +163,7 @@ func _stalled() -> void:
 	_check(not w.skimmer.can_idle_skip(w), "重算批次可生产时即使标记旧阻塞仍拒绝跳钟")
 	station.output["plastic"] = 36
 	_check(sim._advance_idle(w.tick, w.tick + 1296000).ok and w.skimmer.totals() == counts
-		and w.skimmer.snapshot() == snapshot.skimmer and w.water.snapshot() == snapshot.water
+		and w.skimmer.snapshot() == snapshot.skimmer and sim.snapshot().water == snapshot.water
 		and w.skimmer.has_buffered() and _view().phase == "blocked", "十二小时静止推进只同步艇钟，不扣取或复制货物")
 	_check(_command("collect_output", {"facility_id": Water.WET}).ok and not w.skimmer.can_idle_skip(w)
 		and _advance(60).is_empty() and _view().phase == "blocked" and _advance(1).size() == 1

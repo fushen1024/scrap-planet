@@ -170,7 +170,8 @@ func _dive() -> void:
 	var reached := _seek(func(row): return row.submerged and row.phase == "picking", 800)
 	boat = _boat()
 	_check("沿路径抵达真深水，船与主机各按物理位置显示", reached and sim.query().skimmer.submerged
-		and sim.query().water.form == W.SURFACE and sim.state.water.form(boat.position) == W.DEEP
+		and sim.query().water.form == W.SURFACE and not sim.state.water.diving
+		and sim.state.water.skimmer_depth(Vector2i(boat.position.floor())) == W.DEEP
 		and boat.cargo.is_empty() and ui.voyage(boat).contains("潜航"))
 	if failed:
 		print(boat)

@@ -1,6 +1,6 @@
 extends RefCounted
 
-## 工坊只保留草稿和可撤销的断线确认。站址与接线均在地图按原报价确认。
+## 工坊只持有可撤销的草稿；签单由当前档银行确认保存，站址与接线仍按地图报价。
 const R := preload("res://data/industry_rules.gd")
 const STATION := preload("res://assets/industry/renewable_refiner.png")
 var active := false
@@ -9,6 +9,8 @@ var keep := 0
 var enabled := false
 var depot := 0
 var pending := {}
+var _return_pending := {}
+var _return_expired := false
 var _place := Vector2i(-1, -1)
 var _baseline := {}
 
@@ -25,6 +27,7 @@ func close() -> void:
 	enabled = false
 	depot = 0
 	pending = {}
+	_cancel_return()
 	_baseline = {}
 	_place = Vector2i(-1, -1)
 
@@ -36,12 +39,19 @@ static func _kit(i: int) -> String:
 func refresh(view: Dictionary) -> bool:
 	if not active:
 		return false
-	var row: Dictionary = view.refinery
+	var row: Dictionary = view.get("refinery", {})
+	if row.is_empty():
+		close()
+		return true
 	var key := Vector2i(row.world_seed, row.level_id)
 	if _place.x >= 0 and key != _place:
 		close()
 		return true
 	_place = key
+	if not _return_pending.is_empty() and not _return_expired and _return_pending != row.get("return_quote", {}):
+		# 不在原确认键下面换回其他操作；等玩家取消后再读新单。
+		_return_expired = true
+		return true
 	if not row.installed:
 		if grade >= 0 and not row.kits.has(_kit(grade)):
 			grade = -1
@@ -69,6 +79,7 @@ static func rejection(code: StringName) -> String:
 		&"insufficient_coins": return "星际币不足"
 		&"output_full": return "树脂库存已满，先消耗再领"
 		&"depot_busy": return "仓包未到，暂不能断线"
+		&"invalid_command": return "仅当前游戏可操作精炼站"
 		&"insufficient_materials": return "没有可用套件"
 		&"unchanged": return "设置未改变"
 		_: return "条件有变化，请重新核对"
@@ -111,6 +122,42 @@ func _disconnect(panel, order: Dictionary) -> void:
 		panel._send("disconnect_refinery", bid)
 
 
+func _cancel_return() -> void:
+	_return_pending = {}
+	_return_expired = false
+
+
+func _preview_return(panel, order: Dictionary) -> void:
+	if active and _return_pending.is_empty() and not order.is_empty() \
+			and order == panel.data.refinery.get("return_quote", {}):
+		_return_pending = order.duplicate(true)
+
+
+func _confirm_return(panel) -> void:
+	if not active or _return_expired or _return_pending.is_empty() \
+			or _return_pending != panel.data.refinery.get("return_quote", {}):
+		return
+	var order := _return_pending
+	_cancel_return()
+	panel._send("return_refinery_delivery", order)
+
+
+func _paint_return(panel, row: Dictionary) -> String:
+	var order := _return_pending
+	panel.draw_texture_rect(STATION, Rect2(11, 34, 41, 29), false)
+	panel._text(54, 46, 247, "仓 %d → 本站出料箱" % (order.index + 1), panel.MINT, true)
+	panel._text(54, 65, 247, "%d 树脂 · 箱 %d → %d/%d" % [
+		order.quantity, order.output, order.output + order.quantity, row.limit], panel.LIGHT, true, 10)
+	panel._text(10, 85, 292, "库存 %d 树脂 · 余额 %d 币，均不变" % [order.stock, panel.data.coins],
+		panel.GOLD, true, 10)
+	panel._text(10, 106, 292, "专线断开 · 接线费不退 · 重接另付", panel.ALERT, true, 10)
+	panel._button(10, 124, 90, "返回重选" if _return_expired else "取消", _cancel_return)
+	# 与进入预览的按钮错位，防止连点在不同帧碰到同一个位置。
+	panel._button(235, 124, 66, "已失效" if _return_expired else "确认退包", _confirm_return.bind(panel),
+		true, not _return_expired)
+	return "条件已变化，请返回重选" if _return_expired else "退回本站箱后，需手领才入库"
+
+
 static func _status(row: Dictionary, power: Dictionary) -> String:
 	if not row.enabled:
 		return "停机" if row.job.is_empty() else "停机 · 保留在制"
@@ -150,8 +197,19 @@ func _controls(panel, row: Dictionary) -> void:
 	panel._button(240, 94, 61, "应用", _apply.bind(panel, row), dirty, dirty)
 
 
+static func move_hint(reason: StringName) -> String:
+	match reason:
+		&"ok": return "空站免费迁址 · 接线另付"
+		&"processing": return "迁址前提高留量，开机供电结清在制"
+		&"output": return "迁址前先手领箱内树脂"
+		&"connected": return "迁址前等货到仓，再断开专线"
+		_: return "精炼站已变化，请重新核对"
+
+
 func paint(panel) -> String:
 	var row: Dictionary = panel.data.refinery
+	if not _return_pending.is_empty():
+		return _paint_return(panel, row)
 	if not row.installed:
 		return _assembly(panel, row)
 	var eco: Dictionary = panel.data.ecology
@@ -170,17 +228,37 @@ func paint(panel) -> String:
 		panel._button(200, 124, 101, "确认断线", _disconnect.bind(panel, pending), true)
 		return "断线后需手动领取出料"
 	_controls(panel, row)
-	panel._button(9, 124, 91, "手领 %d 树脂" % row.output, panel._send.bind("collect_refinery", row.collect_quote), pick, pick)
-	panel._button(105, 124, 91, "仓 %d / %d >" % [depot + 1, depots.size()] if not depots.is_empty() else "未建仓",
+	var dirty: bool = enabled != row.enabled or keep != row.keep
+	panel._button(9, 124, 80, "手领 %d 树脂" % row.output, panel._send.bind("collect_refinery", row.collect_quote), pick, pick)
+	panel._button(94, 124, 65, "仓%d/%d >" % [depot + 1, depots.size()] if not depots.is_empty() else "未建仓",
 		func(): depot = (depot + 1) % depots.size(), false, not linked and depots.size() > 1)
+	var return_order: Dictionary = row.get("return_quote", {})
 	if linked:
-		panel._button(201, 124, 100, "断开专线" if row.packet == 0 else "待到仓", _disconnect.bind(panel, row.disconnect_quote),
-			false, not row.disconnect_quote.is_empty())
+		if not return_order.is_empty():
+			panel._button(164, 124, 66, "退包断线 >", _preview_return.bind(panel, return_order), true, not dirty)
+			panel._text(234, 139, 67, "先核对", panel.DIM, true, 10)
+		else:
+			var label := "断开专线" if row.packet == 0 else ("满仓待收" if row.blocked else "待到仓")
+			panel._button(164, 124, 137, label, _disconnect.bind(panel, row.disconnect_quote),
+				false, not row.disconnect_quote.is_empty())
 	else:
-		panel._button(201, 124, 100, "预览接线 >", panel.layout_requested.emit.bind("refinery_route", depot),
+		panel._button(164, 124, 54, "迁址 >", panel.layout_requested.emit.bind("refinery", "move"),
+			false, not dirty and row.move_reason == &"ok")
+		panel._button(223, 124, 78, "预览接线 >", panel.layout_requested.emit.bind("refinery_route", depot),
 			not depots.is_empty(), not depots.is_empty())
 	if row.output > 0 and not pick:
 		return "库存空间不足，先消耗树脂"
-	if enabled != row.enabled or keep != row.keep:
+	if dirty:
 		return "应用后生效 · 保护纤维最低库存"
-	return "停机保留在制，已接线仍发货" if linked else "满电每 %d 步，3 纤维炼 3 树脂" % row.period_ticks
+	if not return_order.is_empty():
+		return "也可腾出库位，原包仍会正常送达"
+	if linked and row.packet > 0:
+		if row.blocked:
+			if not row.job.is_empty():
+				return "尚有在制 · 先完工，再停机退包"
+			if row.enabled:
+				return "库存满 · 先停机再核对退包"
+			if row.output + row.packet > row.limit:
+				return "本站箱空位不足 · 可先手领"
+		return "停机不拦包 · 腾空后断线再迁"
+	return move_hint(row.move_reason)

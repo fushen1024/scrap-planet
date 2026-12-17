@@ -84,11 +84,35 @@ func _line(sim: Simulation) -> bool:
 		and _command(sim, "blueprint", {"action": "start", "id": "plan_1", "rev": 1})
 
 
+## Build only historical fixtures; do not add transport permissions to a running world.
+func _old(data: Dictionary, version: int, last: int) -> Dictionary:
+	data.schema_version = version
+	data.unlocked_level = last
+	data.erase("visited")
+	data.erase("waypoints")
+	data.water.erase("diving")
+	return data
+
+
+func _entitled(last: int) -> Simulation:
+	var sim := _new()
+	var source := _old(sim.snapshot(),41,last)
+	source.saved_at = START
+	source.last_wall_time = START
+	var file := FileAccess.open(SaveManager.path(SaveManager.SAVE),FileAccess.WRITE)
+	if file == null:
+		return null
+	var written := file.store_string(JSON.stringify(source,"",true,true))
+	file.close()
+	if not written:
+		return null
+	return SaveManager.start_slot(1,"continue").get("simulation")
+
+
 func _legacy() -> void:
 	var sim := _new()
 	# 隔离写入一个只有展示用 saved_at、没有离线水位的旧版主档。
-	var old := sim.snapshot()
-	old.schema_version = 18
+	var old := _old(sim.snapshot(),18,1)
 	old.erase("journal")
 	old.saved_at = START - 86400
 	var file := FileAccess.open(SaveManager.path(SaveManager.SAVE), FileAccess.WRITE)
@@ -149,17 +173,38 @@ func _ordinary() -> void:
 		and sim.snapshot() == before)
 	_check("本步倍率先锁定后到期，不靠近修机", sim._advance_automation(30, 31).ok and f.job.mult == 3
 		and not sim.state.active_buffs.has("yield") and sim.state.hp == 5)
-	sim = _new()
-	for id in sim.state.wastes.keys():
-		while sim.state.has_waste(id):
-			sim.state.take_one_waste(id)
-	sim.state.robot.pos = sim.state.facilities.values()[0].pos + Vector2(3, 0)
-	var gate := sim.snapshot()
+	# Replace the obsolete level gate with a reproducible actual drive across the globe seam.
+	# Same synthetic start and buffered steering for both: only the online path may move or arrive.
+	var seed_value := 38157
+	var gen := ConfigLoader.GLOBAL_GENERATOR_VERSION
+	var size := ConfigLoader.DEFAULT_WORLD_SIZE
+	sim = Simulation.new()
+	sim.setup(ConfigLoader.load_level_config(0,seed_value,gen,size))
+	sim.state.water.equipment = WorldState.Water.DEEP
+	var geo := sim.state.water.geo
+	var target := Simulation.new()
+	target.setup(ConfigLoader.load_level_config(1,seed_value,gen,size))
+	target.state.water.equipment = WorldState.Water.DEEP
+	var start := Vector2.INF
+	for y in range(2,62):
+		var point := Vector2(63.99,y + 0.5)
+		var landing := geo.locate(1,point + Vector2(0.1,0.0))
+		if landing.get("id") == 2 and sim.state.water.can_stand(sim.map,point,sim.state.robot.radius) \
+				and target.state.water.can_stand(target.map,landing.position,target.state.robot.radius):
+			start = point
+			break
 	var online := Simulation.new()
-	var valid: bool = online.restore(gate).ok and sim.restore(gate).ok
-	online.advance_to(1)
-	_check("停在闸口亦不触发手动解锁", valid and online.unlocked_level == 2
-		and sim._advance_automation(0, 1).ok and sim.unlocked_level == 1)
+	var ok := start.is_finite()
+	if ok:
+		sim.state.robot.pos = start
+		ok = online.restore(sim.snapshot()).ok and _command(online,"set_move_input",{"direction":Vector2.RIGHT}) \
+			and _command(sim,"set_move_input",{"direction":Vector2.RIGHT})
+	if ok:
+		online.advance_to(1)
+	_check("相同待执行摇杆：在线越经线，离线不移动、不登记到访或快移权",
+		ok and online.state.level_id == 2 and online.query({"kind":&"visited"}) == {1:true,2:true}
+		and sim._advance_automation(0,1).ok and sim.state.robot.pos == start and sim.state.level_id == 1
+		and sim.query({"kind":&"visited"}) == {1:true} and sim.query({"kind":&"waypoints"}) == {1:true})
 
 
 ## 对照时仅排除在线专属的道具刷新；工业 RNG、库存、机队、预约、远区和在途结构均逐项保留。
@@ -171,8 +216,10 @@ func _economy(sim: Simulation) -> Dictionary:
 
 
 func _freight() -> void:
-	var sim := _new()
-	sim.unlocked_level = 3
+	var sim := _entitled(3)
+	if sim == null:
+		_check("真实仓线和驻留设备就绪",false)
+		return
 	var ready: bool = sim.load_level(ConfigLoader.load_level_config(1)).ok \
 		and sim.load_level(ConfigLoader.load_level_config(2)).ok and sim.load_level(ConfigLoader.load_level_config(0)).ok
 	sim.state.robot.pos = Vector2(7.5, 27.5)
@@ -204,8 +251,10 @@ func _freight() -> void:
 
 
 func _power() -> void:
-	var sim := _new()
-	sim.unlocked_level = 2
+	var sim := _entitled(2)
+	if sim == null:
+		_check("本地、远区、水站、图纸共用一台太阳能机组",false)
+		return
 	sim.state.robot.pos = Vector2(7.5, 27.5)
 	sim.state.add_materials({"metal": 40, "plastic": 24, "organic": 8})
 	sim.state.add_device("dev_0", Vector2(7.5, 26.5), 4)

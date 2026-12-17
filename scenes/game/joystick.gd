@@ -12,6 +12,12 @@ const THUMB_SIZE := 16.0
 const DEAD_ZONE := 2.0
 const MAX_TRAVEL := 12.0
 const IDLE_MARGIN := 8.0
+const DRAW_RADIUS := maxf(BASE_SIZE * 0.5, MAX_TRAVEL + THUMB_SIZE * 0.5)
+const CLEARANCE := 2.0
+const RETURN_GAP := 6.0
+
+var robot_bounds: Callable
+var _alternate := Vector2.ZERO
 
 var _base_tex: Texture2D
 var _thumb_tex: Texture2D
@@ -31,6 +37,7 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	# 尺寸变化后必须重绘，否则控件在 size 为 0 时首次绘制后不会再更新
 	if what == NOTIFICATION_RESIZED || what == NOTIFICATION_VISIBILITY_CHANGED:
+		_alternate = Vector2.ZERO
 		queue_redraw()
 
 
@@ -44,7 +51,7 @@ func _load_tex(path: String) -> Texture2D:
 	return null
 
 
-## 空闲时摇杆显示的中心位置（左下角）
+## 左下角的默认起点。按住期间不因角色避让而改写起点。
 func idle_center() -> Vector2:
 	return Vector2(BASE_SIZE * 0.5 + IDLE_MARGIN, size.y - BASE_SIZE * 0.5 - IDLE_MARGIN)
 
@@ -76,11 +83,15 @@ func drag(local_pos: Vector2, index: int) -> void:
 		delta = delta.normalized() * MAX_TRAVEL
 	_thumb_offset = delta
 
-	var dir := Vector2.ZERO
-	if delta.length() >= DEAD_ZONE:
-		dir = delta / MAX_TRAVEL
-	direction_changed.emit(dir.limit_length(1.0))
+	direction_changed.emit(drive_vector())
 	queue_redraw()
+
+
+## 预取只能读取当前实际推力。镜头过界或摇杆图案避让都不重建触点。
+func drive_vector() -> Vector2:
+	if not _active or _thumb_offset.length() < DEAD_ZONE:
+		return Vector2.ZERO
+	return (_thumb_offset / MAX_TRAVEL).limit_length(1.0)
 
 
 func release(index: int) -> void:
@@ -97,10 +108,57 @@ func release_all() -> void:
 	release(_touch_index)
 
 
-func _draw() -> void:
-	var center := _center
+## 只调整图案。按下、拖动和释放始终根据原手指与 _center 计算。
+func display_center() -> Vector2:
+	if _alternate != Vector2.ZERO:
+		return _alternate
+	return _visual_center()
+
+
+## 靠近安全区边缘按下时只内收图案；原触点和轻推幅度仍按 _center 计算。
+func _visual_center() -> Vector2:
 	if not _active:
-		center = idle_center()
+		return idle_center()
+	var inset := Vector2.ONE * DRAW_RADIUS
+	return _center.clamp(inset, (size - inset).max(inset))
+
+
+func _process(_delta: float) -> void:
+	if not is_visible_in_tree() or not robot_bounds.is_valid():
+		return
+	var rect: Rect2 = robot_bounds.call()
+	var next := Vector2.ZERO
+	if rect.has_area():
+		var local := get_global_transform_with_canvas().affine_inverse() * rect
+		next = _avoid(local.grow(DRAW_RADIUS + CLEARANCE))
+	if next != _alternate:
+		_alternate = next
+		queue_redraw()
+
+
+func _avoid(blocked: Rect2) -> Vector2:
+	var home := idle_center()
+	var anchor := _visual_center()
+	# 退出避让多留少许间距，沿边界移动时不会反复切换。
+	if _alternate == Vector2.ZERO:
+		if not blocked.has_point(anchor):
+			return Vector2.ZERO
+	elif not blocked.grow(RETURN_GAP).has_point(anchor):
+		return Vector2.ZERO
+	elif not blocked.has_point(_alternate) and _alternate != anchor:
+		return _alternate
+	# 左侧第二排留在血条下方，避开底部升级按钮。优先保持原来的横向位置。
+	if not blocked.has_point(home):
+		return home
+	var above := home - Vector2(0, 50)
+	if not blocked.has_point(above):
+		return above
+	var side := Vector2(floorf(size.x * 0.45), above.y)
+	return side if not blocked.has_point(side) else Vector2.ZERO
+
+
+func _draw() -> void:
+	var center := display_center()
 
 	var base_rect := Rect2(center - Vector2(BASE_SIZE, BASE_SIZE) * 0.5, Vector2(BASE_SIZE, BASE_SIZE))
 	if _base_tex != null:

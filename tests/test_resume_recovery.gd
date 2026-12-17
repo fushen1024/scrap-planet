@@ -205,7 +205,11 @@ func _stage_bins() -> bool:
 		if quote.is_empty() or not _command("sorting", quote).ok:
 			return false
 	w.robot.pos = w.water.finds[id].position
+	if not _command("water_layer", {"diving": true}).ok:
+		return false
 	sim.advance_to(w.tick + 1)
+	if not _command("water_layer", {"diving": false}).ok:
+		return false
 	w.robot.pos = Water.SHORE
 	if not w.water.taken.has(id) or not _command("unload_cargo", {"facility_id": Water.WET}).ok:
 		return false

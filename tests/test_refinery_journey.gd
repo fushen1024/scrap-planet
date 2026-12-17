@@ -13,11 +13,46 @@ var _ordinary := Vector2.ZERO
 func _run() -> void:
 	_boot()
 	var ready := await _test_refinery()
+	if ready:
+		ready = await _cross_back()
 	_check("精炼专线旅程走到底，原槽不动", ready and FileAccess.get_sha256(source_slot) == source_digest)
 	game.queue_free()
 	await process_frame
 	print("通过 %d 项，失败 %d 项" % [passed, failed])
 	quit(0 if ready and failed == 0 else 1)
+
+
+## After the real paid operations, drive a round trip across the seam. Nothing here purchases a route.
+func _cross_back() -> bool:
+	var before: Dictionary = game.sim.snapshot()
+	if not _check("原岸未先发快移权，实际驾驶入东岸无重复机组、扣款或交货",
+			not game.sim.query({"kind":&"visited"}).has(2) and _cross(2,Vector2.RIGHT)
+			and not _field().installed and game.sim.snapshot().refineries == before.refineries
+			and game.sim.snapshot().materials == before.materials and game.sim.state.industry.coins == cash):
+		return false
+	if not _check("异岸实际存读后驾驶回原址，收费、线路和收货库存原样", _reopen_east()
+			and game.sim.state.level_id == 2 and _cross(1,Vector2.LEFT) and _field().position == _site
+			and game.sim.state.industry.coins == cash):
+		return false
+	var after: Dictionary = game.sim.snapshot()
+	return _check("往返未产生重复付款、卸收、搬迁或重建", after.refineries == before.refineries
+		and after.depots == before.depots and after.materials == before.materials
+		and after.industry.products == before.industry.products and FileAccess.get_sha256(source_slot) == source_digest)
+
+
+## Use the exact encoded JSON value for the fractional buff clock; all gameplay fields stay exact.
+func _reopen_east() -> bool:
+	var east: Dictionary = game.sim.snapshot()
+	var encoded: Dictionary = JSON.parse_string(JSON.stringify(east, "", true, true))
+	if absf(east.buff_timer - encoded.buff_timer) > 1e-12:
+		return false
+	east.buff_timer = encoded.buff_timer
+	game.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	game.free()
+	_boot()
+	_tap(game._slots.slot_rect(2))
+	return not game._slots.visible and not SaveManager.recovered and SaveManager.active_slot == 2 \
+		and game.sim.snapshot() == east and FileAccess.get_sha256(source_slot) == source_digest
 
 
 func _photo(label: String) -> void:
@@ -217,7 +252,9 @@ func _placement() -> bool:
 		print("驾驶至站点附近失败 ", game.sim.state.robot.pos)
 		return false
 	await _draw_frame()
-	if not _check("西岸陆地原废已清，重进横幅不再误报极小残尘为 99%", "陆地原废已清" in game._hud._banner_sub
+	var complete_label := "中心已清" if game.sim.state.water.geo != null else "陆地原废已清"
+	if not _check("西岸陆地原废已清，重进横幅不再误报极小残尘为 99%",
+			game.sim.state.wastes.is_empty() and complete_label in game._hud._banner_sub
 			and "99%" not in game._hud._banner_sub):
 		print("横幅 ", game._hud._banner_sub)
 		return false

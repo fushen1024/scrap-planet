@@ -221,15 +221,26 @@ func _replay_and_reef() -> void:
 	_check("浅海末株不能穿过深浅分界或礁石斜采", open and across and _denied(sim, fresh, &"out_of_range"))
 
 
+## 合成旧地理夹具只转换存档形状，保留实物、种群和首通记录，不投放或补发。
+func _legacy_shape(data: Dictionary, version: int, access: int) -> Dictionary:
+	var old := data.duplicate(true)
+	old.schema_version = version
+	old.unlocked_level = access
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	return old
+
+
 func _archive() -> void:
 	var sim := Fixture.near_end()
 	if not _check("首通前补足12藻，最后1鱼触发真实历史", sim != null
 			and sim.load_level(ConfigLoader.load_level_config(0, 38157)).ok and _seed(sim, KELP, 6)
 			and _seed(sim, "reef_fish", 1) and sim.state.planet.completed_tick >= 0):
 		return
-	var old := sim.snapshot()
-	old.schema_version = 25
-	if not _check("迁移v25首通且无藻原料", sim.restore(old).ok and sim.state.material_count(MATERIAL) == 0):
+	var old := _legacy_shape(sim.snapshot(), 25, 20)
+	if not _check("迁移v25首通且无藻原料", sim.restore(old).ok and sim.state.material_count(MATERIAL) == 0
+			and sim.snapshot().planet == old.planet and sim.state.planet.completed_tick == old.planet.completed_tick):
 		return
 	var history: Dictionary = sim.snapshot().planet
 	var total := 0
@@ -242,12 +253,13 @@ func _archive() -> void:
 			and sim.query({"kind": "planet"}).regions.west_water.populations.coastal_kelp == 6):
 		return
 	var raw := sim.snapshot()
-	_check("v26恢复历史12藻实存6藻，首通不重复", sim.restore(JSON.parse_string(JSON.stringify(raw, "", true, true))).ok
+	var v26 := _legacy_shape(raw, 26, 20)
+	_check("v26恢复历史12藻实存6藻，首通不重复", sim.restore(JSON.parse_string(JSON.stringify(v26, "", true, true))).ok
 			and sim.snapshot().planet == history and sim.query({"kind": "planet"}).complete and sim.state.material_count(MATERIAL) == 6)
-	var bad := raw.duplicate(true)
-	bad.schema_version = 25
+	var bad := _legacy_shape(raw, 25, 20)
 	bad.materials = old.materials
-	_check("旧v25仅历史高于现存仍拒绝", not sim.restore(bad).ok)
+	var before := sim.snapshot()
+	_check("旧v25仅历史高于现存仍拒绝", not sim.restore(bad).ok and sim.snapshot() == before)
 	var valid := true
 	for id in ["region_17", WEST]:
 		var altered := raw.duplicate(true)

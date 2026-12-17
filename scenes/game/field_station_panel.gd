@@ -61,7 +61,7 @@ func _remove(panel) -> void:
 
 static func _plan(panel, row: Dictionary) -> String:
 	panel._text(76, 48, 222, "%02d 区 · 野外集运站" % row.level_id, ROSE)
-	panel._text(76, 66, 222, "就近交普通废品，自动运回本区普通场", panel.LIGHT, false, 10)
+	panel._text(76, 66, 222, "清扫机和你都能就近交货，专线运回普通场", panel.LIGHT, false, 10)
 	panel.draw_rect(Rect2(10, 79, 291, 34), STRIP)
 	panel._text(12, 93, 285, "建站 %d 币   +   专线每格 %d 币" % [Station.BASE_PRICE, Station.A.PRICE_PER_CELL], panel.GOLD, true)
 	panel._text(12, 107, 285, "暂存 %d 格  ·  每包最多 %d 格  ·  每区限建一座" % [Station.INPUT_LIMIT, Station.A.PACKET], panel.LIGHT, true, 10)
@@ -106,19 +106,22 @@ func paint(panel) -> String:
 		panel._button(10, 122, 140, "取消", _review.bind({}))
 		panel._button(160, 122, 141, "确认拆除", _remove.bind(panel))
 		return "重新建站时需按新址付费"
-	var advice := "暂停只停发车，在途货物仍会送达"
+	var advice := "清扫机就近交货 · 满仓时改回普通场"
 	if row.blocked:
 		advice = "货物保留在终点，检查普通场出料与供电"
-	elif not row.enabled and row.used > 0:
-		advice = "恢复发车后，站内存货将继续送往普通场"
+	elif not row.enabled:
+		advice = "清扫机改回普通场 · 在途货包继续配送"
 	elif row.within_range:
-		advice = "已到站口 · 只接收整件普通废品"
+		advice = "已到站口 · 你和清扫机均可交普通货"
 	panel._text(10, 113, 291, advice, panel.ALERT if row.blocked else panel.LIGHT, true, 10)
 	var ready: bool = not row.unload_quote.is_empty()
-	panel._button(10, 122, 92, "交普通货", panel._send.bind("field_station", row.unload_quote), ready, ready)
-	panel._button(109, 122, 92, "暂停" if row.enabled else "恢复",
+	panel._button(10, 122, 84, "交普通货", panel._send.bind("field_station", row.unload_quote), ready, ready)
+	panel._button(100, 122, 64, "暂停" if row.enabled else "恢复",
 		panel._send.bind("field_station", row.toggle_quote), not row.enabled, not row.toggle_quote.is_empty())
-	panel._button(208, 122, 93, "拆除 >", _review.bind(row.remove_quote), false, not row.remove_quote.is_empty())
+	panel._button(170, 122, 62, "迁址 >", panel.layout_requested.emit.bind("field_station", "move"), false, row.can_move)
+	panel._button(238, 122, 63, "拆除 >", _review.bind(row.remove_quote), false, not row.remove_quote.is_empty())
+	if not row.can_move:
+		return "站内和在途货物清空后可迁址或拆除"
 	if not ready:
 		return rejection(row.unload_reason)
-	return "站内与在途货物清空后可拆除"
+	return "迁址只收新专线全价，旧线不退"

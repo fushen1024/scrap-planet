@@ -91,8 +91,14 @@ func _reserve() -> Array:
 func _wet(id: String, reject_at_table := false) -> bool:
 	var w := sim.state
 	w.robot.pos = w.water.finds[id].position
+	# 定位是夹具，装备不等于下潜；拾取必须实际发生在权威物件层。
+	var layer: int = w.water.find_layer(id)
+	if layer == W.DEEP and not _send("water_layer", {"diving": true}):
+		return false
+	if w.water.form(w.robot.pos) != layer:
+		return false
 	sim.advance_to(w.tick + 1)
-	if not w.water.taken.has(id):
+	if not w.water.taken.has(id) or (layer == W.DEEP and not _send("water_layer", {"diving": false})):
 		return false
 	if reject_at_table:
 		w.robot.pos = Sites.port(site)

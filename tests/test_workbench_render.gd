@@ -72,7 +72,6 @@ func _flow(capture: bool) -> void:
 	var fixture := sim.snapshot()
 	fixture.industry.discovered.factory_kit = true
 	fixture.industry.products["factory_kit/0"] = 1
-	fixture.unlocked_level = 2
 	_check("隔离的普通套件夹具可恢复", sim.restore(fixture).ok)
 	view.setup(sim, config)
 	_check("实体与迁址共享工作台纹理选择器", view.has_method("_bench_texture"))
@@ -121,10 +120,34 @@ func _flow(capture: bool) -> void:
 	var reopened := Simulation.new()
 	_check("恢复同一首区保留升级和新位置", reopened.restore(sim.snapshot()).ok
 		and reopened.query().facilities[0].position == SITE and _art(reopened) == UPGRADED)
-	_check("其余区虽共享加速仍沿用旧工作台图", reopened.load_level(ConfigLoader.load_level_config(1)).ok
+	_check("实际跨区后虽共享加速，非首区仍沿用旧工作台图", _drive_to_second(reopened)
 		and reopened.query().bench_level == 2 and _art(reopened) == PREVIOUS)
 	var neighbor := reopened.query({"kind": "neighbor", "id": 1})
 	_check("邻区只读副本仍能看见首区二级台", not neighbor.is_empty() and _art(neighbor.simulation) == UPGRADED)
+
+
+# 与升级渲染无关的起点用受控夹具；过边、登记到访和远区持久投影走真实规则。
+func _drive_to_second(world: Simulation) -> bool:
+	for road in world.state.water.roads:
+		if road.target != 2:
+			continue
+		var dir := Vector2(road.dir)
+		var start := Vector2(road.center) - dir
+		if not world.state.water.can_stand(world.map, start, world.state.robot.radius):
+			return false
+		world.state.robot.pos = start
+		if not world.submit({"type": &"set_move_input", "payload": {"direction": dir}}).ok:
+			return false
+		var crossed := false
+		for i in 32:
+			for event in world.advance_to(world.state.tick + 1):
+				if event.type == &"road_crossed" and event.payload.level_id == 2:
+					crossed = true
+			if crossed:
+				break
+		world.reset_move_input()
+		return crossed and world.state.level_id == 2 and world.query({"kind": &"visited"}).has(2)
+	return false
 
 
 func _run() -> void:

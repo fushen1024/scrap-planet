@@ -2,6 +2,18 @@ extends "res://tests/test_harvester_license.gd"
 
 ## X / 05.4 近海采藻机和河岸采收机各自授权，共用园艺商会与实际余额。
 const FARM := "kelp_harvester"
+const Near := preload("res://tests/test_planet_integration.gd")
+
+
+## 仅读这一旧地理的历史字段形状；现代到访、快移及主动潜水从不被倒写。
+func _v32(data: Dictionary) -> Dictionary:
+	var old := data.duplicate(true)
+	old.schema_version = 32
+	old.unlocked_level = 1
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	return old
 
 
 func _purchase() -> void:
@@ -51,8 +63,7 @@ func _purchase() -> void:
 	_check(sim.restore(JSON.parse_string(JSON.stringify(expected, "", true, true))).ok
 		and sim.snapshot() == expected and _bid(GUILD, FARM).is_empty() and _bid().is_empty(),
 		"两种许可整档 JSON 重开均不重发")
-	var stale := expected.duplicate(true)
-	stale.schema_version = 32
+	var stale := _v32(expected)
 	_check(not sim.restore(stale).ok and sim.snapshot() == expected, "v32 夹带采藻许可拒绝，当前世界不变")
 
 
@@ -60,9 +71,9 @@ func _migration() -> void:
 	_fresh(90)
 	if not _check(_command("merchant_buy", _bid()).ok and not _licence().has("kelp_tick"), "旧河岸证保留原始字段"):
 		return
-	var previous := sim.snapshot()
-	previous.schema_version = 32
+	var previous := _v32(sim.snapshot())
 	_check(sim.restore(previous).ok and _bid().is_empty() and _bid(GUILD, FARM).price == 40
+		and _licence() == previous.harvester_license and sim.state.industry.coins == 40
 		and sim.state.merchants.kelp_purchase_tick() == -1, "v32 河岸证迁移不送采藻证")
 	_check(_command("merchant_buy", _bid(GUILD, FARM)).ok and sim.state.industry.coins == 0
 		and _licence() == {"version": 1, "purchased_tick": 0, "kelp_tick": 0}, "零步同购，九十币恰好付清")
@@ -85,11 +96,14 @@ func _migration() -> void:
 
 func _activation() -> void:
 	_fresh(40)
+	# 精确同拍切区：旧存档仅给快移权，不给二区到访与报价。
+	var licensed := Near.legacy_fixture_access(sim, 2)
+	var before := sim.query({"kind": "visited"})
 	var old := sim.state
-	sim.unlocked_level = 2
 	var q := _bid(GUILD, FARM)
 	var moved := sim.load_level(ConfigLoader.load_level_config(1, old.world_seed))
-	_check(moved.ok and not q.is_empty() and _reject("merchant_buy", q) and not old.merchants.buy(old, q).ok
+	_check(licensed and before == {1: true} and moved.ok and sim.query({"kind": "visited"}) == {1: true, 2: true}
+		and not q.is_empty() and _reject("merchant_buy", q) and not old.merchants.buy(old, q).ok
 		and old.merchants.kelp_blueprint_offer(old).quote.is_empty() and sim.state.industry.coins == 40
 		and _command("merchant_buy", _bid(GUILD, FARM)).ok and sim.state.industry.coins == 0,
 		"换区后冻结旧世界报价，当前区可远程购入")

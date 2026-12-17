@@ -93,16 +93,33 @@ func _shared() -> void:
 func _save() -> void:
 	_reset()
 	_open(1)
+	# The persisted water station needs genuine seed-matched native intake evidence, even off the coast.
+	var coast := _world(1)
+	coast.water.equipment = WorldState.Water.DEEP
+	var wreck := ""
+	for id in coast.water.finds:
+		if coast.water.finds[id].item_id == "wet_wreck" and coast.water.take_find(id,WorldState.Water.DEEP):
+			wreck = id
+			break
+	if wreck.is_empty() or not wet.restore(coast.water.snapshot(),active):
+		_check("离岸水站夹具可还原真实原生废品",false)
+		return
 	wet.station.input = {"wet_wreck": 1}
 	_step(["1"], 333333)
-	var sea: Dictionary = JSON.parse_string(JSON.stringify(wet.snapshot()))
+	var original: String = JSON.stringify(wet.snapshot(), "", true, true)
+	var sea: Dictionary = JSON.parse_string(original)
 	var row: Dictionary = JSON.parse_string(JSON.stringify(bases.snapshot(regions)["1"]))
 	var config := ConfigLoader.load_level_config(0)
 	var other: Variant = WorldState.Water.new()
 	_check("旧水站读取接口拒绝私带小数", not other.restore(sea, active))
 	other = WorldState.Water.new()
 	_check("新版水站恢复精确整数余量", other.restore(sea, active, true)
-		and other.station.job.work_credit is int and other.station.job.work_credit == 333333)
+		and other.station.job.work_credit is int and other.station.job.work_credit == 333333
+		and other.taken == {wreck:true} and other.station.input == {"wet_wreck":1}
+		and JSON.stringify(other.snapshot(), "", true, true) == original)
+	var forged := sea.duplicate(true)
+	forged.taken = []
+	_check("无原生打捞凭据时拒绝同一在制水货", not WorldState.Water.new().restore(forged,active,true))
 	_check("旧版远区拒绝私带小数", not Codec.apply_region(_world(1), row, false, false, config, 14))
 	_check("在制远区失去端点后冻结保留余量", _step([], Work.SCALE) == 1 and bases.order.is_empty()
 		and regions["1"].facilities[0].job.work_credit == 333333)

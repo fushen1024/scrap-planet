@@ -20,9 +20,17 @@ func _check(label: String, ok: bool) -> void:
 		print("  [FAIL] ", label)
 
 
-func _layout(cfg: Dictionary, water: RefCounted) -> int:
+func _layout(cfg: Dictionary, water: RefCounted, historical := false) -> int:
+	var tiles: PackedByteArray = water.tiles
+	if historical:
+		# 历史水图把可走干岸和浅滩都编码成 ROCK；只在原冻结摘要中折回。
+		# 水面、深水、真礁、外墙和原生 ID 原样比较，实际寻路仍用新版地表。
+		tiles = tiles.duplicate()
+		for i in tiles.size():
+			if tiles[i] in [Water.LAND, Water.SHOAL]:
+				tiles[i] = Water.ROCK
 	return hash([cfg.map_id, cfg.seed, cfg.terrain_rows, cfg.blocked_cells, cfg.wastes,
-		cfg.robot_pos, cfg.facilities, water.rows, water.roads, water.tiles, water.finds])
+		cfg.robot_pos, cfg.facilities, water.rows, water.roads, tiles, water.finds])
 
 
 func _legacy() -> bool:
@@ -30,7 +38,7 @@ func _legacy() -> bool:
 		var cfg := ConfigLoader.load_level_config(index)
 		var water := Water.new()
 		water.bind_map(cfg)
-		if _layout(cfg, water) != LEGACY[index] or cfg != ConfigLoader.load_level_config(index, 2024):
+		if _layout(cfg, water, true) != LEGACY[index] or cfg != ConfigLoader.load_level_config(index, 2024):
 			return false
 	return true
 
@@ -140,7 +148,7 @@ func _world(world_seed: int, reverse: bool) -> Dictionary:
 func _init() -> void:
 	var home := ConfigLoader.load_level_config(0)
 	_check("原始配置同时标识世界种子与生成版本", home.get("world_seed") == 2024 and home.get("generator_version") == 1)
-	_check("旧版 20 区地形、废品与水域不变", _legacy())
+	_check("旧版 20 区地形与废品不变，水域保留冻结历史投影", _legacy())
 	_check("超范围种子不进入地图缓存", ConfigLoader.load_level_config(0, -1).is_empty()
 		and ConfigLoader.load_level_config(0, 2147483648).is_empty())
 	var a := _world(0, false)

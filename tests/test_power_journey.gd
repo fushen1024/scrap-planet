@@ -78,12 +78,9 @@ func _depot() -> bool:
 
 
 func _grid_story() -> void:
-	_tap(game._slots.seed_rect(1))
-	for digit in str(SEED_A):
-		_tap(game._slots.digit_rect(int(digit)))
-	_tap(game._slots.seed_confirm_rect())
+	var started := _new_historical_ring(1, SEED_A)
 	var w := game.sim.state
-	if not _check("空档开局，摇杆拾取、卸料与收取", SaveManager.active_slot == 1 and w.materials.is_empty()
+	if not _check("v3 空档开局，摇杆拾取、卸料与收取", started and SaveManager.active_slot == 1 and w.materials.is_empty()
 			and w.industry.coins == 0 and w.industry.products.is_empty() and await _gather()):
 		return
 	await _panel(285, 15)
@@ -119,7 +116,7 @@ func _grid_story() -> void:
 		return
 	if not await _third_speed() or not await _parcel():
 		return
-	if not _check("自然清空首区剩余废品，正常过闸并沿边界驶入二区", _boundary()):
+	if not _check("自然清理并入库后，沿地理接边实驶进入二区", _boundary()):
 		print("过境 ", game.sim.state.robot.pos, " ", game.sim.state.cargo)
 		return
 	var grid := _power()
@@ -363,11 +360,10 @@ func _boundary() -> bool:
 			_step(Vector2.ZERO)
 		if not f.input.is_empty() or not f.output.is_empty() or not d.packet.is_empty():
 			return false
-	if not game.sim.is_gate_active() or not _walk(game.sim.gate_position(), true):
+	if not w.wastes.is_empty() or not w.cargo.is_empty() or not f.input.is_empty() \
+			or not f.job.is_empty() or not f.output.is_empty() or not d.packet.is_empty():
 		return false
-	if not game._hud.is_region_open() or game.sim.unlocked_level != 2:
-		return false
-	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	if game._hud.is_region_open() or not _follow([game.sim.gate_position()]):
-		return false
-	return w.wastes.is_empty() and w.cargo.is_empty() and _cross(2, Vector2.RIGHT)
+	var before := game.sim.snapshot()
+	var early := game.sim.submit({"type": &"fast_travel", "payload": {"id": 2}})
+	return early.code == &"level_locked" and game.sim.snapshot() == before \
+			and not game._hud.is_region_open() and _cross(2, Vector2.RIGHT)

@@ -37,11 +37,13 @@ func _track(sim: Simulation, current: bool) -> bool:
 	if not super._track(sim, current):
 		return false
 	var tick := sim.state.tick
-	if current and tick in [8052, 8861]:
+	if current and _preparing:
 		var station := sim.state.water.station
-		if _boat(sim).phase == &"blocked" and station.input == {"wet_drum": 3} and not station.job.is_empty() \
+		var edge := &"unpowered" if sim.state.level_id == 1 else &"repowered"
+		if not _paused_edges.has(edge) and _boat(sim).phase == &"blocked" \
+				and station.input == {"wet_drum": 3} and not station.job.is_empty() \
 				and sim._automation_idle_until(tick + 900) == tick:
-			_paused_edges[tick] = station.job.remaining
+			_paused_edges[edge] = {"tick": tick, "remaining": station.job.remaining}
 	return true
 
 
@@ -50,11 +52,15 @@ func _prelude() -> bool:
 	_preparing = false
 	var w := game.sim.state
 	if not _check("复玩 T 全程39项完整成功，15浅已领、8深仍在、二号档未花星币", ok and _prior == 39
-			and w.level_id == 1 and w.tick == 17081 and w.world_seed == 38157
+			and w.level_id == 1 and w.world_seed == 38157
 			and w.industry.coins == 0 and w.materials == BEFORE_RETROFIT and w.industry.products.is_empty()
 			and _boat().working and _boat().phase == &"idle" and _boat().cargo.is_empty() and drops == 15):
 		return false
-	if not _check("堵艇仍有湿站工单，停电与异区复电首步都不可跳", _paused_edges == {8052: 60, 8861: 59}):
+	var dark: Dictionary = _paused_edges.get(&"unpowered", {})
+	var lit: Dictionary = _paused_edges.get(&"repowered", {})
+	if not _check("堵艇仍有湿站工单，停电与异区复电首步都不可跳",
+			dark.get("remaining") == 60 and lit.get("remaining") == 59
+			and dark.tick < lit.tick and w.tick > lit.tick + 7140):
 		print("湿站在制 ", _paused_edges)
 		return false
 	await _panel(250, 135, true)
@@ -278,7 +284,7 @@ func _compare_wait() -> Dictionary:
 	if not _check("两份独立候选来自同一真档，拾取物未过期时不能跳过", fast.restore(anchor).ok
 			and slow.restore(anchor).ok and not fast.state.pickups.is_empty()
 			and fast._automation_idle_until(end) == anchor.tick and fast.snapshot() == slow.snapshot()
-			and anchor.tick == 23543 and _depth_steps == 1926):
+			and anchor.tick == _launch + 6462 and _depth_steps == 1926):
 		return {}
 	var began := Time.get_ticks_usec()
 	while fast.state.tick < anchor.tick + 7200 and fast._automation_idle_until(end) == fast.state.tick:

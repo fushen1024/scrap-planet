@@ -19,6 +19,8 @@ V0.3 已在正式场景检查[图纸库](v03/book.png)、[制造台与进度](v0
 | 05.1–05.4 · 工业贸易 | [设施作业](../assets/industry/operation)、[商人和交易](../assets/trade)、[贸易样片](ART_REVIEW_V0_5.md) | 核对设施开停、商品品质、到访商人和成交反馈，交易失败不播放交货成功动作。 |
 | 06.1–06.3 · 水域生态 | [淡水藻床](../assets/flora/lake_algae_bed.png)、[海藻](../assets/flora/kelp_sway.png)、[珊瑚](../assets/flora/coral)、[礁鱼](../assets/wildlife/reef_fish.png) | 用同一地点的清理前、恢复后、采收后画面对照真实生态状态，读档后保持一致。 |
 
+**02.1 · 基础拾取源稿（待审，未接入）**：新增四份独立原创 [16×16 陆地废品像素源稿](art-source/common-ground-waste/README.md)，对照首局压扁罐、玻璃瓶、橡胶软管和废铁片。源稿留在文档目录；旧图和正式玩法不变，暂不渲染或测试。下一轮分别看四种轮廓在地表、背包和教程里的识别度，再决定是否替换。
+
 美术对照入口见[水域地形与藻床](ART_REVIEW_WORLD_ASSETS.md#水域地形与藻床)及[机器人形态动作](ART_REVIEW_V0_4.md#机器人形态动作)。测试时另开主场景走完[水域路线](DESIGN_ALIGNMENT.md#水域验收用例)。仅在样片中播放过的效果仍列为待接入。
 
 [游戏设计文档](废物星球_GDD_游戏设计文档_v0.1.docx) · [素材目录](../assets/README.md) · [世界素材图鉴验收](ART_REVIEW_WORLD_ASSETS.md) · [阶段进度与验收记录](PROGRESS.md)

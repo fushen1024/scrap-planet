@@ -33,6 +33,7 @@ var _skimmer_goods := {}
 var _skimmed := {}
 var _wet_arrivals := 0
 var _kelp_before := 0
+var _kelp_sales_before := {}
 var _onboard := ""
 
 
@@ -51,6 +52,7 @@ func begin(sim, plan: Dictionary) -> void:
 	_power_id = world.power.get_instance_id()
 	_fuel_before = world.power.fuel_totals()
 	_kelp_before = world.kelp_farm.total()
+	_kelp_sales_before = world.merchants.kelp_totals()
 	_begin_skimmer(world)
 	_last_event = world.tick
 	_target = window.target_tick
@@ -87,6 +89,7 @@ func record(events: Array) -> void:
 		return
 	var after := _last_event
 	var seen := {}
+	var credited_depots := {}
 	for event in events:
 		if not event is Dictionary or not event.get("tick") is int or event.tick <= after or event.tick > _target \
 				or not event.get("payload") is Dictionary:
@@ -135,10 +138,19 @@ func record(events: Array) -> void:
 						and data.grade < R.GRADES.size():
 					_summary.produced += 1
 			&"freight_arrived":
-				if data.get("materials") is Dictionary and not data.materials.is_empty():
-					_summary.local_deliveries += 1
+				var level = data.get("level_id")
+				var index = data.get("index")
+				if level is int and level > 0 and index is int and index >= 0 and index < Automation.MAX_DEPOTS \
+						and data.get("materials") is Dictionary and not data.materials.is_empty():
+					# Logistics.step 每步每仓只卸一个包；属地不同的同号仓、同区不同仓都独立计。
+					var receipt := Vector3i(event.tick, level, index)
+					if not credited_depots.has(receipt):
+						credited_depots[receipt] = true
+						_summary.local_deliveries += 1
 			&"dispatch_arrived":
-				if data.get("units") is int and data.units > 0:
+				# 付费车交接给实体仓后，若总库已满仍可能等候。只由该仓的实际签收入总库计数。
+				# 免费车直接送普通场废品，仍单计一次到场，不说是材料入库。
+				if not data.has("to_depot") and data.get("units") is int and data.units > 0:
 					_summary.remote_deliveries += 1
 			&"traded":
 				if is_same(data.get("automatic"), true) and data.get("action") == "sell" \
@@ -341,6 +353,12 @@ func finish(sim) -> Dictionary:
 	var kelp := world.kelp_farm.total() - _kelp_before
 	if kelp > 0:
 		result.kelp_harvested = kelp
+	var sales := world.merchants.kelp_totals()
+	if sales.sold > _kelp_sales_before.sold:
+		result.kelp_sold = sales.sold - _kelp_sales_before.sold
+		result.kelp_revenue = sales.revenue - _kelp_sales_before.revenue
+		result.sold += result.kelp_sold
+		result.sold_value += result.kelp_revenue
 	result.material_delta = _delta(_materials, world.materials)
 	result.product_delta = _delta(_products, world.industry.products)
 	var blockers: Array = sim.query({"kind": &"return_status"}).get("rows", [])

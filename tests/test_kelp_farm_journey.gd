@@ -119,16 +119,36 @@ func _gate(sim: Simulation) -> bool:
 	for point in route.path:
 		if not _drive(sim, point):
 			return false
-	var nav := w.water.navigation_map(sim.map)
-	for cell in nav.find_path(Vector2i(w.robot.pos.floor()), Vector2i(sim.gate_position()), false):
-		if not _drive(sim, Vector2(cell) + Vector2.ONE * 0.5):
+	if not w.water.station_access(w.robot.pos) or not w.cargo.is_empty():
+		return false
+	var hint := sim.query({"kind": "directions", "id": 2})
+	if hint.get("hops", []) != [2] or hint.get("path", []).is_empty():
+		return false
+	var outward := Vector2.ZERO
+	for road in w.water.roads:
+		if road.target == 2:
+			outward = Vector2(road.dir)
+			break
+	if outward == Vector2.ZERO:
+		return false
+	for point: Vector2 in hint.path:
+		if not _drive(sim, point):
 			return false
-	return sim.unlocked_level == 2 and w.cargo.is_empty()
+	for step in 25:
+		if not _send(sim, "set_move_input", {"direction": outward}):
+			return false
+		sim.advance_to(sim.state.tick + 1)
+		if sim.state.level_id == 2:
+			sim.reset_move_input()
+			# 亲自过界才有新区访问权。回来再开机，保留精确的离区剩余工时。
+			return sim.query({"kind": "visited"}) == {1: true, 2: true} \
+				and sim.load_level(ConfigLoader.load_level_config(0, SEED)).ok 				and sim.state.level_id == 1 and sim.state.cargo.is_empty()
+	return false
 
 
 func _away(sim: Simulation) -> void:
-	if not _check("待命时沿真实航线返岸进闸，解锁二区且未采藻", _gate(sim) and _farm(sim).harvested == 0):
-		print("GATE ", sim.state.robot.pos, " ", sim.unlocked_level)
+	if not _check("待命时沿真实航线返岸，开过边界后回首区，未采藻", _gate(sim) and _farm(sim).harvested == 0):
+		print("GATE ", sim.state.robot.pos, " ", sim.query({"kind": "visited"}))
 		return
 	if not _check("恢复电源，启用三份配额", _send(sim, "set_power", {"source_id": "starter", "enabled": true})
 			and _configure(sim, true)):

@@ -8,7 +8,20 @@ func _init() -> void:
 	for i in 20:
 		var sim := Simulation.new()
 		sim.setup(ConfigLoader.load_level_config(i))
-		sim.unlocked_level = 20
+		# Synthetic v41 rights, not visits. Restore authorization through the real codec;
+		# the scheduled transition is a fast travel, not a claimed player drive.
+		var legacy := sim.snapshot()
+		legacy.schema_version = 41
+		legacy.unlocked_level = 20
+		legacy.erase("visited")
+		legacy.erase("waypoints")
+		legacy.water.erase("diving")
+		var migrated := sim.restore(legacy)
+		if not migrated.ok or sim.query({"kind": &"visited"}) != {i + 1: true} \
+				or sim.query({"kind": &"waypoints"}).size() != 20:
+			print("[FAIL] 历史资格 ", i + 1, " ", migrated.code)
+			quit(1)
+			return
 		var pos: Vector2 = sim.state.facilities.values()[0].pos
 		sim.state.robot.pos = pos
 		for d in 17:
@@ -17,8 +30,10 @@ func _init() -> void:
 		for j in 8:
 			sim.advance_to(sim.state.tick + 87)
 			if j == 3:
-				if not sim.load_level(ConfigLoader.load_level_config((i + 1) % 20)).ok:
-					print("[FAIL] 换区 ", i + 1)
+				var target := (i + 1) % 20 + 1
+				var travel := sim.submit({"type": &"fast_travel", "payload": {"id": target}})
+				if not travel.ok or sim.state.level_id != target or not sim.query({"kind": &"visited"}).has(target):
+					print("[FAIL] 历史快移 ", i + 1, " -> ", target, " ", travel.code)
 					quit(1)
 					return
 			var original := sim.snapshot()
@@ -35,7 +50,11 @@ func _init() -> void:
 			if absf(a.buff_timer - b.buff_timer) < 1e-7:
 				b.buff_timer = a.buff_timer
 			if not (expected == got and a == b):
-				print("[FAIL] 重放 ", i + 1, " ", j)
+				print("[FAIL] 重放 ", i + 1, " ", j, " events ", expected.size(), "/", got.size(),
+						" state SHA ", JSON.stringify(a, "", true, true).sha256_text(), "/", JSON.stringify(b, "", true, true).sha256_text())
+				for key in a:
+					if a[key] != b.get(key):
+						print("  differing snapshot key: ", key)
 				quit(1)
 				return
 			checked += 1

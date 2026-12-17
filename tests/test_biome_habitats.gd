@@ -100,6 +100,10 @@ func _old_bank(cfg: Dictionary, result: Dictionary) -> bool:
 			return false
 	var old := sim.snapshot()
 	old.schema_version = 19
+	old.unlocked_level = cfg.level_id
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
 	old.erase("journal")
 	old.ecology.version = 1
 	var copy := Simulation.new()

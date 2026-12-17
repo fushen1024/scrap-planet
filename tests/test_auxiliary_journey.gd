@@ -2,6 +2,7 @@ extends "res://tests/test_sorting_journey.gd"
 
 ## S / 04 与 10.1：38157 首岸实捡、制造、选址、并发供电及跨区返场。
 ## 移动沿用摇杆方向；触屏确认每件实物，不写库存、坐标、刷量或解锁标志。
+const WorldAtlas := preload("res://tests/world42_atlas_driver.gd")
 const T0 := 1700000000
 var item_key := ""
 const SITE := Vector2(12.5, 31.5)
@@ -22,8 +23,62 @@ func _run() -> void:
 		_check("辅助回收必须走到实物回访终点", false)
 	game.queue_free()
 	await process_frame
+	if _completed:
+		_completed = await _v4_conservation()
+		game.queue_free()
+		await process_frame
 	print("通过 %d 项，失败 %d 项" % [passed, failed])
 	quit(0 if _completed and failed == 0 else 1)
+
+
+## 新版地形可能改变先够到哪些原生件。独立验证装载上限及真实产物，不复制旧定额或硬编码新结果。
+var _check_v4_capacity := false
+var _v4_capacity_ok := true
+var _v4_peak := 0
+
+
+func _step(direction: Vector2) -> void:
+	super(direction)
+	if _check_v4_capacity:
+		var w := game.sim.state
+		var slots := w.used_capacity()
+		_v4_peak = maxi(_v4_peak, slots)
+		_v4_capacity_ok = _v4_capacity_ok and slots <= w.capacity_effective()
+
+
+func _v4_conservation() -> bool:
+	SaveManager.use_test_directory()
+	_boot()
+	_tap(game._slots.seed_rect(1))
+	for digit in str(SEED_A):
+		_tap(game._slots.digit_rect(int(digit)))
+	_tap(game._slots.seed_confirm_rect())
+	var w := game.sim.state
+	if not _check("独立 38157 v4 真实选种，零库存、无注资", SaveManager.active_slot == 1
+			and w.generator_version == ConfigLoader.CONTINUITY_GENERATOR_VERSION and w.world_seed == SEED_A
+			and w.cargo.is_empty() and w.materials.is_empty() and w.industry.coins == 0):
+		return false
+	var native: Dictionary = w.wastes.duplicate(true)
+	_check_v4_capacity = true
+	var gathered := await _gather()
+	if gathered:
+		await _leave()
+		gathered = await _gather()
+	_check_v4_capacity = false
+	var consumed := {}
+	var sampled := 0
+	for id in native:
+		var row: Dictionary = native[id]
+		var count := int(row.remaining) - int(w.wastes.get(id, {}).get("remaining", 0))
+		if count > 0:
+			consumed[row.item_id] = int(consumed.get(row.item_id, 0)) + count
+			sampled += count
+	var station: Dictionary = w.facilities.values()[0]
+	print("AUX V4 real picks=", sampled, " capacity_peak=", _v4_peak, " products=", w.materials)
+	return _check("v4 两趟真实回收：途中不超舱位，原生投入与领取产物严格守恒", gathered
+		and _v4_capacity_ok and _v4_peak > 0 and sampled > 0 and w.field_taken.is_empty()
+		and w.cargo.is_empty() and station.job.is_empty() and station.input.is_empty()
+		and station.output.is_empty() and w.materials == _materials(consumed))
 
 
 func _photo(label: String) -> void:
@@ -47,12 +102,16 @@ func _offer(action: String) -> Dictionary:
 
 
 func _make_kit() -> bool:
-	_tap(game._slots.seed_rect(1))
-	for digit in str(SEED_A):
-		_tap(game._slots.digit_rect(int(digit)))
-	_tap(game._slots.seed_confirm_rect())
+	# 精确账本来自 v3 的历史路线；使用真正的空档建立/继续，不改任何经济字段。
+	var legacy := SaveManager.start_slot(1, "new", SEED_A, ConfigLoader.GLOBAL_GENERATOR_VERSION,
+		ConfigLoader.DEFAULT_WORLD_SIZE)
+	if not _check("独立 v3 历史经济夹具可建档", legacy.get("ok", false)):
+		return false
+	game._slots.open(false)
+	_tap(game._slots.slot_rect(1))
 	var w := game.sim.state
-	if not _check("38157 新档零资产，主场正常，陆地36件", SaveManager.active_slot == 1
+	if not _check("38157 v3 新档零资产、陆地36件", SaveManager.active_slot == 1
+			and w.generator_version == ConfigLoader.GLOBAL_GENERATOR_VERSION
 			and w.world_seed == SEED_A and w.wastes.size() == 36 and w.cargo.is_empty()
 			and w.industry.coins == 0 and w.materials.is_empty() and w.industry.products.is_empty()):
 		return false
@@ -355,15 +414,46 @@ func _claims() -> bool:
 			and _aux().input == 8 and _aux().remaining == 60 and _aux().used == 0)
 
 
+## 地图导航只给摇杆方向。换锚点后读取显示层重新绑定的路线，到新中心前不快移。
+func _drive_center(target: int) -> bool:
+	var hud := game._hud
+	_touch(Vector2(hud.size.x - 26, 62))
+	await _draw_frame()
+	if not hud.is_region_open():
+		return false
+	if not await WorldAtlas.place(hud, target):
+		return false
+	var route := hud.route_action_rect(0)
+	if not route.has_area():
+		return false
+	_touch(route.get_center())
+	if hud.is_region_open():
+		return false
+	for leg in 4:
+		var from_id := game.sim.state.level_id
+		var path := game._world_view.navigation.duplicate()
+		for point: Vector2 in path:
+			for tick in 100:
+				if game.sim.state.level_id != from_id:
+					break
+				var diff := point - Vector2(game.sim.state.robot.pos)
+				if diff.length() < 0.075:
+					break
+				if tick == 99:
+					return false
+				_step((diff * 4.0).limit_length())
+				if game.sim.state.level_id == target and game.sim.query({"kind": &"visited"}).has(target):
+					_step(Vector2.ZERO)
+					return game.sim.query({"kind": &"waypoints"}).has(target)
+			if game.sim.state.level_id != from_id:
+				break
+		if game.sim.state.level_id == from_id:
+			return false
+	return false
+
+
 func _away() -> bool:
-	if not game.sim.is_gate_active() or not _walk(game.sim.gate_position(), true):
-		return false
-	if not game._hud.is_region_open() or game.sim.unlocked_level != 2:
-		return false
-	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	if not _follow([game.sim.gate_position()]):
-		return false
-	if not _check("正常解锁，经边界进入二区；只读查看没有远程顶替首区", _cross(2, Vector2.RIGHT)
+	if not _check("正常驾驶首次过界到二区；只读查看没有远程顶替首区", await _drive_center(2)
 			and _aux().get("level_id") == 2 and not _aux().installed and _offer("collect").is_empty()
 			and game.sim.state.materials == initial):
 		return false
@@ -429,7 +519,7 @@ func _cap_and_return() -> bool:
 			and game.sim.state.tick == before_cap + 1296000 and _reopen() and game.sim.state.materials == initial
 			and game.sim.snapshot().auxiliaries.sites["1"].output == home_gain):
 		return false
-	if not _check("实走返回一区，不在台前领不到首岸箱", _cross(1, Vector2.LEFT)
+	if not _check("实走返回一区，不在台前领不到首岸箱", await _drive_center(1)
 			and _aux().output == home_gain and _aux().used == 8 and _offer("collect").is_empty()
 			and game.sim.state.materials == initial):
 		return false

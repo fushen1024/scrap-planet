@@ -34,7 +34,10 @@ func _flow() -> void:
 		"首区 I 级使用原制造台像素图")
 	await _picture("empty")
 	await _tap(284, 16)
-	_check(_run_region(false) and sim.unlocked_level >= 2, "正常领取首区全部材料并驶入闸口解锁二区")
+	var visited_second := await _clean_visit_second()
+	_check(visited_second, "正常领取首区材料，沿可见路线首次驾驶到二区，再从地图返回")
+	if not visited_second:
+		return
 	game._hud.refresh(sim.query())
 	game._press(game._hud.workshop_rect().get_center(), 1)
 	await _frame()
@@ -84,11 +87,11 @@ func _flow() -> void:
 	await _tap(62, 16)
 	await _tap(254, 167)
 	await _tap(248, 135)
-	var moved := sim.load_level(ConfigLoader.load_level_config(1))
+	var moved := _change_under_open_panel(2)
 	before = sim.snapshot()
 	game._refresh_workshop()
 	game._press(panel._origin() + Vector2(140, 135), 2)
-	_check(moved.ok and sim.state.level_id == 2 and not bench.active and bench.pending.is_empty()
+	_check(moved and sim.state.level_id == 2 and not bench.active and bench.pending.is_empty()
 		and sim.snapshot() == before, "换区清除待确认交易及旧热区")
 	await _frame()
 	await _tap(254, 167)
@@ -96,7 +99,7 @@ func _flow() -> void:
 	_check(bench.active and panel.data.current_region == 2 and panel.data.bench_quotes.is_empty()
 		and bench.pending.is_empty() and sim.snapshot() == before, "外区可看共享产线但不允许远程升级")
 	await _picture("remote")
-	sim.load_level(ConfigLoader.load_level_config(0))
+	_change_under_open_panel(1)
 	game._refresh_workshop()
 	await _frame()
 	await _tap(254, 167)
@@ -157,7 +160,10 @@ func _flow() -> void:
 	await _tap(140, 135)
 	_check(panel.data.bench_quotes.is_empty() and before == sim.snapshot(), "II 级封顶，余下套件不重复扣除")
 	var clone := Simulation.new()
-	_check(SaveManager.load_into(clone) and clone.snapshot() == before, "正式升级落盘，重开保留等级和旧批进度")
+	# 实驾计时器经 JSON 往返有一位浮点尾差；只投影这一项，其余类型和完整状态仍精确比较。
+	var persisted := before.duplicate(true)
+	persisted.buff_timer = JSON.parse_string(JSON.stringify(before.buff_timer, "", true, true))
+	_check(SaveManager.load_into(clone) and clone.snapshot() == persisted, "正式升级落盘，重开保留等级和旧批进度")
 	await _tap(42, 167)
 	await _picture("line-current")
 	await _advance(71)
@@ -166,8 +172,8 @@ func _flow() -> void:
 	_check(bench.line_status(panel.data).contains("2.5 秒") and not bench.line_status(panel.data).contains("90 步"),
 		"新批提示满速 2.5 秒，不再误标原时长")
 	await _picture("line-next")
-	moved = sim.load_level(ConfigLoader.load_level_config(1))
+	moved = _change_under_open_panel(2)
 	game._refresh_workshop()
 	await _frame()
-	_check(moved.ok and panel.data.current_region == 2 and panel.data.bench_level == 2
+	_check(moved and panel.data.current_region == 2 and panel.data.bench_level == 2
 		and panel.data.bench_ticks == 75, "其他区域沿用首区实际安装等级")

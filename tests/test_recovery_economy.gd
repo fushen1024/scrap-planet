@@ -6,6 +6,8 @@ const BUY_METAL := {"action": "buy", "id": "metal"}
 const GRASS := "fiber_grass"
 const FLOWER := "starflower"
 const BUTTERFLY := "meadow_butterfly"
+# 20 区实际接边路线改变拾取/增益时间；总收入来自原路实得 1089 金属、790 塑料、773 有机的卖价。
+const ROAD_SALE_TOTAL := 1089 * 3 + 790 * 2 + 773 * 2
 
 
 func _survey() -> Dictionary:
@@ -23,14 +25,16 @@ func _spend_down() -> bool:
 	if not _exhaust():
 		return false
 	var w := sim.state
-	if not _check(w.industry.coins == 6719 and _depleted(), "末期清空 20 陆区及西水域，全部变卖实得 6719"):
+	if not _check(w.industry.coins == ROAD_SALE_TOTAL and _depleted(),
+			"末期清空 20 陆区及西水域，接边实走所得原料全部变卖实得 6393"):
 		return false
-	for n in [600, 200, 100, 40, 10, 5, 2]:
+	if not _round_trip("organic", 6, 6):
+		return false
+	for n in [600, 200, 70, 25, 8, 3, 1]:
 		if not _round_trip("metal", n, 7):
 			return false
-	if not _check(w.industry.coins == 20 and _round_trip("organic", 2, 6) and w.industry.coins == 8
-			and _command("buy_specimen", _species(GRASS, 1)).ok and w.industry.coins == 0,
-			"合法低卖高买耗去 6699+12，再花 8 币只剩一株草苗"):
+	if not _check(w.industry.coins == 8 and _command("buy_specimen", _species(GRASS, 1)).ok and w.industry.coins == 0,
+			"合法低卖高买耗去 6349+36，再花 8 币只剩一株草苗"):
 		return false
 	sim.advance_to(w.tick + 9000)
 	print("ZERO_WALLET tick=", w.tick, " cash=", w.industry.coins, " stock=", sim.query({"kind": "ecology"}).stock)

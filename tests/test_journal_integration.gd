@@ -39,16 +39,31 @@ func _reject(data: Dictionary, expected := &"invalid_save") -> bool:
 	return not result.ok and result.code == expected and not result.events and sim.snapshot() == original
 
 
+## v21 有星球档案却还没有里程碑与 v42 探索字段；沿用当时按区配置的容量。
+static func legacy_v21_without_journal(raw: Dictionary) -> Dictionary:
+	var old := raw.duplicate(true)
+	var land := ConfigLoader.load_level_config(int(old.level_id) - 1, int(old.world_seed))
+	if not SaveManager.is_test_directory() or land.is_empty() or old.has("world_size"):
+		return {}
+	old.schema_version = 21
+	for field in ["journal", "recovery", "visited", "waypoints"]:
+		old.erase(field)
+	old.water.erase("diving")
+	old.base_capacity = int(land.cargo_capacity)
+	old.cargo_capacity = old.base_capacity + Simulation.Rules.CAPACITY_PER_LEVEL * int(old.upgrades.get("capacity", 0))
+	return old
+
+
 func _versions() -> void:
+	var comparable := Fixture.legacy_fixture_access(sim, 1)
 	var raw := sim.snapshot()
 	var missing := raw.duplicate(true)
 	missing.erase("journal")
-	_check("v22 缺必填账、显式空值不接受", _reject(missing) and _reject(raw.merged({"journal": null}, true)))
+	_check("v22 缺必填账、显式空值不接受", comparable and _reject(missing) and _reject(raw.merged({"journal": null}, true)))
 	var future := raw.duplicate(true)
 	future.journal.version = 2
 	_check("单独未来历程版本锁档", _reject(future, &"unsupported_save_version"))
-	var old := missing.duplicate(true)
-	old.schema_version = 21
+	var old := legacy_v21_without_journal(raw)
 	_check("v21 无历程默认关闭，显式默认空账经 JSON 可回读", sim.restore(old).ok and sim.snapshot().journal == EMPTY
 		and sim.restore(JSON.parse_string(JSON.stringify(old.merged({"journal": EMPTY}), "", true, true))).ok)
 	_check("旧档显式 null、伪造教学开启、错种子均不接受", _reject(old.merged({"journal": null}))
@@ -83,6 +98,8 @@ func _quote() -> Dictionary:
 
 func _commands() -> void:
 	_new()
+	if not Fixture.legacy_fixture_access(sim, 2):
+		return
 	sim.state.add_materials({"metal": 9, "plastic": 2})
 	var quote := _quote()
 	var raw := sim.snapshot()
@@ -104,7 +121,6 @@ func _commands() -> void:
 	_check("订单另记一条；拒绝重放不增加回执", done.ok and done.events.size() == 1
 		and _view().entries.get("order", {}).get("tick") == 3 and not _cmd("merchant_order", order).ok)
 	var previous: Object = sim.state.get("journal")
-	sim.unlocked_level = 2
 	var shared: Dictionary = sim.snapshot().journal
 	if not _check("切区沿用同一全局历程，无区域重复账", sim.load_level(ConfigLoader.load_level_config(1, SEED)).ok
 			and sim.state.get("journal") == previous and sim.snapshot().journal == shared and not sim.snapshot().regions["1"].has("journal")):
@@ -112,7 +128,9 @@ func _commands() -> void:
 	var crossed := sim.snapshot()
 	var nested := crossed.duplicate(true)
 	nested.regions["1"].journal = EMPTY
-	_check("拒绝分区账与旧版夹带非空新账", _reject(nested) and _reject(crossed.merged({"schema_version": 21}, true)))
+	var clean_legacy := legacy_v21_without_journal(crossed)
+	_check("拒绝分区账与旧版夹带非空新账", _reject(nested) and Simulation.new().restore(clean_legacy).ok
+		and _reject(clean_legacy.merged({"journal": crossed.journal})))
 	var adjacent := sim.query({"kind": "neighbor", "id": 1})
 	if _check("可从邻区预览首区", adjacent.has("simulation")):
 		var preview: Simulation = adjacent.simulation
@@ -166,7 +184,8 @@ func _auto() -> void:
 
 func _remote() -> void:
 	_new()
-	sim.unlocked_level = 2
+	if not Fixture.legacy_fixture_access(sim, 2):
+		return
 	var f: Dictionary = sim.state.facilities.values()[0]
 	f.input = {"crushed_can": 1}
 	sim.state.add_device("dev_0", f.pos, 4)
@@ -199,8 +218,7 @@ func _legacy_archive() -> void:
 	var old := sim.snapshot()
 	_check("治理和首通回执数不变，记录首个真实工业区", result.ok and result.events.size() == 2
 		and result.events[1].type == &"planet_restored" and _view().entries.get("filter_installed", {}).get("level_id") == 3)
-	old.schema_version = 21
-	old.erase("journal")
+	old = legacy_v21_without_journal(old)
 	var previous: Dictionary = old.planet.archive
 	_check("旧版真实首通归档仍可查看，不强制教学或追补成就", sim.restore(old).ok
 		and sim.snapshot().journal == EMPTY and _view().archive == previous and not previous.is_empty())

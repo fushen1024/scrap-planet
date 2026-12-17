@@ -1,5 +1,7 @@
 extends "res://tests/test_industry_journey.gd"
 
+const AtlasDriver := preload("res://tests/world42_atlas_driver.gd")
+
 ## 05.4 / 10.1 真实选种、交料、商人界面及重开。仅用只读查询交叉核价；
 ## 故意重发过期报价走命令入口，正常成交只用触屏确认按钮。
 const M := preload("res://data/merchant_rules.gd")
@@ -8,14 +10,19 @@ const SITE_SEED := 38157
 const OTHER_SEED := 1024
 
 
-func _pick_slot(slot: int, world_seed: int) -> bool:
+func _pick_slot(slot: int, world_seed: int, version := ConfigLoader.GLOBAL_GENERATOR_VERSION) -> bool:
 	if not game._slots.visible:
 		return false
-	_tap(game._slots.seed_rect(slot))
-	for digit in str(world_seed):
-		_tap(game._slots.digit_rect(int(digit)))
-	_tap(game._slots.seed_confirm_rect())
+	if version == ConfigLoader.CONTINUITY_GENERATOR_VERSION:
+		_tap(game._slots.seed_rect(slot))
+		for digit in str(world_seed):
+			_tap(game._slots.digit_rect(int(digit)))
+		_tap(game._slots.seed_confirm_rect())
+	elif version != ConfigLoader.GLOBAL_GENERATOR_VERSION or not _new_historical_ring(slot, world_seed):
+		return false
 	var w := game.sim.state
+	if w.generator_version != version:
+		return false
 	if game._slots.visible or w.world_seed != world_seed or SaveManager.active_slot != slot \
 			or w.industry.coins != 0 or not w.materials.is_empty() or not w.industry.products.is_empty():
 		return false
@@ -37,7 +44,8 @@ func _switch_menu() -> bool:
 	_touch(Vector2(hud.size.x - 26, 62))
 	if not hud.is_region_open():
 		return false
-	_touch(hud._menu_rect(3).get_center())
+	if not await AtlasDriver.settings(hud) or not await AtlasDriver.action(hud, &"slots"):
+		return false
 	await _draw_frame()
 	return game._slots.visible
 
@@ -87,7 +95,7 @@ func _capture(key: String) -> void:
 
 
 func _story() -> void:
-	if not _check("第一档无注资回收，进入工坊", await _pick_slot(1, SITE_SEED)):
+	if not _check("第一档无注资回收，进入工坊", await _pick_slot(1, SITE_SEED, ConfigLoader.CONTINUITY_GENERATOR_VERSION)):
 		return
 	var initial := _price()
 	if not _check("只读商会报价包含当前材料和需求", initial.get("available") == game.sim.state.material_count("metal")
@@ -99,7 +107,7 @@ func _story() -> void:
 	var first := await _quote()
 	if not _check("核对价为6，双点不会直接成交", first.get("price") == 6 and home == game.sim.snapshot()):
 		return
-	if not _check("带待确认报价离开工坊，局内切入相同种子第二档", await _switch_menu() and await _pick_slot(2, SITE_SEED)):
+	if not _check("带待确认报价离开工坊，局内切入相同种子第二档", await _switch_menu() and await _pick_slot(2, SITE_SEED, ConfigLoader.CONTINUITY_GENERATOR_VERSION)):
 		return
 	var peer := game.sim.snapshot()
 	if not _check("同种同库存同需求不同档，不能执行第一档旧报价", _price().get("available") == first.available
@@ -108,7 +116,7 @@ func _story() -> void:
 	if not _check("第二档商人页没有继承报价", await _enter()):
 		return
 	var second := await _quote()
-	if not _check("异种第三档同样从零采集", not second.is_empty() and await _switch_menu() and await _pick_slot(3, OTHER_SEED)):
+	if not _check("异种第三档同样从零采集", not second.is_empty() and await _switch_menu() and await _pick_slot(3, OTHER_SEED, ConfigLoader.CONTINUITY_GENERATOR_VERSION)):
 		return
 	if not _check("世界变化后旧报价不可执行，界面无旧确认", _reject(second) and await _enter()):
 		return

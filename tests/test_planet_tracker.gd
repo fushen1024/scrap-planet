@@ -4,6 +4,7 @@ extends SceneTree
 const EXPECTED := 26
 const FINISH := &"planet_restored"
 const RULES := preload("res://data/biome_habitat_rules.gd")
+const HistoryFixture := preload("res://tests/test_planet_integration.gd")
 var passed := 0
 var failed := 0
 
@@ -106,7 +107,8 @@ func _plant(sim: Simulation, water := false) -> bool:
 func _near() -> Simulation:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0))
-	sim.unlocked_level = 20
+	if not HistoryFixture.legacy_fixture_access(sim, 20):
+		return null
 	sim.state.industry.coins = 20000
 	sim.state.industry.discovered.filter = true
 	sim.state.industry.products["filter/0"] = 6

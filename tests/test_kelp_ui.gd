@@ -69,7 +69,7 @@ func _navigate() -> bool:
 	var goal: Vector2 = _bed().target
 	await _panel(52, 135)
 	if not _check("追踪仅标点；不瞬移、发物或激活返航", not panel.visible and game._hud.kelp.target == goal
-			and game._hud.water_path.is_empty() and game.sim.snapshot() == before):
+			and not game._to_dock and game._world_view.navigation.is_empty() and game.sim.snapshot() == before):
 		return false
 	_touch(game._hud.kelp_rect().get_center())
 	await _draw_frame()

@@ -161,8 +161,22 @@ func _unsafe_candidate(movement: bool) -> void:
 	var plan := Policy.plan(START, START + 1, source.state.tick)
 	var ticket := {"ok": true, "source": opened.source, "plan": plan, "tick": plan.target_tick}
 	if movement:
-		model.submit({"type": "set_move_input", "payload": {"direction": Vector2.RIGHT}})
+		var move := {"type": "set_move_input", "payload": {"direction": Vector2.RIGHT}}
+		var denied := model.submit(move)
+		var unchanged: bool = model.state.robot.pos == source.state.robot.pos and model.state.tick == source.state.tick
 		model.advance_to(plan.target_tick)
+		unchanged = unchanged and model.state.robot.pos == source.state.robot.pos and model.state.tick == source.state.tick
+		# A separate online model proves the input really can move at this exact location.
+		var player := Simulation.new()
+		var online: bool = player.restore(waiting).ok and player.submit(move).ok
+		if online:
+			player.advance_to(plan.target_tick)
+		if denied.ok or not unchanged or not online or player.state.robot.pos == source.state.robot.pos \
+				or not model._advance_automation(source.state.tick, plan.target_tick).ok:
+			_check("离线候选拒绝真实可行的驾驶，自动钟仍可推进", false)
+			return
+		# Inject only the observed coordinate into this test-private candidate to test the write guard.
+		model.state.robot.pos = player.state.robot.pos
 	else:
 		if not model._advance_automation(source.state.tick, plan.target_tick).ok:
 			_check("隔离候选推进失败", false)

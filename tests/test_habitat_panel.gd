@@ -1,6 +1,6 @@
 extends "res://tests/test_ecology_ui.gd"
 
-## 正常摇杆采集、卸货与计时逐区解锁。不设置坐标、币、库存、种群或通关状态。
+## 正常摇杆采集、卸货及跨接壤区。不设置坐标、币、库存、种群或通关状态。
 const GROUPS := {
 	9: ["copper_pine", "silver_birch", "forest_squirrel"],
 	11: ["river_reed", "floating_leaf", "river_frog"],
@@ -12,7 +12,7 @@ func _picture(key: String) -> void:
 	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().has("--capture"):
 		return
 	await RenderingServer.frame_post_draw
-	var filename := "res://dist/habitat-panel-" + key + "-" + str(DisplayServer.window_get_size().x) + ".png"
+	var filename := SaveManager.path("habitat-panel-" + key + "-" + str(DisplayServer.window_get_size().x) + ".png")
 	print("CAPTURE ", filename, " ", root.get_texture().get_image().save_png(filename))
 
 
@@ -159,6 +159,56 @@ func _fallback_caption() -> void:
 		"湿地保底图按可达沙砾采用旱地时，标题明确标注替代")
 
 
+## 从实地导航到合法边，按真实方向跨入，再走到目的地的原生地面。
+## 前导与清区沿用父脚本的输入；过界后把原事件交给主场景更新视图。
+func _drive_to_panel(target: int) -> bool:
+	var edge := {}
+	for road in sim.state.water.roads:
+		if road.target == target:
+			edge = road
+			break
+	if edge.is_empty():
+		return false
+	var direction := Vector2(edge.dir)
+	var aim := Vector2(edge.center) - direction * 2.0
+	if not _walk(aim, 0.08) or not sim.submit({"type": &"set_move_input", "payload": {"direction": direction}}).ok:
+		return false
+	for i in 100:
+		var events := sim.advance_to(sim.state.tick + 1)
+		if sim.state.level_id != target:
+			continue
+		sim.reset_move_input()
+		last_dir = Vector2.ZERO
+		velocity = Vector2.ZERO
+		game._dispatch_events(events)
+		return game._level_index == target - 1 and sim.state.visited.has(target) and _settle_inside()
+	print("真实接边未到达 ", target, " from ", sim.state.level_id, " @ ", sim.state.robot.pos, " ", sim.state.water.hint)
+	return false
+
+
+func _settle_inside() -> bool:
+	var nav := sim.state.water.navigation_map(sim.map)
+	var here := Vector2i(sim.state.robot.pos.floor())
+	var base: Vector2 = sim._first_facility().pos
+	var cells := nav.find_path(here, Vector2i(base.floor()), false)
+	cells.push_front(here)
+	for cell in cells:
+		var point := Vector2(cell) + Vector2.ONE * 0.5
+		var reached := false
+		for step in 100:
+			var slack: Vector2 = point - sim.state.robot.pos
+			if slack.length() < 0.065:
+				_step(Vector2.ZERO)
+				reached = true
+				break
+			_step((slack * 4.0).limit_length())
+		if not reached:
+			return false
+		if sim.map.can_stand(sim.state.robot.pos, sim.state.robot.radius):
+			return true
+	return false
+
+
 func _flow() -> void:
 	await _shop()
 	await _tap(42, 167)
@@ -170,12 +220,10 @@ func _flow() -> void:
 	await _tap(266, 39)
 	_check(not panel.ecology.west and _view().profile == "meadow", "尚未装备浮航时不显示水域交易")
 	await _tap(284, 16)
+	var physical_arrivals := 0
 	for id in range(1, 18):
-		if id > 1:
-			# 闸口已解锁后按正常载入规则回访，未启用调试解锁。
-			game._jump_to_level(id - 1)
-		if sim.state.level_id != id or not _run_region(false):
-			_check(false, "正常解锁和清理 %02d 区" % id)
+		if sim.state.level_id != id or not _run_region(false, true):
+			_check(false, "真实清理 %02d 区" % id)
 			return
 		if id == 1:
 			await _equipment()
@@ -184,7 +232,16 @@ func _flow() -> void:
 		elif GROUPS.has(id):
 			if not await _habitat(id):
 				return
-	_check(sim.unlocked_level >= 18, "沿正式规则从首区抵达海岸，全程不注资、不替换世界数据")
+		if id < 17:
+			var baseline := sim.snapshot()
+			var jump := sim.submit({"type": &"fast_travel", "payload": {"id": id + 1}})
+			if jump.code != &"level_locked" or sim.snapshot() != baseline or not _drive_to_panel(id + 1):
+				_check(false, "清理不授予快移，必须实际越界到 %02d 区" % (id + 1))
+				return
+			physical_arrivals += 1
+	_check(physical_arrivals == 16 and sim.state.level_id == 17 and sim.state.visited.size() == 17,
+		"沿正式规则从首区抵达海岸，全程不注资、不替换世界数据")
 	var loaded := Simulation.new()
-	_check(SaveManager.load_into(loaded) and loaded.state.ecology.snapshot() == sim.state.ecology.snapshot(),
-		"重开保留跨区域种群和各地已花费的苗种")
+	_check(SaveManager.save(sim) and SaveManager.load_into(loaded) and loaded.state.level_id == 17
+		and loaded.state.visited == sim.state.visited and loaded.state.ecology.snapshot() == sim.state.ecology.snapshot(),
+		"重开保留真实到访、跨区域种群和各地已花费的苗种")

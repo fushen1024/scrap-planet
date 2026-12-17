@@ -6,6 +6,7 @@ const SEED := 38157
 const EXPECTED := 39
 const KIT := "factory_kit/0"
 const Sites := preload("res://core/refinery_sites.gd")
+const HistoryFixture := preload("res://tests/test_planet_integration.gd")
 var passed := 0
 var failed := 0
 
@@ -22,7 +23,6 @@ func _check(label: String, ok: bool) -> bool:
 func _fresh() -> Simulation:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
-	sim.unlocked_level = 2
 	return sim
 
 
@@ -236,8 +236,9 @@ func _fuel() -> void:
 
 func _remote() -> void:
 	var sim := _fresh()
+	var can_revisit := HistoryFixture.legacy_fixture_access(sim, 2)
 	var first := sim.state
-	if not _check("跨区前已有首区台在制需求", _build(sim)
+	if not _check("跨区前已有首区台在制需求", can_revisit and _build(sim)
 			and sim.load_level(ConfigLoader.load_level_config(1, SEED)).ok):
 		return
 	var current := sim.state

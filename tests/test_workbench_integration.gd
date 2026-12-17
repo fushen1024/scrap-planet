@@ -2,6 +2,8 @@ extends SceneTree
 
 ## 用内存套件夹具覆盖报价、迁场、跨区和跨档；实际预留和分数进度来自模拟调度。
 const EXPECTED := 34
+const PowerFixture := preload("res://tests/test_power_integration.gd")
+const LegacyFixture := preload("res://tests/test_planet_integration.gd")
 const KIT := "factory_kit/2"
 const SPARE := "factory_kit/3"
 const MOVED := Vector2(10.5, 32.5)
@@ -24,7 +26,6 @@ func _new() -> void:
 	sim = Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0))
 	sim.state.robot.pos = sim.state.facilities.values()[0].pos + Vector2.DOWN
-	sim.unlocked_level = 2
 	sim.state.add_materials({"metal": 40, "plastic": 24, "organic": 8})
 	sim.state.industry.discovered = {"alloy_blank": true, "precision_rotor": true, "factory_kit": true}
 	sim.state.industry.products = {KIT: 2, SPARE: 1}
@@ -56,10 +57,11 @@ func _json(raw: Dictionary) -> Dictionary:
 
 func _session() -> void:
 	_new()
+	var travel_ready := LegacyFixture.legacy_fixture_access(sim, 2)
 	var before := sim.snapshot()
 	var q := _quote()
 	var view := sim.query({"kind": "industry"})
-	if not _check("真实西岸工坊与专用报价同源，初始一级，预览不改变存档", not q.is_empty()
+	if not _check("真实西岸工坊与专用报价同源，初始一级，预览不改变存档", travel_ready and not q.is_empty()
 			and view.get("bench_quotes", {}).get(KIT) == q and view.get("bench_level") == 1
 			and view.get("bench_ticks") == 90 and view.get("next_bench_ticks") == 90
 			and sim.query().get("bench_here") == true and sim.query().get("bench_level") == 1 and sim.snapshot() == before):
@@ -85,10 +87,10 @@ func _session() -> void:
 	var move := sim.query({"kind": "relocation", "target": "facility", "position": MOVED})
 	_check("普通处理场迁址后旧报价作废", _cmd("move_facility", move).ok and _deny(q) and not _quote().is_empty())
 	q = _quote()
-	if not _check("同一座工作台仅在首区允许升级", sim.load_level(ConfigLoader.load_level_config(1)).ok
+	if not _check("同一座工作台仅在首区允许升级", PowerFixture.same_tick_travel(sim, 2)
 			and not sim.query().bench_here and sim.query().bench_level == 1 and _quote().is_empty() and _deny(q)):
 		return
-	_check("回到原址也不复活过期报价", sim.load_level(ConfigLoader.load_level_config(0)).ok
+	_check("回到原址也不复活过期报价", PowerFixture.same_tick_travel(sim, 1)
 		and sim.state.facilities.values()[0].pos == MOVED and _deny(q))
 	q = _quote()
 	var previous := sim.snapshot()
@@ -103,7 +105,7 @@ func _session() -> void:
 		and saved.materials == previous.materials and saved.industry.coins == previous.industry.coins
 		and saved.merchants == previous.merchants and saved.trade == previous.trade
 		and saved.power == previous.power and saved.ecology == previous.ecology)
-	if not _check("切到邻区，全局工业产线享受二级时长", sim.load_level(ConfigLoader.load_level_config(1)).ok
+	if not _check("切到邻区，全局工业产线享受二级时长", PowerFixture.same_tick_travel(sim, 2)
 			and not sim.query().bench_here and sim.query().bench_level == 2 and sim.query({"kind": "industry"}).bench_ticks == 75):
 		return
 	var preview := sim.query({"kind": "neighbor", "id": 1})
@@ -112,10 +114,13 @@ func _session() -> void:
 			and preview.simulation.state.industry.products.is_empty()):
 		preview.simulation.setup(ConfigLoader.load_level_config(0))
 	var away := sim.snapshot()
+	var saved_away := SaveManager.is_test_directory() and SaveManager.save(sim)
+	var reopened := SaveManager.start_slot(1, "continue") if saved_away else {}
+	var home: Simulation = reopened.get("simulation")
 	_check("预览与主档隔离，跨区落盘可恢复", away.industry.bench_level == 2 and not away.regions["1"].has("industry")
-		and SaveManager.is_test_directory() and SaveManager.save(sim) and SaveManager.load_into(clone)
-		and clone.snapshot() == away and clone.load_level(ConfigLoader.load_level_config(0)).ok
-		and clone.query().bench_level == 2 and clone.state.facilities.values()[0].pos == MOVED)
+		and home != null and not SaveManager.recovered and SaveManager.owns_active_session(home)
+		and home.snapshot() == away and PowerFixture.same_tick_travel(home, 1)
+		and home.query().bench_level == 2 and home.state.facilities.values()[0].pos == MOVED)
 	var wrong := away.duplicate(true)
 	wrong.regions.erase("1")
 	_check("非首区持有二级台必须存在有效的首区记录", _bad(wrong))
@@ -136,13 +141,7 @@ func _legacy() -> void:
 	var ok := true
 	var guard := true
 	for version in range(3, 18):
-		var raw := fresh.duplicate(true)
-		raw.schema_version = version
-		raw.industry.erase("bench_level")
-		if version < 17:
-			raw.erase("trade")
-		if version < 16:
-			raw.erase("ecology")
+		var raw := PowerFixture.early_power_frame(fresh, version)
 		if version < 15:
 			raw.erase("power")
 		if version < 14:
@@ -163,7 +162,10 @@ func _legacy() -> void:
 			for field in ["regions", "generator_version", "unlocked_level", "gate_inside", "base_capacity", "buff_timer"]:
 				raw.erase(field)
 		var loaded := Simulation.new()
-		ok = ok and loaded.restore(_json(raw)).ok and loaded.snapshot().industry.bench_level == 1
+		var migrated: bool = loaded.restore(_json(raw)).ok and loaded.snapshot().industry.bench_level == 1
+		if not migrated:
+			print("真实历史形状迁移失败：v", version)
+		ok = ok and migrated
 		var forged := raw.duplicate(true)
 		forged.industry = fresh.industry.duplicate(true)
 		forged.industry.bench_level = 2
@@ -194,10 +196,7 @@ func _powered() -> void:
 		return
 	sim.state.facilities.values()[0].input = {"crushed_can": 1}
 	sim.advance_to(1)
-	var old := sim.snapshot()
-	old.schema_version = 17
-	old.erase("journal")
-	old.industry.erase("bench_level")
+	var old := PowerFixture.early_power_frame(sim.snapshot(), 17)
 	if not _check("v17 在制任务携半步进度迁入", sim.restore(_json(old)).ok
 			and sim.snapshot().production.job.get("work_credit") == 500000 and sim.query().get("bench_level") == 1):
 		return

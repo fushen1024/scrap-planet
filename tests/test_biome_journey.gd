@@ -40,11 +40,50 @@ func _clear_land() -> bool:
 
 func _next_land(target: int, direction: Vector2) -> bool:
 	await _shut()
-	if not _walk(game.sim.gate_position(), true) or not game._hud.is_region_open() or game.sim.unlocked_level != target:
-		print("开闸失败 ", target, " ", game.sim.state.robot.pos, " ", game.sim.gate_position())
+	var hud := game._hud
+	_touch(Vector2(hud.size.x - 26, 62))
+	await _draw_frame()
+	if not hud.is_region_open():
 		return false
-	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	return _follow([game.sim.gate_position()]) and _cross(target, direction) and game.sim.state.level_id == target
+	if not await AtlasDriver.place(hud, target):
+		return false
+	var route := hud.route_action_rect(0)
+	if not route.has_area():
+		return false
+	_touch(route.get_center())
+	if hud.is_region_open():
+		return false
+	for leg in 4:
+		var from_id := game.sim.state.level_id
+		var path := game._world_view.navigation.duplicate()
+		if path.is_empty():
+			return false
+		for point: Vector2 in path:
+			for tick in 100:
+				if game.sim.state.level_id != from_id:
+					break
+				var diff := point - Vector2(game.sim.state.robot.pos)
+				if diff.length() < 0.075:
+					break
+				if tick == 99:
+					return false
+				_step((diff * 4.0).limit_length())
+				if game.sim.state.level_id == target and game.sim.query({"kind": &"visited"}).has(target):
+					_step(Vector2.ZERO)
+					return true
+			if game.sim.state.level_id != from_id:
+				break
+		if game.sim.state.level_id == from_id:
+			if game._geo != null:
+				return false
+			# 旧地形箭头到实际岸边格，继续沿原方向驾驶越过最后半格。
+			for tick in 30:
+				_step(direction)
+				if game.sim.state.level_id == target and game.sim.query({"kind": &"visited"}).has(target):
+					_step(Vector2.ZERO)
+					return true
+			return false
+	return false
 
 
 func _water_menu() -> void:
@@ -92,13 +131,21 @@ func _clear_sea() -> bool:
 		var outbound: Array = route.path.duplicate()
 		outbound.reverse()
 		outbound.append(point)
-		if not _follow(outbound) or not wet.taken.has(id):
+		if not _follow(outbound):
 			return false
-		if wet.form(w.robot.pos) == W.DEEP:
+		if wet.find_layer(id) == W.DEEP:
+			await _draw_frame()
+			_touch(game._hud.layer_rect().get_center())
+			if wet.form(w.robot.pos) != W.DEEP or not _sim_time(1):
+				return false
 			if not deep:
 				await _photo("dive")
 			deep += 1
-		if not _follow(route.path):
+			await _draw_frame()
+			_touch(game._hud.layer_rect().get_center())
+			if wet.form(w.robot.pos) != W.SURFACE:
+				return false
+		if not wet.taken.has(id) or not _follow(route.path):
 			return false
 		for cargo in 4:
 			if w.cargo.is_empty():
@@ -282,14 +329,32 @@ func _dry_story() -> bool:
 			and game.sim.snapshot().ecology.plots.has("west_water") and _view(true).is_empty()):
 		return false
 	var record := game.sim.snapshot()
+	# 38157 新实走路线只处理原生件：西水后 18/41/36，二区 41/25/35、三区 56/31/46、
+	# 四区 101/33/44，再售 25 金。旧路线的固定结余不能用于本趟，仍逐项检查精确结果。
 	if not _check("西水在离区期间真实繁殖至上限，未凭空发放其他资源或种群", record.ecology.plots.size() == 2
 			and record.ecology.plots.west_water.tick == record.tick and record.ecology.plots.west_water.populations == {
 			"coastal_kelp": 12, "floating_leaf": 8, "reef_fish": 6} and game.sim.state.industry.coins == 0
-			and game.sim.state.materials == {"metal": 209, "plastic": 136, "organic": 161}):
+			and record.field_taken.is_empty() and game.sim.state.materials == {"metal": 191, "plastic": 130, "organic": 161}):
 		return false
 	print("BIOME DRY t=", record.tick, " cash=", cash, " ", record.ecology)
 	return true
 
+
+## v3 的固定水货/材料账是旧路线的合同。v4 会沿合法岸带吸取额外旱地原生件；
+## 旱地件必须去陆地处理，不把它算进水域站的历史 23 件证据。
+func _open_historical_seed() -> bool:
+	var result := SaveManager.start_slot(2, "new", SITE_SEED, ConfigLoader.GLOBAL_GENERATOR_VERSION,
+		ConfigLoader.DEFAULT_WORLD_SIZE)
+	if not result.get("ok", false):
+		return false
+	game._slots.open(false)
+	_tap(game._slots.slot_rect(2))
+	var w := game.sim.state
+	if game._slots.visible or SaveManager.active_slot != 2 or w.world_seed != SITE_SEED \
+			or w.generator_version != ConfigLoader.GLOBAL_GENERATOR_VERSION or w.industry.coins != 0 \
+			or not w.materials.is_empty() or not w.industry.products.is_empty():
+		return false
+	return await _gather()
 
 func _renewable_story() -> void:
 	_tap(game._slots.slot_rect(1))
@@ -297,13 +362,13 @@ func _renewable_story() -> void:
 	if not await _switch_menu():
 		return
 	source_digest = FileAccess.get_sha256(source_slot)
-	if not _check("默认档另存，二号 38157 号种子从零采集", not source_digest.is_empty()
-			and await _pick_slot(2, SITE_SEED) and await _clear_land() and game.sim.state.initial_waste_count == 36):
+	if not _check("默认档另存，二号 38157 v3 历史世界从零采集", not source_digest.is_empty()
+			and await _open_historical_seed() and await _clear_land() and game.sim.state.initial_waste_count == 36):
 		return
 	if not await _gear() or not await _sea_story():
 		return
 	for id in [2, 3, 4]:
-		if not _check("由实闸沿道路进入 %d 区，未直接加载" % id, await _next_land(id, Vector2.UP if id == 4 else Vector2.RIGHT)
+		if not _check("沿地图引路实际驾驶进入 %d 区，未直接加载" % id, await _next_land(id, Vector2.UP if id == 4 else Vector2.RIGHT)
 				and _view(true).is_empty()):
 			return
 		if not _check("第 %d 区原废、货舱与处理场实际清空" % id, await _clear_land()):
@@ -315,6 +380,6 @@ func _renewable_story() -> void:
 	if not await _dry_story():
 		return
 	_finished = _check("切换新种子，旧档物种、物料与装备不串档", await _switch_menu()
-			and FileAccess.get_sha256(source_slot) == source_digest and await _pick_slot(3, OTHER_SEED)
+			and FileAccess.get_sha256(source_slot) == source_digest and await _pick_slot(3, OTHER_SEED, ConfigLoader.CONTINUITY_GENERATOR_VERSION)
 			and _eco().world_seed == OTHER_SEED and _counts() == [0, 0, 0] and _eco().stock.is_empty()
 			and _numbers(_view(true), "quantity") == [0, 0, 0] and game.sim.state.water.equipment == W.LAND)

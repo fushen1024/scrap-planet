@@ -4,6 +4,7 @@ extends SceneTree
 const W := WorldState.Water
 const BERTH := Vector2(0.5, 26.5)
 const SEED := 38157
+const Near := preload("res://tests/test_planet_integration.gd")
 const EXPECTED := 34
 const Report := preload("res://systems/progress/offline_report.gd")
 const Policy := preload("res://systems/progress/offline_policy.gd")
@@ -83,7 +84,9 @@ func _geometry() -> void:
 func _fixture() -> Simulation:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
-	sim.unlocked_level = 2
+	# 隔离历史通行证可兼顾本例的精确航时，二区仍不是提前到访。
+	if not Near.legacy_fixture_access(sim, 2):
+		return null
 	var w := sim.state
 	w.add_materials(W.FLOAT)
 	w.robot.pos = W.SHORE

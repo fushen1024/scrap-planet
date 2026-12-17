@@ -64,11 +64,17 @@ func _slots() -> void:
 	before = _digest()
 	_check("同代并发保存不能抹去里程碑", not SaveManager.save(stale) and _digest() == before)
 	var current := sim
-	sim = stale
+	# A load_into shadow is intentionally read-only for steering. Replay real actions on an independent
+	# valid simulation of the pre-award snapshot, then test the persistent-history guard itself.
+	var older_backup := FileAccess.get_sha256(SaveManager.path(SaveManager.BACKUP))
+	sim = Simulation.new()
+	var replayed: bool = sim.restore(stale.snapshot()).ok
 	sim.advance_to(7)
-	_check("重新游玩同一地区的另一个首次时间不可覆盖", _run_region(false, true)
+	_check("重新游玩同一地区的另一个首次时间不可覆盖", replayed and _run_region(false, true)
 		and _journal().entries.waste_collected.tick != earned.waste_collected.tick
-		and not SaveManager.save(sim) and _digest() == before)
+		and Simulation.new().restore(sim.snapshot()).ok
+		and not SaveManager.save(sim) and _digest() == before
+		and FileAccess.get_sha256(SaveManager.path(SaveManager.BACKUP)) == older_backup)
 	sim = current
 	SaveManager._checked.clear()
 	_check("清空缓存后可继续存原历史并修改指引", _guide(true) and SaveManager.save(sim)
@@ -100,6 +106,10 @@ func _legacy(version: int) -> void:
 	var raw := sim.snapshot()
 	raw.erase("journal")
 	raw.schema_version = version
+	raw.unlocked_level = 1
+	raw.erase("visited")
+	raw.erase("waypoints")
+	raw.water.erase("diving")
 	raw.last_wall_time = START
 	raw.saved_at = START
 	if version < 21:
@@ -115,5 +125,8 @@ func _legacy(version: int) -> void:
 	sim = loaded.simulation
 	_check("v%d 不倒填历史、不默认打开引导" % version, not _journal().get("guide_enabled", true)
 		and _journal().get("entries", {"invalid": true}).is_empty())
+	var original := _digest()
 	_check("v%d 主动开启后重读仍生效" % version, _guide(true) and SaveManager.save(sim)
-		and SaveManager.start_slot(1, "continue").simulation.query({"kind": "journal"}).guide_enabled)
+		and SaveManager.start_slot(1, "continue").simulation.query({"kind": "journal"}).guide_enabled
+		and FileAccess.get_sha256(SaveManager.path(SaveManager.BACKUP)) == original
+		and FileAccess.get_sha256(SaveManager.path("pre_migration/" + original + ".json")) == original)

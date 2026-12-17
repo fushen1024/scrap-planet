@@ -98,7 +98,7 @@ func _prepare() -> bool:
 	if not game._hud.is_region_open():
 		_touch(Vector2(game._hud.size.x - 26, 62))
 		await _draw_frame()
-	_touch(game._hud.planet_rect().get_center())
+	await AtlasDriver.action(game._hud, &"planet")
 	await _draw_frame()
 	await _panel(53, 167)
 	await _panel(254, 135)
@@ -134,7 +134,7 @@ func _prepare() -> bool:
 	return true
 
 
-func _sea_income() -> bool:
+func _sea_income(_founders_tick: int) -> bool:
 	if not await _prepare():
 		return false
 	if not _check("从岸边拖动摇杆到西水浅滩，制程仍停机；只收一份真实海藻",
@@ -190,7 +190,7 @@ func _excursion() -> bool:
 	await _photo("remote")
 	await _shut()
 	if not _check("原路返首区，未开启与当前/下炉两项均保持原值",
-			_cross(1, Vector2.LEFT) and game.sim.state.level_id == 1 and not _power().installed.enabled
+			await _next_land(1, Vector2.LEFT) and game.sim.state.level_id == 1 and not _power().installed.enabled
 			and _paid(KELP, 299, "organic", 34, 0) and _runway() == 80 and await _controls()):
 		return false
 	await _photo("return")
@@ -243,7 +243,7 @@ func _use_fuel() -> bool:
 			print("BIOMASS DIFF ", key, " ", expected[key], " ", current[key])
 			return false
 	if not _check("线上同刻整份供电、制造、库存、生态与手册一致，离线不移动或解新区域",
-			_runway() == 50 and current.robot == before.robot and game.sim.unlocked_level == 2):
+			_runway() == 50 and current.robot == before.robot and current.visited == before.visited and current.waypoints == before.waypoints):
 		return false
 	await _draw_frame()
 	await _photo("results")

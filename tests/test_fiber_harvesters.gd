@@ -52,6 +52,16 @@ func _view() -> Dictionary:
 func _new() -> void:
 	sim = Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, 38157))
+	# Formerly assigned live unlocked_level; preserve the old test's access only through its saved protocol.
+	var old := sim.snapshot()
+	old.schema_version = 41
+	old.unlocked_level = 20
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	if not sim.restore(old).ok:
+		_check("历史跨岸权限可读，不假造到访",false)
+		return
 	sim.state.industry.coins = 5000
 	sim.state.industry.discovered["precision_rotor"] = true
 	for grade in 5:
@@ -163,7 +173,6 @@ func _cycles() -> void:
 
 
 func _visit(level_id: int) -> bool:
-	sim.unlocked_level = 20
 	return sim.load_level(ConfigLoader.load_level_config(level_id - 1, sim.state.world_seed)).ok
 
 

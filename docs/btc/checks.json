@@ -1,0 +1,1951 @@
+{
+  "stage": "BTb2",
+  "parent_commit": "36a3b0a08648344da53473d73d516bcefbe5cace",
+  "platform": "Windows Godot 4.7.2 and Python",
+  "total": 241,
+  "passed": 241,
+  "checks": 7611,
+  "completion_markers": 5,
+  "frozen_manifest_sha256": "6e76cdf551b6f62ad124a2bc974a5f02ed1213644f6b545195682a9e7affadca",
+  "engine_sha256": "ab1824f85bfd8e0e4128182c000c4003a3e042245b2967848d089b2a04b22424",
+  "transaction_sha256": "2d8bfe51f2a700c3500c86c3d0282945a1e47d39689a740ea07e724d4b804d73",
+  "candidate_sha256": "ec58013374418f320ec47df3dae7d39d9bf2a648ec09c956364d2792c5c88615",
+  "python_tests": 129,
+  "python_log_sha256": "0de17a023dd7be766ab2994ac0ca3be793e073365f9d0ccc2ca3be088cf6dc27",
+  "evidence_sha256": {
+    "oracle": "df115680588ab546ae91b93cb8ed52ad81633a1e6e21eb3e44f35df1a467c3d8",
+    "gpu": "7bc3e62c831fc770f9c03dc79bc3296bcb69b0790fceab6a526423269d84d938",
+    "compatibility": "961129c0d17c312396f926471e39c91a09f0416408b5b75d9c090628d7489bbe",
+    "performance": "23b5cab889d8f1ea761ec95604c457e93be3c938ad6982e6b3198661d5a89a52"
+  },
+  "tests": [
+    {
+      "checks": 105,
+      "code": 0,
+      "log_sha256": "0844f77e01114306c5565734afd9b0f6615907ff90ab7b18b818f8e152aeb7db",
+      "name": "test_core",
+      "ok": true,
+      "seconds": 3.401
+    },
+    {
+      "checks": 49,
+      "code": 0,
+      "log_sha256": "5bdf363351a5add3402098d23231a9c8fa4b178b3e28837ec722a645c7adaeaf",
+      "name": "test_persistence",
+      "ok": true,
+      "seconds": 2.111
+    },
+    {
+      "checks": 8,
+      "code": 0,
+      "log_sha256": "179d836d8bd593bbdbb61aa5df12166753a1265ee3e3f2c522ad3cd145cbe82f",
+      "name": "test_generator",
+      "ok": true,
+      "seconds": 0.998
+    },
+    {
+      "checks": 26,
+      "code": 0,
+      "log_sha256": "2d670b42195aa5a057a93e2ba763695c11942878c528bfa2a0d687b87f25b91e",
+      "name": "test_scene",
+      "ok": true,
+      "seconds": 2.111
+    },
+    {
+      "checks": 18,
+      "code": 0,
+      "log_sha256": "833afa33ba1d8558bff0a0bce357863ff0953ab9a33dd6ae917cf69d94fe0975",
+      "name": "test_android",
+      "ok": true,
+      "seconds": 2.06
+    },
+    {
+      "checks": 46,
+      "code": 0,
+      "log_sha256": "1767f7ba64d1cdbed39b8220014bc95cf2b51fb9d6395212bad2a944c173011c",
+      "name": "test_industry",
+      "ok": true,
+      "seconds": 2.634
+    },
+    {
+      "checks": 62,
+      "code": 0,
+      "log_sha256": "be9b66cc43aa797eb73b62fc0d819db0f2375d89d5f24ef0c98dca17733917fb",
+      "name": "test_automation",
+      "ok": true,
+      "seconds": 2.355
+    },
+    {
+      "checks": 16,
+      "code": 0,
+      "log_sha256": "cdfb4982bc9bc95c4aae54c045543cf4076acfd8d8d03e31f2e8894f86aa7fda",
+      "name": "test_automation_ui",
+      "ok": true,
+      "seconds": 2.247
+    },
+    {
+      "checks": 43,
+      "code": 0,
+      "log_sha256": "942dec9b7f9e1aad29f26e9f5119b379bdfef08ddfe2dfa9c5b050c72a23a554",
+      "name": "test_waterways",
+      "ok": true,
+      "seconds": 4.098
+    },
+    {
+      "checks": 91,
+      "code": 0,
+      "log_sha256": "1f0a0f1d2c376e61807b0fa8fe1527503e120afeb266db555905c0da9d34e21d",
+      "name": "test_roads",
+      "ok": true,
+      "seconds": 6.225
+    },
+    {
+      "checks": 40,
+      "code": 0,
+      "log_sha256": "32a1e519f1e1bcb26f32b5f70cab15b3f077b0457c0d49cc2c89ee9d34e6fba2",
+      "name": "test_slots",
+      "ok": true,
+      "seconds": 3.726
+    },
+    {
+      "checks": 86,
+      "code": 0,
+      "log_sha256": "e81e911ac260ebe26f67fc1e53d190ff8b3eee0e6cc2a67c90f18d8755fa18bb",
+      "name": "test_terrain",
+      "ok": true,
+      "seconds": 2.895
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "81552d3681d478867a5b432391c00c6107f7df6fc105b82897e14f887bec4810",
+      "name": "test_sweep_finish",
+      "ok": true,
+      "seconds": 16.959
+    },
+    {
+      "checks": 18,
+      "code": 0,
+      "log_sha256": "a673c0e493034d249a2ca46cb928ce4357d0f4d5f3987ddccd4fa29ff8fdbf55",
+      "name": "test_frontier_ui",
+      "ok": true,
+      "seconds": 2.709
+    },
+    {
+      "checks": 42,
+      "code": 0,
+      "log_sha256": "936581c8262e12967abcd8aba2d4a734bc0fcee0608930d2649879015edb921f",
+      "name": "test_station",
+      "ok": true,
+      "seconds": 3.446
+    },
+    {
+      "checks": 49,
+      "code": 0,
+      "log_sha256": "2b820141167af610bdfc4f27665f5e4f9414630d581493e5c4650af3db1b9791",
+      "name": "test_freight",
+      "ok": true,
+      "seconds": 1.317
+    },
+    {
+      "checks": 23,
+      "code": 0,
+      "log_sha256": "8f8c11f35ab941fe5f33d637027019aec4404e8a4ce608e5f034dda371e1317c",
+      "name": "test_dispatch_ui",
+      "ok": true,
+      "seconds": 1.414
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "d8d9b40415679509a2296f9d366c77bbb856312496368410efc4a6477a54ff6f",
+      "name": "test_dispatch_live",
+      "ok": true,
+      "seconds": 2.991
+    },
+    {
+      "checks": 160,
+      "code": 0,
+      "log_sha256": "e37abd33dff7d3137ce7e811c59eace8ddc727906c593cf4319898cf6630b905",
+      "name": "test_fleet_replay",
+      "ok": true,
+      "seconds": 17.987
+    },
+    {
+      "checks": 11,
+      "code": 0,
+      "log_sha256": "46d58cc2d8d8ef5d025eeb19731de7428fbb28bb414eeb7e9f38b97e22d8d0bb",
+      "name": "test_seeded_world",
+      "ok": true,
+      "seconds": 4.281
+    },
+    {
+      "checks": 37,
+      "code": 0,
+      "log_sha256": "3d200475bb6a98070cdabe6159bf5c3429d81a32bd6d4021e8f80734be178dbc",
+      "name": "test_seed_persistence",
+      "ok": true,
+      "seconds": 2.705
+    },
+    {
+      "checks": 20,
+      "code": 0,
+      "log_sha256": "fdf88269a39c2d46fa4c8f74cfc491ace6ee3abc5a1de0b4c9c3764cda27144a",
+      "name": "test_seed_ui",
+      "ok": true,
+      "seconds": 2.339
+    },
+    {
+      "checks": 15,
+      "code": 0,
+      "log_sha256": "82c9bb61a60b503421a317ba7bf18eef66d0abdf1e11d3ae49a1f26307fe94e2",
+      "name": "test_world_integration",
+      "ok": true,
+      "seconds": 2.155
+    },
+    {
+      "checks": 11,
+      "code": 0,
+      "log_sha256": "5e4075e21f5900ed4987a0724574718b63206101b616f9e8d7c391edbed1cee6",
+      "name": "test_render_chunks",
+      "ok": true,
+      "seconds": 1.318
+    },
+    {
+      "checks": 10,
+      "code": 0,
+      "log_sha256": "2dbd45794f3d113c458231c0273d49181e139cc2ca7b8b0a29e45009db0c38c0",
+      "name": "test_seed_journey",
+      "ok": true,
+      "seconds": 5.3
+    },
+    {
+      "checks": 35,
+      "code": 0,
+      "log_sha256": "7e15b49c0b0c35bbfc2baa34e4b6580b1ac4cff2e958bfeb873d7200538989ec",
+      "name": "test_depot_relocation",
+      "ok": true,
+      "seconds": 1.134
+    },
+    {
+      "checks": 36,
+      "code": 0,
+      "log_sha256": "723008e1523646fbcffde080e67a9ac10d075bb3d65d63560a84bb245956ab35",
+      "name": "test_base_construction",
+      "ok": true,
+      "seconds": 5.205
+    },
+    {
+      "checks": 36,
+      "code": 0,
+      "log_sha256": "69765fb179f9842402fe09ba299e5369d547597e1e0a6a60113490c182901eeb",
+      "name": "test_move_persistence",
+      "ok": true,
+      "seconds": 2.159
+    },
+    {
+      "checks": 31,
+      "code": 0,
+      "log_sha256": "ead986ad30be37a70420e47b894fbd431edd5458075d2bbe3f93d7f80a9fb8b8",
+      "name": "test_relocation_freight",
+      "ok": true,
+      "seconds": 1.234
+    },
+    {
+      "checks": 29,
+      "code": 0,
+      "log_sha256": "1a40612355729624ee485a6cc7e4cc2e5a30bf3ef7af44379bc4f33b7f54cda8",
+      "name": "test_relocation_ui",
+      "ok": true,
+      "seconds": 2.154
+    },
+    {
+      "checks": 13,
+      "code": 0,
+      "log_sha256": "e20b9b3c650efdf1514356a5ee6e330759638866a01340e1f0e3b71e9f472ef4",
+      "name": "test_relocation_journey",
+      "ok": true,
+      "seconds": 5.135
+    },
+    {
+      "checks": 57,
+      "code": 0,
+      "log_sha256": "64ec92e80ed43949603e77478dfdc91cd4c6bf8a0f4f26ca69d60e0da400b5d0",
+      "name": "test_planet_recovery",
+      "ok": true,
+      "seconds": 2.084
+    },
+    {
+      "checks": 29,
+      "code": 0,
+      "log_sha256": "482702573e60b5f3c78b9fec03166a6de488c24e7991c84e03cf7416e02222ac",
+      "name": "test_offline_policy",
+      "ok": true,
+      "seconds": 0.212
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "94f483b5805ffc505a5a658b65955015fe3869c88c9b7f23f248339f32adb6dd",
+      "name": "test_merchants",
+      "ok": true,
+      "seconds": 1.244
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "1d945d01b497af73b657fb83079de382a99c7557cadd80a04703857c8eadaea9",
+      "name": "test_water_navigation",
+      "ok": true,
+      "seconds": 2.801
+    },
+    {
+      "checks": 49,
+      "code": 0,
+      "log_sha256": "7fb686ec5d5637536edda2c2d1c9070cc6a3f74959d519407ce1a49bc5e71aeb",
+      "name": "test_navigation_clearance",
+      "ok": true,
+      "seconds": 2.731
+    },
+    {
+      "checks": 41,
+      "code": 0,
+      "log_sha256": "d4f012ba99d1189ba94b5c52829d3587eb15f28debe2f817393032b1afe18d7c",
+      "name": "test_multistage",
+      "ok": true,
+      "seconds": 1.137
+    },
+    {
+      "checks": 15,
+      "code": 0,
+      "log_sha256": "d29e6a9921d3ff79c41d347f007cc517f06bd1a50b993246e9c08262d6ce2eff",
+      "name": "test_industrial_ui",
+      "ok": true,
+      "seconds": 2.62
+    },
+    {
+      "checks": 24,
+      "code": 0,
+      "log_sha256": "57a82a21b7c33833c2479c11ac3f85230c5565da4b6f84eb76a0787fc956ee19",
+      "name": "test_industry_journey",
+      "ok": true,
+      "seconds": 5.674
+    },
+    {
+      "checks": 38,
+      "code": 0,
+      "log_sha256": "24799ecd11c9739354bb35e44bcc77eff6163bbf3b43d0fc3e5a20c9e30ddff3",
+      "name": "test_power_grid",
+      "ok": true,
+      "seconds": 1.052
+    },
+    {
+      "checks": 20,
+      "code": 0,
+      "log_sha256": "7914655cd81a70f20e89feb69f65b435c02e3d22d726eb209d5aec9109a4df03",
+      "name": "test_merchant_integration",
+      "ok": true,
+      "seconds": 1.324
+    },
+    {
+      "checks": 23,
+      "code": 0,
+      "log_sha256": "d67bd1480ffe80bd249d9076497a80b15a93b6a12825696ddd0519197482625a",
+      "name": "test_powered_work",
+      "ok": true,
+      "seconds": 11.955
+    },
+    {
+      "checks": 35,
+      "code": 0,
+      "log_sha256": "e1e92d97e9e7af7363d5333568cfa0278c6bb6ab235dc5761d0fd7209371feab",
+      "name": "test_substitutions",
+      "ok": true,
+      "seconds": 1.321
+    },
+    {
+      "checks": 51,
+      "code": 0,
+      "log_sha256": "3940189c292d2a468506ffaa54c9f04212e9261f4ffaf3278aaea33406294c42",
+      "name": "test_meadow_habitat",
+      "ok": true,
+      "seconds": 1.147
+    },
+    {
+      "checks": 20,
+      "code": 0,
+      "log_sha256": "82db2d68e786f09a5c8e6d00551001382cfcc03074c797a5ca425604b17e10d4",
+      "name": "test_merchant_ui",
+      "ok": true,
+      "seconds": 2.81
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "b2f9bbe9bfae2d6e94796089b6b6e5bf0212ab97c39b75bec1418a3eeef0e8ed",
+      "name": "test_merchant_journey",
+      "ok": true,
+      "seconds": 5.58
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "5920871afedbec0e477f19ebacd70097fac1e4830ceb1b8098d5e6ad09abf0c4",
+      "name": "test_powered_consumers",
+      "ok": true,
+      "seconds": 1.043
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "765a9497f35603e0f9d88e86ef6a5aed43654056e8c75e063a387ab1595fb12d",
+      "name": "test_remote_power",
+      "ok": true,
+      "seconds": 1.14
+    },
+    {
+      "checks": 38,
+      "code": 0,
+      "log_sha256": "d71a194342318c05f923e249be5de121a47ae594a036a10ff82cda27ba0ec96a",
+      "name": "test_power_system",
+      "ok": true,
+      "seconds": 1.045
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "8a2139632c1eefb8bfbafc296a463fff443b4ef49d4e736af7129246e122fe00",
+      "name": "test_power_integration",
+      "ok": true,
+      "seconds": 1.321
+    },
+    {
+      "checks": 35,
+      "code": 0,
+      "log_sha256": "ae8a25a73a661f186778f59e7fa5d29589d7f8aed625933d28eaa1a40ce05462",
+      "name": "test_power_journey",
+      "ok": true,
+      "seconds": 6.409
+    },
+    {
+      "checks": 26,
+      "code": 0,
+      "log_sha256": "1624856eb6deb0b93c2d0f2fba7f0b7917a7894d29f7b74d68cf0d849d3cb2c6",
+      "name": "test_power_panel",
+      "ok": true,
+      "seconds": 2.161
+    },
+    {
+      "checks": 47,
+      "code": 0,
+      "log_sha256": "e875dc5f5e0e5e40977a655d0c5a6fc0dd07e9e747da27a693b0e587b9c55b1f",
+      "name": "test_habitat_journey",
+      "ok": true,
+      "seconds": 11.772
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "8cd90b87a485b79c81ecf29396e856d48614778c712415f8f6977ed4b8020b95",
+      "name": "test_ecology_ui",
+      "ok": true,
+      "seconds": 3.171
+    },
+    {
+      "checks": 43,
+      "code": 0,
+      "log_sha256": "104f5a1685a6b0027df81ebfb7d0fcf6e34aec4085aa60930bc4327247cf53d0",
+      "name": "test_ecology_integration",
+      "ok": true,
+      "seconds": 2.429
+    },
+    {
+      "checks": 62,
+      "code": 0,
+      "log_sha256": "154643b49ae2e2fcb59a24add3b83b997cb70d0722555a860c704261f5f86058",
+      "name": "test_ecology",
+      "ok": true,
+      "seconds": 1.246
+    },
+    {
+      "checks": 28,
+      "code": 0,
+      "log_sha256": "fc0965c37f54cc9cc23e88825ed0531bc3e458f33ec44bdcf6ae9be66cade526",
+      "name": "test_renewable_industry",
+      "ok": true,
+      "seconds": 15.854
+    },
+    {
+      "checks": 17,
+      "code": 0,
+      "log_sha256": "2943207b2d811b25aabf4a58418fa0729e45fe8d3634c4aa73678c11f63b830e",
+      "name": "test_habitat_visuals",
+      "ok": true,
+      "seconds": 1.595
+    },
+    {
+      "checks": 10,
+      "code": 0,
+      "log_sha256": "7b4d7162414582cc86af311e76d98da54a85a89e447e7961794b01b8dec98e4e",
+      "name": "test_merchant_economy",
+      "ok": true,
+      "seconds": 2.704
+    },
+    {
+      "checks": 38,
+      "code": 0,
+      "log_sha256": "629c550e92902a5cff4b482fc9aff7e589017792ee39b18f26ae1d7b72ff1e94",
+      "name": "test_trade_journey",
+      "ok": true,
+      "seconds": 6.5
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "b5f72e6d8b664a0fd594d2a521264bce0b934a61b8a0f6b8c8f65e28f419fc9d",
+      "name": "test_auto_sale_panel",
+      "ok": true,
+      "seconds": 2.245
+    },
+    {
+      "checks": 35,
+      "code": 0,
+      "log_sha256": "ddeaa3f2a366f35b541b8f9ef3df37825e0ef8f8f638f9c72dec9e570e44d8e9",
+      "name": "test_trade_integration",
+      "ok": true,
+      "seconds": 1.532
+    },
+    {
+      "checks": 37,
+      "code": 0,
+      "log_sha256": "0036b52248280907e0fa3e182cea918665e5d8c4f57daba37d7372d7f3322f75",
+      "name": "test_trade_contracts",
+      "ok": true,
+      "seconds": 1.137
+    },
+    {
+      "checks": 22,
+      "code": 0,
+      "log_sha256": "f601d8bd033e30e512808a86cf212213c370322b27b0355df266082fab643f3c",
+      "name": "test_merchant_exchange_ui",
+      "ok": true,
+      "seconds": 3.008
+    },
+    {
+      "checks": 29,
+      "code": 0,
+      "log_sha256": "c7046b5f40981109b16683c1b1060488a0b0deefeadd30fcb9e29edc46882ce1",
+      "name": "test_workbench",
+      "ok": true,
+      "seconds": 1.139
+    },
+    {
+      "checks": 27,
+      "code": 0,
+      "log_sha256": "c98a48e42efe59a47b62fe48f816e2bf50537ae43211dfeac9b495c9ac124db1",
+      "name": "test_offline_executor",
+      "ok": true,
+      "seconds": 1.049
+    },
+    {
+      "checks": 25,
+      "code": 0,
+      "log_sha256": "41d5546c5dae49779d6e6ee244280dd24072eff8e0f8025443cdf89cd727d9a9",
+      "name": "test_workbench_journey",
+      "ok": true,
+      "seconds": 5.028
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "3518bce3232c2e6ff5e3caf91b5ab01108f494342098bb888c24f633ca657768",
+      "name": "test_workbench_integration",
+      "ok": true,
+      "seconds": 1.969
+    },
+    {
+      "checks": 15,
+      "code": 0,
+      "log_sha256": "7bf2ef923c0862619dc1234947a428dbce0caa32a821d754ba05b6c77e5e0ffb",
+      "name": "test_workbench_render",
+      "ok": true,
+      "seconds": 1.416
+    },
+    {
+      "checks": 25,
+      "code": 0,
+      "log_sha256": "74a721b29bb7f5c980a55fddcf31a9544d0b2f7e386ce9193b48ab9c9b9418f6",
+      "name": "test_workbench_ui",
+      "ok": true,
+      "seconds": 3.079
+    },
+    {
+      "checks": 28,
+      "code": 0,
+      "log_sha256": "996f8756e173011ef81c9392e98cb823b13ba0278e26e0dfa1da006064bf9903",
+      "name": "test_idle_habitat",
+      "ok": true,
+      "seconds": 1.157
+    },
+    {
+      "checks": 35,
+      "code": 0,
+      "log_sha256": "cde05f554d8ef7fc3abdb9cfcf6d9b2d94b580b3df811d3b4247550611e28d18",
+      "name": "test_offline_journey",
+      "ok": true,
+      "seconds": 12.067
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "11ee6c9c1161d74ff6830773c86b710911c5c7c1fac97a70071e86d17d4a5be6",
+      "name": "test_offline_report",
+      "ok": true,
+      "seconds": 1.322
+    },
+    {
+      "checks": 28,
+      "code": 0,
+      "log_sha256": "cb72cad639c7bd04be1c96ae2fdf9a06ad7a9e9754485bcbc141d571f711dd2c",
+      "name": "test_offline_ui",
+      "ok": true,
+      "seconds": 3.914
+    },
+    {
+      "checks": 61,
+      "code": 0,
+      "log_sha256": "1704a8adc3e3102fa5d0234fa03560f83083fca75a83baede0e76d61f55e15a5",
+      "name": "test_offline_storage",
+      "ok": true,
+      "seconds": 3.744
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "86b036fa6a6f81da49d93f73777efddde9306dc7e84b6dc0042c1195c5fc7950",
+      "name": "test_offline_runtime",
+      "ok": true,
+      "seconds": 2.988
+    },
+    {
+      "checks": 28,
+      "code": 0,
+      "log_sha256": "01b33635d37bbbb80e392940829919053c53db76f946de4656ae5913b31bc78e",
+      "name": "test_biome_habitats",
+      "ok": true,
+      "seconds": 6.686
+    },
+    {
+      "checks": 55,
+      "code": 0,
+      "log_sha256": "d3f938e6b737f1e7f42c34fc7b8b0afe4358793cbb4c89796090e83342b4806a",
+      "name": "test_biome_integration",
+      "ok": true,
+      "seconds": 3.174
+    },
+    {
+      "checks": 31,
+      "code": 0,
+      "log_sha256": "85e985f8c348e3855457321f1f9aae6f36fa4d889f131ae9cb7abf8022547cb5",
+      "name": "test_biome_journey",
+      "ok": true,
+      "seconds": 31.848
+    },
+    {
+      "checks": 50,
+      "code": 0,
+      "log_sha256": "b54306a0ec5c6e079adda42198c4c1a9b2feb2df1453b18097dde3076dc06b1e",
+      "name": "test_biome_ecology",
+      "ok": true,
+      "seconds": 3.444
+    },
+    {
+      "checks": 28,
+      "code": 0,
+      "log_sha256": "978be5b21c21aad1ff01010bb46024379efd861f3b2c278ba70e8f8522710e3d",
+      "name": "test_habitat_panel",
+      "ok": true,
+      "seconds": 17.337
+    },
+    {
+      "checks": 66,
+      "code": 0,
+      "log_sha256": "8a46044d8d63cb418309eb9640ed9c6fd0cd69b583a3ac293ae95a24c80e64d0",
+      "name": "test_biome_visuals",
+      "ok": true,
+      "seconds": 1.688
+    },
+    {
+      "checks": 29,
+      "code": 0,
+      "log_sha256": "c4254a2fc336cb811df2f740fc02bcb3fc928b3b73907b143c31ebf709493a1a",
+      "name": "test_industrial_remediation",
+      "ok": true,
+      "seconds": 1.694
+    },
+    {
+      "checks": 20,
+      "code": 0,
+      "log_sha256": "cae758477d418d4baec5c7dc4ab917c5b5f5ebc08c0ced36a39f71986b028e2b",
+      "name": "test_filter_economy",
+      "ok": true,
+      "seconds": 16.309
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "e8f826647bf35954ec935405ee089a0e1ec09d2ce38aed1b7259e67800b3f6a1",
+      "name": "test_planet_journey",
+      "ok": true,
+      "seconds": 29.812
+    },
+    {
+      "checks": 47,
+      "code": 0,
+      "log_sha256": "6b280b2cead3b12172cb1e79fa95db7a5ae4f762876ab601b4a93d7790e85748",
+      "name": "test_planet_integration",
+      "ok": true,
+      "seconds": 4.924
+    },
+    {
+      "checks": 26,
+      "code": 0,
+      "log_sha256": "2fdf5226fffb5490b4b3d74e5e97bb4fdc7e7d99086fbf77ccbccb38166777ce",
+      "name": "test_planet_tracker",
+      "ok": true,
+      "seconds": 5.295
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "76b5fe68b07a9427fa952d2382366838a69a48e83f6479a3d2fa9affff030065",
+      "name": "test_planet_panel",
+      "ok": true,
+      "seconds": 12.051
+    },
+    {
+      "checks": 39,
+      "code": 0,
+      "log_sha256": "d6f3a6f5c2ccbd3a9e9277861ec8584986a201350ec6493a15d304dae7777935",
+      "name": "test_ending_storage",
+      "ok": true,
+      "seconds": 15.01
+    },
+    {
+      "checks": 8,
+      "code": 0,
+      "log_sha256": "b4613e526a900d59cc3de16ae56c05b58572fa05e29bad855abc2dbe0466df8c",
+      "name": "test_second_seed",
+      "ok": true,
+      "seconds": 16.861
+    },
+    {
+      "checks": 22,
+      "code": 0,
+      "log_sha256": "cbb95dde0cf9db1e4a529cd2f8b0c34b2eddba2f8937e31e06b9ee609fa5aa7b",
+      "name": "test_milestone_rules",
+      "ok": true,
+      "seconds": 1.039
+    },
+    {
+      "checks": 36,
+      "code": 0,
+      "log_sha256": "da30cc953e0a924a684de09b0464c5b7a526a5d1362d8d68f499702f14f2e017",
+      "name": "test_journal_integration",
+      "ok": true,
+      "seconds": 2.707
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "52355dc19ed531096390ca36e5d7406ed463ffef24cf5814b8f1d639a28f3c75",
+      "name": "test_history_journey",
+      "ok": true,
+      "seconds": 7.612
+    },
+    {
+      "checks": 26,
+      "code": 0,
+      "log_sha256": "7628e6349b0c505d049e6eabed1c652dcf654eeb747c6b08db9e6eb159703c9e",
+      "name": "test_milestone_journal",
+      "ok": true,
+      "seconds": 4.556
+    },
+    {
+      "checks": 44,
+      "code": 0,
+      "log_sha256": "1ac130bffa1cf1d1e5082f9fab757ea8a978d93b8069fff05add6408f1ded401",
+      "name": "test_guide_panel",
+      "ok": true,
+      "seconds": 3.453
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "3fc76dff11b2db49fa46519098e00e9c803be01e9adedfd93b561f84e8c0a308",
+      "name": "test_planet_recap",
+      "ok": true,
+      "seconds": 6.778
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "b0a565c9ba566bfd0ee02b64fda0473f7e9c8aeedd7abd0a448f1933285d52a3",
+      "name": "test_journal_storage",
+      "ok": true,
+      "seconds": 2.986
+    },
+    {
+      "checks": 37,
+      "code": 0,
+      "log_sha256": "c40068a8a61e3b7784d651cf0cb2679d9cd537294400665b38d619b586659831",
+      "name": "test_recovery_integration",
+      "ok": true,
+      "seconds": 4.19
+    },
+    {
+      "checks": 14,
+      "code": 0,
+      "log_sha256": "9b6c433116e45d63f64b36f54ac009e4786d71f2d87cdc9c178495fdbbea4544",
+      "name": "test_fiber_outlet",
+      "ok": true,
+      "seconds": 1.137
+    },
+    {
+      "checks": 19,
+      "code": 0,
+      "log_sha256": "d8ee861789f6562147c59f2ba61b00a2f1ec8d47ed77896331de527a5faa603e",
+      "name": "test_recovery_economy",
+      "ok": true,
+      "seconds": 16.582
+    },
+    {
+      "checks": 20,
+      "code": 0,
+      "log_sha256": "cdd7f6f714790b620b1f7376cce72773123bb547f6dde9e376ffe6e49c35669a",
+      "name": "test_recovery_offline",
+      "ok": true,
+      "seconds": 6.311
+    },
+    {
+      "checks": 33,
+      "code": 0,
+      "log_sha256": "09f2895d6df59d960f08687c54be53fa4a8ba795d097b65ea2fd8241d59815a7",
+      "name": "test_resilience_journey",
+      "ok": true,
+      "seconds": 22.681
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "88cdafe0a457e301b9268b9ccf9860269ec9e27447a9a04134ebd2e253bc1c26",
+      "name": "test_recovery_order",
+      "ok": true,
+      "seconds": 6.5
+    },
+    {
+      "checks": 37,
+      "code": 0,
+      "log_sha256": "ace1f077348b65d001af9430bd0cce3dfd4fd47f671b3fd4abc4fe276c2ef9ef",
+      "name": "test_recovery_panel",
+      "ok": true,
+      "seconds": 6.499
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "0d073a36690ed43be3cdeb18b1fd56d86db3cfa5822a62d45f69063701d51ccd",
+      "name": "test_harvester_license",
+      "ok": true,
+      "seconds": 1.873
+    },
+    {
+      "checks": 42,
+      "code": 0,
+      "log_sha256": "d4532dd4cbf7f0591f2c266c9c05c8c5e171605f56381c9a0c59682eeac96d18",
+      "name": "test_harvester_integration",
+      "ok": true,
+      "seconds": 2.059
+    },
+    {
+      "checks": 43,
+      "code": 0,
+      "log_sha256": "4b8ad089ee333a75017236bdae95e435e8f4e3296363e0b5a051c04fe42a6ab6",
+      "name": "test_harvester_journey",
+      "ok": true,
+      "seconds": 12.512
+    },
+    {
+      "checks": 33,
+      "code": 0,
+      "log_sha256": "2f52ee332691c067674c2d3c7143d69a457c6a9747dfb606fe567706816cc41f",
+      "name": "test_harvester_ui",
+      "ok": true,
+      "seconds": 4.555
+    },
+    {
+      "checks": 23,
+      "code": 0,
+      "log_sha256": "21e7ddaf591094df20ec7879d254940a6b29ae5fe88e7e3b43a43e662ee3b6c1",
+      "name": "test_harvester_power",
+      "ok": true,
+      "seconds": 1.695
+    },
+    {
+      "checks": 51,
+      "code": 0,
+      "log_sha256": "e59f0ba16b65972d4167c53b0ded77842766d7f74418bf7460f85e85513a6eae",
+      "name": "test_fiber_harvesters",
+      "ok": true,
+      "seconds": 2.801
+    },
+    {
+      "checks": 56,
+      "code": 0,
+      "log_sha256": "19e51e27aa3b67e3ced1503710e45001fbfcf527c1739933d719c5f9cb406290",
+      "name": "test_refinery_integration",
+      "ok": true,
+      "seconds": 2.249
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "9897b8afddd2323658cfbe7dd369b8e4aeba5bde16dd6da3005eb6a8d7d8e928",
+      "name": "test_refinery_power",
+      "ok": true,
+      "seconds": 1.784
+    },
+    {
+      "checks": 46,
+      "code": 0,
+      "log_sha256": "03c04accb5c202dbc26cbd32f7e65e208884b4190d0ca26a7b1bc00d86c33552",
+      "name": "test_refinery_journey",
+      "ok": true,
+      "seconds": 17.142
+    },
+    {
+      "checks": 35,
+      "code": 0,
+      "log_sha256": "5a5fd3eb7d64117ea7956d6480f068303914393e7f9f79c5ef92506cfd8462a1",
+      "name": "test_refinery_sites",
+      "ok": true,
+      "seconds": 3.081
+    },
+    {
+      "checks": 41,
+      "code": 0,
+      "log_sha256": "8e35eb8fd19bfd587855c6d00fbb1bf7e33f7350102d61ee520fc7982128fc89",
+      "name": "test_refinery_ui",
+      "ok": true,
+      "seconds": 4.652
+    },
+    {
+      "checks": 28,
+      "code": 0,
+      "log_sha256": "3066e4c61d10d8f3052f35a8fb623913b7b64efb2ff730578e5f1210ba30966a",
+      "name": "test_renewable_refineries",
+      "ok": true,
+      "seconds": 1.504
+    },
+    {
+      "checks": 24,
+      "code": 0,
+      "log_sha256": "3dd55dc1b217475d001d26ed1aed8e2dd1470cdbc315bf22b739340fe39ad4cd",
+      "name": "test_preview_safe_area",
+      "ok": true,
+      "seconds": 2.712
+    },
+    {
+      "checks": 10,
+      "code": 0,
+      "log_sha256": "8a9a891ed1f68fd3bf369266228c23a5d73bb03fd7eb1a49cb43845da9a61d74",
+      "name": "test_kelp_dispatch",
+      "ok": true,
+      "seconds": 1.045
+    },
+    {
+      "checks": 18,
+      "code": 0,
+      "log_sha256": "f2b8efcd0c55654fcdd63b583ff7158d3cb2ec7742e7d10706d2706a626244cf",
+      "name": "test_kelp_blueprint",
+      "ok": true,
+      "seconds": 1.32
+    },
+    {
+      "checks": 28,
+      "code": 0,
+      "log_sha256": "a26de811e4034a4989ea0c8f4cc695f1195115e7853f087ac598a27108b15dfa",
+      "name": "test_kelp_farm_ui",
+      "ok": true,
+      "seconds": 2.715
+    },
+    {
+      "checks": 51,
+      "code": 0,
+      "log_sha256": "b343882528a36a12d86c60ac8632fa6e8020f9f2aaf807af53b508cf4a9bbd5b",
+      "name": "test_kelp_sale",
+      "ok": true,
+      "seconds": 2.352
+    },
+    {
+      "checks": 27,
+      "code": 0,
+      "log_sha256": "918e89d82acd3c2669542334ae2409cbb5e1beaaecc3f239a837841a1aa2ff1c",
+      "name": "test_kelp_sale_ui",
+      "ok": true,
+      "seconds": 2.528
+    },
+    {
+      "checks": 48,
+      "code": 0,
+      "log_sha256": "38fbe01919c532f3312917bd907998b596762f882aed76a28944382133b781c2",
+      "name": "test_kelp_first_income_journey",
+      "ok": true,
+      "seconds": 10.48
+    },
+    {
+      "checks": 29,
+      "code": 0,
+      "log_sha256": "d89a4cebec5f043d9c18a537f8f9deb788c44f27ac7bd20608a28639ee1491e0",
+      "name": "test_kelp_milestones",
+      "ok": true,
+      "seconds": 1.508
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "658900c37862cc0e18fe1ddc986f11b47f1a75153425b52a44858d048e3285d0",
+      "name": "test_field_station_relocation",
+      "ok": true,
+      "seconds": 1.784
+    },
+    {
+      "checks": 16,
+      "code": 0,
+      "log_sha256": "bb8e0de7ffb06449876ecc0a0ddd56af9878d34d83d3a4b788f5cb800f146cee",
+      "name": "test_field_station_relocation_ui",
+      "ok": true,
+      "seconds": 2.246
+    },
+    {
+      "checks": 11,
+      "code": 0,
+      "log_sha256": "9bfd8ae0b72487cb6408cbc58ddb61ce6c5650f6102a1bca16b077ddde07181b",
+      "name": "test_field_station_relocation_journey",
+      "ok": true,
+      "seconds": 5.482
+    },
+    {
+      "checks": 54,
+      "code": 0,
+      "log_sha256": "d308f4bdc9aca6d90805b5d2a03664c642891e18f2a28ba80a5a3bd2c30b6e2d",
+      "name": "test_recovery_water_gate",
+      "ok": true,
+      "seconds": 6.504
+    },
+    {
+      "checks": 19,
+      "code": 0,
+      "log_sha256": "a950b8facb23bd5fedfebacc83bde75d301f4b3f6f2abaaf9af911bf52df810a",
+      "name": "test_recovery_water_journey",
+      "ok": true,
+      "seconds": 20.555
+    },
+    {
+      "checks": 27,
+      "code": 0,
+      "log_sha256": "efb05620af22478ab4322195037c680baa3aad4b2cf40c80301d2f3d6a24f8d6",
+      "name": "test_pollution_chunks",
+      "ok": true,
+      "seconds": 1.786
+    },
+    {
+      "checks": 33,
+      "code": 0,
+      "log_sha256": "cde2fe014bc951b97259cafe14aebc657b02d0283ca9a303a8a0ee3ee748be20",
+      "name": "test_auxiliary_relocation",
+      "ok": true,
+      "seconds": 1.783
+    },
+    {
+      "checks": 20,
+      "code": 0,
+      "log_sha256": "adb45db726911c93c893dcad79738c3f1dc7bb269b3660735036d2b83e9e8f6f",
+      "name": "test_auxiliary_relocation_ui",
+      "ok": true,
+      "seconds": 2.342
+    },
+    {
+      "checks": 52,
+      "code": 0,
+      "log_sha256": "d149ea906dcf3a6bcf54a0d2b4b8ee7e5470c077213daa0a3e6ce0e8d41e7a27",
+      "name": "test_auxiliary_relocation_journey",
+      "ok": true,
+      "seconds": 6.796
+    },
+    {
+      "checks": 20,
+      "code": 0,
+      "log_sha256": "40a8b28142633055588cd77470bfbd95320f7b3025abe13e5cd81e3170b380db",
+      "name": "test_natural_offline_ending",
+      "ok": true,
+      "seconds": 20.842
+    },
+    {
+      "checks": 17,
+      "code": 0,
+      "log_sha256": "3bde089cac3e87ce4393fcba0fbde4b43a8ca738a075705991545a0fc876fa03",
+      "name": "test_biomass_retirement",
+      "ok": true,
+      "seconds": 1.226
+    },
+    {
+      "checks": 18,
+      "code": 0,
+      "log_sha256": "1f125dae4e24c21b5a0efb4edee2e66675e9be36bd10b9df357ef58d3c4a2ee2",
+      "name": "test_biomass_retirement_ui",
+      "ok": true,
+      "seconds": 5.11
+    },
+    {
+      "checks": 22,
+      "code": 0,
+      "log_sha256": "dbda2aa99b7db93d83ee1971a9c8de5563a046bbcae18332eec50445210210de",
+      "name": "test_biomass_recovery_journey",
+      "ok": true,
+      "seconds": 17.6
+    },
+    {
+      "checks": 19,
+      "code": 0,
+      "log_sha256": "de3c20d6643b27ea2f6def1cb8b9c3d629ad51a0459fa6c2263a5afee8618abd",
+      "name": "test_land_sweeper_milestone",
+      "ok": true,
+      "seconds": 5.761
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "a8d06b66150a5837ca3def0ab65ec7f2647262452c67e733b2dff2e0ee0ff49f",
+      "name": "test_refinery_relocation",
+      "ok": true,
+      "seconds": 1.326
+    },
+    {
+      "checks": 15,
+      "code": 0,
+      "log_sha256": "b76030ca4572f1826a468f7b0dbcae4de60ec1ea0b9ee85018751ddc09218a86",
+      "name": "test_refinery_relocation_ui",
+      "ok": true,
+      "seconds": 2.246
+    },
+    {
+      "checks": 44,
+      "code": 0,
+      "log_sha256": "9ba19194266472ac16117345bfcc451e9cbe531fe2aace1b1ba0d75c8077c261",
+      "name": "test_refinery_relocation_journey",
+      "ok": true,
+      "seconds": 12.901
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "f0231e0807ff399050c7af1c152e161515399cf3963b5be734a6bd4c995d42b5",
+      "name": "test_lazy_west_water",
+      "ok": true,
+      "seconds": 1.23
+    },
+    {
+      "checks": 18,
+      "code": 0,
+      "log_sha256": "736e67a0feb79f004a9394120486d3eb52928401abe4c27a4ed7448e4ebe74b2",
+      "name": "test_pressure_seed",
+      "ok": true,
+      "seconds": 20.563
+    },
+    {
+      "checks": 29,
+      "code": 0,
+      "log_sha256": "609eb7e5b12eb7c4e293166b22c117befa4bebe869a23e81e341339e550dd403",
+      "name": "test_trade_counter",
+      "ok": true,
+      "seconds": 1.225
+    },
+    {
+      "checks": 50,
+      "code": 0,
+      "log_sha256": "37570cc73a0e122b14d43f2f6d95dc93e4496d8bba92176baf5a6e943cd86f55",
+      "name": "test_trade_counter_save",
+      "ok": true,
+      "seconds": 2.16
+    },
+    {
+      "checks": 16,
+      "code": 0,
+      "log_sha256": "dd23df019739ddfaadcfadf95a6ec56314a39966ac66494e00fcd29c7fb82ed2",
+      "name": "test_trade_counter_ui",
+      "ok": true,
+      "seconds": 2.336
+    },
+    {
+      "checks": 21,
+      "code": 0,
+      "log_sha256": "b92c19f5376450d76c83d151f01f1cbdeb04b51da9c2eb25f56781f1fc4c8b5a",
+      "name": "test_trade_counter_journey",
+      "ok": true,
+      "seconds": 5.495
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "2badc1b0f3e8b87c78d4f1962404ac099b980cf551208e20de20b7a12bef9387",
+      "name": "test_cold_region_precheck",
+      "ok": true,
+      "seconds": 1.318
+    },
+    {
+      "checks": 27,
+      "code": 0,
+      "log_sha256": "8c4f446d4aab8b752216d0789951108a96414f2bc29bb74059dd61c7103c1f85",
+      "name": "test_workbench_retirement",
+      "ok": true,
+      "seconds": 2.057
+    },
+    {
+      "checks": 17,
+      "code": 0,
+      "log_sha256": "12db6957f8bdcd21acd431cfab2877a16f3f5bc97d334fed8b5924f5460425b9",
+      "name": "test_workbench_retirement_ui",
+      "ok": true,
+      "seconds": 4.923
+    },
+    {
+      "checks": 24,
+      "code": 0,
+      "log_sha256": "7257bc7ffce8d855e0466d80390bfa9ca7d0c5a00d2edaf9e8245775c8c08e3c",
+      "name": "test_workbench_recovery_journey",
+      "ok": true,
+      "seconds": 20.117
+    },
+    {
+      "checks": 22,
+      "code": 0,
+      "log_sha256": "520fae582c6ed0be27e36774550908d3aca4ab4f072e467d88e7479bd1f85b4a",
+      "name": "test_bearing_purchase",
+      "ok": true,
+      "seconds": 1.41
+    },
+    {
+      "checks": 15,
+      "code": 0,
+      "log_sha256": "d6018a574cf9c14c04018b4d01d415c88c5f778e26d949fe12adfbd584140ecd",
+      "name": "test_bearing_purchase_storage",
+      "ok": true,
+      "seconds": 1.685
+    },
+    {
+      "checks": 17,
+      "code": 0,
+      "log_sha256": "2e3fe75955f612292cbef793c1c973c59e3ede77f211f0951006eabd94ad83dc",
+      "name": "test_bearing_purchase_journey",
+      "ok": true,
+      "seconds": 3.448
+    },
+    {
+      "checks": 46,
+      "code": 0,
+      "log_sha256": "aedfd8104ff1e8d29d92cfbcce04a9499209e990bfd07ab6132d103fc39c331a",
+      "name": "test_bearing_purchase_pending",
+      "ok": true,
+      "seconds": 5.757
+    },
+    {
+      "checks": 39,
+      "code": 0,
+      "log_sha256": "453439f7ee7bd141f5b6030e7d7508ab79482c2916ccd358cd2f02d9560a2f74",
+      "name": "test_virgin_region_preview",
+      "ok": true,
+      "seconds": 2.519
+    },
+    {
+      "checks": 45,
+      "code": 0,
+      "log_sha256": "8a9f8e67dd3d1107d5c0cc75bcd3c809bf43aeb0fa94390b3888c46fe64932be",
+      "name": "test_rotor_salvage",
+      "ok": true,
+      "seconds": 1.892
+    },
+    {
+      "checks": 13,
+      "code": 0,
+      "log_sha256": "ad91199ca69ab9f995f561fb1a6af61c094f9de781b63c79e3c64d0a6d8d5505",
+      "name": "test_rotor_salvage_journey",
+      "ok": true,
+      "seconds": 3.079
+    },
+    {
+      "checks": 26,
+      "code": 0,
+      "log_sha256": "7899f516757cd6f49669f0f4a502c0021fa132c52d2ec1b787d1d72387918a6f",
+      "name": "test_natural_planet_recap",
+      "ok": true,
+      "seconds": 19.921
+    },
+    {
+      "checks": 77,
+      "code": 0,
+      "log_sha256": "8fa740ecb55512d4fb813cede17e8e883907d91de2aa956d91d8d07d444e9be5",
+      "name": "test_region_plan",
+      "ok": true,
+      "seconds": 0.761
+    },
+    {
+      "checks": 23,
+      "code": 0,
+      "log_sha256": "c499f684b7a33ecff160d2925d39bf621ca45e4a8e7b6d493a08782131679b05",
+      "name": "test_land_pages",
+      "ok": true,
+      "seconds": 2.339
+    },
+    {
+      "checks": 15,
+      "code": 0,
+      "log_sha256": "c96043ba71936ba63cda0e079e6377f2939670091cfa8206237655f865bbeeb1",
+      "name": "test_performance_window",
+      "ok": true,
+      "seconds": 1.874
+    },
+    {
+      "checks": 25,
+      "code": 0,
+      "log_sha256": "9bdd24498994b78d8c4ae86f27acc0c51fbef4dc6f38579b5cd239dad6244021",
+      "name": "test_solar_placement",
+      "ok": true,
+      "seconds": 1.692
+    },
+    {
+      "checks": 47,
+      "code": 0,
+      "log_sha256": "f561534e62501c885b8e043997e239b1ee84f021b6a351d42da03b720594abb5",
+      "name": "test_solar_placement_storage",
+      "ok": true,
+      "seconds": 4.835
+    },
+    {
+      "checks": 23,
+      "code": 0,
+      "log_sha256": "65636cc62c85197867a935ed1f1a810a674b33db815b03271cc76e0b1d3b1e54",
+      "name": "test_solar_placement_ui",
+      "ok": true,
+      "seconds": 2.619
+    },
+    {
+      "checks": 45,
+      "code": 0,
+      "log_sha256": "bcc587604d73fd09734b573eb279befb0f0b863d2f2b572b9a8ec84b22ebe7f5",
+      "name": "test_solar_placement_journey",
+      "ok": true,
+      "seconds": 7.235
+    },
+    {
+      "checks": 20,
+      "code": 0,
+      "log_sha256": "b990cd4a64805bb20a7732f820cd4d5a04a002b2f4a1f9ea2adb21cbe723e2b4",
+      "name": "test_shore_pages",
+      "ok": true,
+      "seconds": 2.246
+    },
+    {
+      "checks": 29,
+      "code": 0,
+      "log_sha256": "c696e11f9698ebe94824dd952dbad04c66492d10acdccf32f62ee9c26aa657e0",
+      "name": "test_active_waste_pages",
+      "ok": true,
+      "seconds": 2.524
+    },
+    {
+      "checks": 38,
+      "code": 0,
+      "log_sha256": "13c0bfc7089c74a0e9482623e7cf4b1675771b261b130e0150fbb3f6240f12b1",
+      "name": "test_pollution_pages",
+      "ok": true,
+      "seconds": 2.241
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "579be29506a2d85cc7ddc0ab3bc3a975fb3b6702c057fc5a2c1548c29f9ff7f0",
+      "name": "test_planet_land_catalog",
+      "ok": true,
+      "seconds": 4.467
+    },
+    {
+      "checks": 23,
+      "code": 0,
+      "log_sha256": "653b30aebfb649efd365bf6429f802eaa11da940244a2d1b5f1d8e4e6f7c9a52",
+      "name": "test_land_surface",
+      "ok": true,
+      "seconds": 2.161
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "d4dafdb44be71a2fde478757ed8a0db8f6cec20678279196a03402298c0eb8e7",
+      "name": "test_remote_land",
+      "ok": true,
+      "seconds": 4.028
+    },
+    {
+      "checks": 40,
+      "code": 0,
+      "log_sha256": "cae2e602336e38ee97e3c70ef94658d8d87fcb1286d622d4163c10831ac0a43a",
+      "name": "test_active_land_session",
+      "ok": true,
+      "seconds": 4.28
+    },
+    {
+      "checks": 39,
+      "code": 0,
+      "log_sha256": "5e6afe01e729c281052c6f1876816d88a7b9364dfa5bf0b10a46e24155795808",
+      "name": "test_crossing_land",
+      "ok": true,
+      "seconds": 2.804
+    },
+    {
+      "checks": 37,
+      "code": 0,
+      "log_sha256": "522039044e5a629da0f298d304689b1406a4bde7c9159ec9107ae673c94cc28b",
+      "name": "test_kelp_farm_journey",
+      "ok": true,
+      "seconds": 2.06
+    },
+    {
+      "checks": 31,
+      "code": 0,
+      "log_sha256": "7a13f2510051f119b7fd2098818d10633aaeaa1e317935feb9542a63bcb066fc",
+      "name": "test_kelp_farm_storage",
+      "ok": true,
+      "seconds": 1.902
+    },
+    {
+      "checks": 39,
+      "code": 0,
+      "log_sha256": "d31555ef14dbf792ab6c9149db585b63064e8bf36c02d71842c3d867e36f4ac9",
+      "name": "test_kelp_ecology",
+      "ok": true,
+      "seconds": 4.102
+    },
+    {
+      "checks": 15,
+      "code": 0,
+      "log_sha256": "0ceb4fe81d9cee329da7a2e1888c1f304387444aa1b5fb66e9a5ce33bd36449b",
+      "name": "test_kelp_economy",
+      "ok": true,
+      "seconds": 20.2
+    },
+    {
+      "checks": 16,
+      "code": 0,
+      "log_sha256": "b9f088c9d0b59787a425bfebb21eb7bbc251942c112f007d54587d02ddfef482",
+      "name": "test_kelp_inventory",
+      "ok": true,
+      "seconds": 1.134
+    },
+    {
+      "checks": 36,
+      "code": 0,
+      "log_sha256": "6ab96f5ce9316aba8293f2f2f8320c9feb1f7662fe24c118d50d194fadd1e7df",
+      "name": "test_kelp_journey",
+      "ok": true,
+      "seconds": 15.017
+    },
+    {
+      "checks": 35,
+      "code": 0,
+      "log_sha256": "d0616df32086fefdc7149f1c823b2ce870a00257c2021dabef8f26b8f41bc31c",
+      "name": "test_kelp_storage",
+      "ok": true,
+      "seconds": 5.57
+    },
+    {
+      "checks": 49,
+      "code": 0,
+      "log_sha256": "c7c006dfcc44d94168f8f02a05556067926d0ca4ca5fa649b019d6389bd33917",
+      "name": "test_kelp_trade",
+      "ok": true,
+      "seconds": 2.707
+    },
+    {
+      "checks": 30,
+      "code": 0,
+      "log_sha256": "a4a351bde0fd9dd8e48eacd80a278daf79624d1724cb29ef6c9484547b822c0e",
+      "name": "test_kelp_ui",
+      "ok": true,
+      "seconds": 13.342
+    },
+    {
+      "checks": 13,
+      "code": 0,
+      "log_sha256": "c8b1d4408bfdbe27e651f2357fa0998a19310aa6c0031b22b9c26c4fd59bf37f",
+      "name": "test_sorting_dispatch",
+      "ok": true,
+      "seconds": 1.042
+    },
+    {
+      "checks": 39,
+      "code": 0,
+      "log_sha256": "d739f52689820449c58141df69224871e1b7504555851f5ffa89e29b00492cad",
+      "name": "test_sorting_journey",
+      "ok": true,
+      "seconds": 8.448
+    },
+    {
+      "checks": 59,
+      "code": 0,
+      "log_sha256": "27005c391b1acd99d31f139853436c1124466b61121abaa753699890d1a0e580",
+      "name": "test_sorting_network",
+      "ok": true,
+      "seconds": 2.153
+    },
+    {
+      "checks": 18,
+      "code": 0,
+      "log_sha256": "32032d8dbbe9080cfe5954fd9d9547753eed3f778fa9e35c84c7e1fc11279867",
+      "name": "test_sorting_recovery",
+      "ok": true,
+      "seconds": 3.079
+    },
+    {
+      "checks": 36,
+      "code": 0,
+      "log_sha256": "05781082a06a32f2828316cc22dd5018f61c4c88204ba231cf4bbda9dd0dfa65",
+      "name": "test_sorting_routes",
+      "ok": true,
+      "seconds": 1.147
+    },
+    {
+      "checks": 30,
+      "code": 0,
+      "log_sha256": "581416725b379afa6af66e087527986ea5691adfd65b206ccdfea6a14a0fb680",
+      "name": "test_sorting_storage",
+      "ok": true,
+      "seconds": 2.257
+    },
+    {
+      "checks": 38,
+      "code": 0,
+      "log_sha256": "77daaae1cfbac5ac15b634934bc0e5c9aae1910978a17e2faaa4bc381db95993",
+      "name": "test_sorting_ui",
+      "ok": true,
+      "seconds": 2.801
+    },
+    {
+      "checks": 10,
+      "code": 0,
+      "log_sha256": "6e39cf1200f57283fce9b0d107277dc3298ae3b54ee16a8db7cb066a8c11f5e6",
+      "name": "test_kelp_fuel_dispatch",
+      "ok": true,
+      "seconds": 1.044
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "5310c12417647391199555a0f23dc9a4a8991ecbc8b05f219c75974b47c29244",
+      "name": "test_kelp_grid",
+      "ok": true,
+      "seconds": 1.065
+    },
+    {
+      "checks": 47,
+      "code": 0,
+      "log_sha256": "9d0e2bfdc74b21352b9f55fe3f7d55fcb0ea5333fcf54c3f49a2b036f1469af1",
+      "name": "test_kelp_power_system",
+      "ok": true,
+      "seconds": 1.232
+    },
+    {
+      "checks": 39,
+      "code": 0,
+      "log_sha256": "1f7b5b4d554a196daad5371c52908eddea1c10de744e9962c632b6d776e45066",
+      "name": "test_kelp_fuel_storage",
+      "ok": true,
+      "seconds": 2.339
+    },
+    {
+      "checks": 27,
+      "code": 0,
+      "log_sha256": "e80593e32be0d00e6ef6773b2b2e4fd91a54209df838bcd4024c586cf3c7a379",
+      "name": "test_biomass_ui",
+      "ok": true,
+      "seconds": 2.623
+    },
+    {
+      "checks": 24,
+      "code": 0,
+      "log_sha256": "f1bc99e596a5009e9b6fd85b8419b528c3dee4cd54eb115ba511ca32f3df4e6a",
+      "name": "test_kelp_fuel_journey",
+      "ok": true,
+      "seconds": 4.189
+    },
+    {
+      "checks": 38,
+      "code": 0,
+      "log_sha256": "287655ebfec8420d2dbd1a3dcae79c4434794a91c074ad39c6bd4e7b90df294b",
+      "name": "test_biomass_journey",
+      "ok": true,
+      "seconds": 15.202
+    },
+    {
+      "checks": 48,
+      "code": 0,
+      "log_sha256": "b74c1a1e9aefe93669cb53e808ba85f5b5dc74606271a5468ffce3d5fffa05db",
+      "name": "test_live_resume_input",
+      "ok": true,
+      "seconds": 2.813
+    },
+    {
+      "checks": 54,
+      "code": 0,
+      "log_sha256": "efb929200dc497e83d03bccd17d7d2ab4f735627abb1ed209977932558f9a32f",
+      "name": "test_live_resume_journey",
+      "ok": true,
+      "seconds": 15.486
+    },
+    {
+      "checks": 25,
+      "code": 0,
+      "log_sha256": "6419f1516f150a5a21e99c48539dc3dc632e59e6ead60e3583abc07ca2c18944",
+      "name": "test_live_resume_slots",
+      "ok": true,
+      "seconds": 2.984
+    },
+    {
+      "checks": 37,
+      "code": 0,
+      "log_sha256": "b2c4de79262a7d88a7209635c002f0f37ee80ccfc74f141b1a396412d083ecdd",
+      "name": "test_resume_recovery",
+      "ok": true,
+      "seconds": 13.44
+    },
+    {
+      "checks": 41,
+      "code": 0,
+      "log_sha256": "95dad7c3a58d154fc01480f6556e58b8c66c59176af8f35de8588cc8593dd953",
+      "name": "test_resume_settlement",
+      "ok": true,
+      "seconds": 2.801
+    },
+    {
+      "checks": 38,
+      "code": 0,
+      "log_sha256": "28a11ac1a9513b9aef217208e2032f9134c2cb744df99daf326f07ba82e185f7",
+      "name": "test_resume_storage",
+      "ok": true,
+      "seconds": 3.072
+    },
+    {
+      "checks": 43,
+      "code": 0,
+      "log_sha256": "2a68feec0176f5a99f8089d3a4bd3ec88103210118b24bca88b50391b469c35c",
+      "name": "test_field_station_journey",
+      "ok": true,
+      "seconds": 2.062
+    },
+    {
+      "checks": 26,
+      "code": 0,
+      "log_sha256": "f6581c8cae982695efff8a1c8c63c239a36bf521c7dec89c284b264b5f34da54",
+      "name": "test_field_station_ui",
+      "ok": true,
+      "seconds": 2.34
+    },
+    {
+      "checks": 41,
+      "code": 0,
+      "log_sha256": "3d91714537b16ad9d628ab31f6e3fd0e53e386a6a06b1943cb9ef06eb1cf5cfe",
+      "name": "test_fleet_field",
+      "ok": true,
+      "seconds": 2.252
+    },
+    {
+      "checks": 6,
+      "code": 0,
+      "log_sha256": "907582b450f2893d89ff80ac01185fd171533796ff6f31d964862b78866a6d17",
+      "name": "test_fleet_field_ui",
+      "ok": true,
+      "seconds": 2.149
+    },
+    {
+      "checks": 49,
+      "code": 0,
+      "log_sha256": "a24919c72b565a405c335a6d2351eaa8ab819ec7c2a014371a19240302a0c002",
+      "name": "test_station_network",
+      "ok": true,
+      "seconds": 6.52
+    },
+    {
+      "checks": 16,
+      "code": 0,
+      "log_sha256": "95df5f277707e4dfa2482aa53ba3027bd82d6ee8db7ff5ca017c185d176e77a7",
+      "name": "test_station_network_ui",
+      "ok": true,
+      "seconds": 2.808
+    },
+    {
+      "checks": 7,
+      "code": 0,
+      "log_sha256": "9ce10e4ab539693fb944d898d35b7962a1a5d832f676e5f63ead96ab8e86021b",
+      "name": "test_station_network_offline",
+      "ok": true,
+      "seconds": 7.426
+    },
+    {
+      "checks": 12,
+      "code": 0,
+      "log_sha256": "898c8e146820c91ec195433379cbe1333b7555f00a3573c5ec7d272bfc22c592",
+      "name": "test_auxiliary_dispatch",
+      "ok": true,
+      "seconds": 1.043
+    },
+    {
+      "checks": 39,
+      "code": 0,
+      "log_sha256": "a116cc0b8ce10b799934df17a41ce07b7b8267edcb42850c5fd1df2a520752cd",
+      "name": "test_auxiliary_power",
+      "ok": true,
+      "seconds": 1.236
+    },
+    {
+      "checks": 47,
+      "code": 0,
+      "log_sha256": "87573ecaaece8d0768391e86daef77a04a76d5ffed8f34833fd0c2fb50872d2b",
+      "name": "test_auxiliary_storage",
+      "ok": true,
+      "seconds": 3.652
+    },
+    {
+      "checks": 32,
+      "code": 0,
+      "log_sha256": "5a268a8773eb48a62a0f04d1005ab11bd3fdabb4522873b36a256088dd41ce59",
+      "name": "test_auxiliary_ui",
+      "ok": true,
+      "seconds": 2.442
+    },
+    {
+      "checks": 37,
+      "code": 0,
+      "log_sha256": "8557e6e67509e42fac1a8d72f9a596f199b3192ee65873465b0e99f85201932d",
+      "name": "test_auxiliary_link_journey",
+      "ok": true,
+      "seconds": 2.371
+    },
+    {
+      "checks": 23,
+      "code": 0,
+      "log_sha256": "896e926dda74884d84cb0d0d79d8d2c2e8ef9e031c4ddb3e6045a790f59594e8",
+      "name": "test_auxiliary_link_ui",
+      "ok": true,
+      "seconds": 2.532
+    },
+    {
+      "checks": 40,
+      "code": 0,
+      "log_sha256": "4ade13aef1d7b2e6e2f5eadbeae8d5fb4a2d0a9f05daf0cb63abdb0dd8252348",
+      "name": "test_auxiliary_recycling",
+      "ok": true,
+      "seconds": 1.601
+    },
+    {
+      "checks": 17,
+      "code": 0,
+      "log_sha256": "600f60632b5872048b462e4ce07d43bec675d6b6e3f6c6c9e2deb5f27a27c5cb",
+      "name": "test_auxiliary_recovery",
+      "ok": true,
+      "seconds": 2.986
+    },
+    {
+      "checks": 57,
+      "code": 0,
+      "log_sha256": "1931268bde0f91898c4f5c25dc88e25f8949dc2f524ea658b86cd76498759d94",
+      "name": "test_auxiliary_journey",
+      "ok": true,
+      "seconds": 7.983
+    },
+    {
+      "checks": 12,
+      "code": 0,
+      "log_sha256": "ad28e29c97082ce147abfe6a0cfaf1072578e91b680457f059629b1ebfa433e1",
+      "name": "test_skimmer_dispatch",
+      "ok": true,
+      "seconds": 1.045
+    },
+    {
+      "checks": 38,
+      "code": 0,
+      "log_sha256": "0adac16dd1da9e6b949e7b69d7b4aa2f8a486e8bf9bce34114fd6b4daf906222",
+      "name": "test_water_skimmer",
+      "ok": true,
+      "seconds": 3.349
+    },
+    {
+      "checks": 27,
+      "code": 0,
+      "log_sha256": "f56221006f37204009da059ff810339ec8858d3f4a9f7a23cfc5e417157c6209",
+      "name": "test_skimmer_ecology",
+      "ok": true,
+      "seconds": 3.726
+    },
+    {
+      "checks": 51,
+      "code": 0,
+      "log_sha256": "0ae4953d009c4958775aa19b1559ab9f7a75ab6c864a7bec2f73eb334517dd15",
+      "name": "test_skimmer_storage",
+      "ok": true,
+      "seconds": 3.542
+    },
+    {
+      "checks": 34,
+      "code": 0,
+      "log_sha256": "d82084e3ed21f79b6c54fe0591e20063a78a19e1ff4a42d5682c2f12bdca0aa5",
+      "name": "test_skimmer_water_rules",
+      "ok": true,
+      "seconds": 1.329
+    },
+    {
+      "checks": 37,
+      "code": 0,
+      "log_sha256": "989a3f65bc567c108fbeb0ffc37bbf1947dde9928b97d96a3c59bc14187fe746",
+      "name": "test_skimmer_ui",
+      "ok": true,
+      "seconds": 2.619
+    },
+    {
+      "checks": 39,
+      "code": 0,
+      "log_sha256": "f2ec6786f1e9c6cd62c715cf307e678de006b3deb0abe181ca135adf387102cb",
+      "name": "test_skimmer_journey",
+      "ok": true,
+      "seconds": 9.649
+    },
+    {
+      "checks": 35,
+      "code": 0,
+      "log_sha256": "c0d39918a6c07fd85e04d533f53de939a4cbed615295d0f6eaf8de9d55297361",
+      "name": "test_skimmer_deep",
+      "ok": true,
+      "seconds": 3.724
+    },
+    {
+      "checks": 30,
+      "code": 0,
+      "log_sha256": "173b536b63796eb52f71ddf9de4217b6a7558209314c5ab649f2ca5c590a6549",
+      "name": "test_skimmer_deep_rules",
+      "ok": true,
+      "seconds": 1.321
+    },
+    {
+      "checks": 27,
+      "code": 0,
+      "log_sha256": "ed99dfc3005b8e82b4f73c858f0ce977561eeba86d906055f8bf1e9e7ba8e263",
+      "name": "test_skimmer_deep_ecology",
+      "ok": true,
+      "seconds": 6.042
+    },
+    {
+      "checks": 8,
+      "code": 0,
+      "log_sha256": "82d82e1299df0aa9b1ddfb7163707656563987109340dbd28abf91e1dfd5956c",
+      "name": "test_skimmer_idle_sync",
+      "ok": true,
+      "seconds": 1.045
+    },
+    {
+      "checks": 29,
+      "code": 0,
+      "log_sha256": "6479964154632d8c5b8fdddd6c87a5bf351d8f73ac41afbc52bd4ceebca6eea2",
+      "name": "test_skimmer_deep_ui",
+      "ok": true,
+      "seconds": 2.981
+    },
+    {
+      "checks": 17,
+      "code": 0,
+      "log_sha256": "0e61f7309d50ce0b8c04812ff644766e15297a3249100e8540df620f50db131c",
+      "name": "test_skimmer_deep_storage",
+      "ok": true,
+      "seconds": 2.063
+    },
+    {
+      "checks": 40,
+      "code": 0,
+      "log_sha256": "408c97f449855bdb643e9314d498c663ddf7d0134e2c940a8b6a1f19f14fbff5",
+      "name": "test_skimmer_deep_journey",
+      "ok": true,
+      "seconds": 14.176
+    },
+    {
+      "checks": 7,
+      "code": 0,
+      "log_sha256": "5dd8ba7a2374544cd08aae6c05be79abdc36da79503016a13dc81edd755481a2",
+      "name": "test_dive_integrity",
+      "ok": true,
+      "seconds": 1.226
+    },
+    {
+      "checks": 24,
+      "code": 0,
+      "log_sha256": "93a6640306ebf2928a9d3f1537415f171ac222b81d437163a4bb35073e489ffd",
+      "name": "test_return_panel",
+      "ok": true,
+      "seconds": 1.139
+    },
+    {
+      "checks": 15,
+      "code": 0,
+      "log_sha256": "2493d0e4550a3db99d41ab17b739cb6368f6ba63a08598c7147d944590b52768",
+      "name": "test_return_status",
+      "ok": true,
+      "seconds": 1.14
+    },
+    {
+      "checks": 0,
+      "code": 0,
+      "log_sha256": "c19ee4771387dd103cdf43d131c55bd4d08441eb0b515798970c4a3fac561f44",
+      "name": "bench_frontier",
+      "ok": true,
+      "seconds": 2.344
+    },
+    {
+      "checks": 0,
+      "code": 0,
+      "log_sha256": "1ebaba1bdaade85e60dbbf93c730e1788fc4bf80fdc3c4453ff4fa972f303ebf",
+      "name": "check_levels",
+      "ok": true,
+      "seconds": 2.078
+    },
+    {
+      "checks": 0,
+      "code": 0,
+      "log_sha256": "470000142174480e8166d0062f05d853a476785666b666be4ebfe0a75bb8dbd6",
+      "name": "check_weather",
+      "ok": true,
+      "seconds": 0.302
+    },
+    {
+      "checks": 0,
+      "code": 0,
+      "log_sha256": "93e73030a5245830f887ed9ca8f86af3f8011ee59132ac079fde42f81d5af9f9",
+      "name": "check_minimap",
+      "ok": true,
+      "seconds": 2.341
+    },
+    {
+      "checks": 0,
+      "code": 0,
+      "log_sha256": "db14ddac29ec34fe556e33c3867dfb18a262726075fee334cc39037c711dd40d",
+      "name": "test_regions",
+      "ok": true,
+      "seconds": 14.367
+    }
+  ]
+}

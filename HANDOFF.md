@@ -1,3 +1,39 @@
+# 废物星球 · 开发入口
+
+2026-12-16 · [开发总纲](docs/DEVELOPMENT.md) · [世界设计](docs/WORLD_DESIGN.md) · [迭代与验收](docs/WORLD_ACCEPTANCE.md)。以下内容按交付时的版本留存。
+
+---
+
+# 废物星球 · STICK 摇杆避让
+
+本地分支 `feat/v1-joystick-clearance`，基于 KIT `3a3f257`，Windows 运行版 `c0444c7`，存档 v41。打开工程上一级的 `Play-v41-c0444c7` 目录，双击 `Play.cmd`。在首区潜航到西南角，摇杆图案会移开，原左下角依然能盲按并拖动。实机复测时需留意手指本身是否挡住角色、持按过程中是否跳向，以及切后台后是否停步。见[前后截图与复现步骤](docs/STAGE_STICK_ACCEPTANCE.md)和[需求矩阵](docs/V1_0_REQUIREMENT_MATRIX.md)。
+
+---
+
+# 废物星球 · KIT 制造台套件拆解
+
+本地分支 `feat/v1-kit-reclaim`，基于 MALL `430c126`。运行版对应 `d94019a`，存档 v41。打开上一级 `Play-v41-d94019a` 目录，双击 `Play.cmd`。新建种子 38157，制造台套件入库后打开「工坊 → 交易」，在对应品质旁点「拆解」。确认前可以比较星币售价和回收物。详见[验收记录](docs/STAGE_KIT_ACCEPTANCE.md)与[需求矩阵](docs/V1_0_REQUIREMENT_MATRIX.md)。
+
+---
+
+# 废物星球 · 阶段 AB 海藻余量自动出售
+
+本地分支 `feat/kelp-surplus-trade`，基于 `5066d97`。打开上一级 `Play-AB` 下的 `Demo.cmd`，选一号档。进入「工坊 → 交易 → 生态园 → 西部水域 → 近海藻床 → 采藻机 → 自动卖」，开启并保存规则。返回游戏让时间推进。正式新局使用 `Play.cmd`。两个入口独立存档。v36 默认关闭自动出售，升级前请保留旧档。详见[试玩与验收](docs/STAGE_AB_ACCEPTANCE.md)。
+
+---
+
+# 废物星球 · 阶段 AA 全区集运
+
+本地分支 `feat/regional-station-control`。打开上一级 `Play-AA` 下的 `Demo.cmd`，选一号档，再进「工坊 → 回收 → 集运站 → 全区集运」。选 02 区恢复发车。正式新局使用 `Play.cmd`。详见[试玩与验收](docs/STAGE_AA_ACCEPTANCE.md)。存档仍为 v35，旧版试玩目录独立保留。
+
+---
+
+# 废物星球 · 阶段 Z 清扫机就近交货
+
+本地分支 `feat/fleet-field-delivery`。从工程上一级的 `Play-Z` 启动，详见 [试玩和验收](docs/STAGE_Z_ACCEPTANCE.md)。新版使用 v35 存档。请保留旧档，Android preview.3 仍属阶段 Y。
+
+---
+
 # 废物星球 · Y 本地开发交接
 
 分支 `feat/field-station`。见 [野外集运站试玩与验收](docs/STAGE_Y_ACCEPTANCE.md)。最新本地 Android 预览为 0.8.0-preview.3（10），签名、摘要及待验条件见同一记录。下文为历史交接。
@@ -56,7 +92,7 @@
 
 下文保留交付者当时的路径、关卡数量与测试结果，均为历史信息。当前运行、存档与验收以本页上方链接为准。
 
-> 项目在 `C:\Users\admin\Desktop\scrap-planet`，工具链在 `E:\Tools`。
+> 项目在 `<USER_HOME>\Desktop\scrap-planet`，工具链在 `E:\Tools`。
 
 ## 一、怎么跑
 

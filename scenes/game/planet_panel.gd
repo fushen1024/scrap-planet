@@ -7,6 +7,8 @@ const EARLY := preload("res://assets/ui/planet_early.png")
 const RESTORED := preload("res://assets/ui/planet_restored.png")
 const FITTED := preload("res://assets/industry/retrofit/starter_recycling_station_filtered.png")
 const SOURCES := {"industrial": "工业用地", "workbench": "二级工作台", "biomass": "生物质机组"}
+const Geo := preload("res://systems/world/world_geography.gd")
+var _geo: Geo
 var recap := preload("res://scenes/game/planet_recap.gd").new()
 var active := false
 var mode := ""
@@ -21,6 +23,7 @@ var _levels := ConfigLoader.load_level_list()
 
 
 func close() -> void:
+	_geo = null
 	recap.close()
 	active = false
 	mode = ""
@@ -32,8 +35,9 @@ func close() -> void:
 	record = {}
 
 
-func open(celebrate := false) -> void:
+func open(celebrate := false, geo: Geo = null) -> void:
 	close()
+	_geo = geo
 	active = true
 	mode = "archive" if celebrate else "live"
 	first = celebrate
@@ -61,7 +65,7 @@ func _browse(page: String) -> void:
 func _replay(panel) -> void:
 	if not active or mode != "archive" or record.is_empty():
 		return
-	if recap.start(_place.x, record, panel.data.get("journal", {})):
+	if recap.start(_place.x, record, panel.data.get("journal", {}), _geo):
 		mode = "recap"
 		first = false
 
@@ -146,10 +150,17 @@ func _overview(panel, info: Dictionary) -> void:
 	panel._text(35, 86, 242, "%s · %d 格 · %s" % [_region_title(), row.area, _percent(row)],
 		panel.MINT if row.complete else panel.GOLD, true)
 	if not row.visited:
-		panel._text(35, 108, 242, "尚未到访 · 面积仍计入总分", panel.DIM, true)
+		var visit_note := "尚未到访 · 面积仍计入总分"
+		if row.has("field_remaining"):
+			visit_note = "中心未访 · 野外余 %d/%d · 计入总分" % [row.field_remaining, row.field_total]
+		panel._text(35, 108, 242, visit_note, panel.DIM, true, 10)
 	else:
-		panel._text(35, 104, 242, "废品余 %d/%d · 质量 %.2f%% · 负荷 %d" % [
-			row.remaining, row.total, row.quality * 0.01, row.industrial_load], panel.LIGHT, true, 10)
+		# 野外已计入总数；不再另加一遍，也不把中心清空写成全域清空。
+		var counts := "废品余 %d/%d" % [row.remaining, row.total]
+		if row.has("field_remaining"):
+			counts = "余%d/%d 含野外%d/%d" % [row.remaining, row.total, row.field_remaining, row.field_total]
+		panel._text(35, 104, 242, "%s · 质量%.2f%% · 负荷%d" % [
+			counts, row.quality * 0.01, row.industrial_load], panel.LIGHT, true, 10)
 		panel._text(35, 122, 242, _species(row), panel.DIM, true, 10)
 	var tip := "各区取最低项 · 有未治负荷则当地得分为零"
 	if not record.is_empty():
@@ -234,4 +245,5 @@ func paint(panel) -> void:
 		_archive(panel)
 	else:
 		_overview(panel, info)
-	panel._button(211, 156, 92, "继续游戏", panel.hide, mode == "archive")
+	var review := mode in ["archive", "recap"]
+	panel._button(211, 156, 92, "继续经营" if review else "继续游戏", panel.hide, review)

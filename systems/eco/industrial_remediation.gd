@@ -2,6 +2,7 @@ extends RefCounted
 
 ## G09 / 06.2。每区只有一座普通处理场，机位和附属制造台随场迁移。
 ## 负荷按尚未治理的设施项数计，不表示本步排气或功率。环保总管覆盖同站后接的设备。
+const RemoteLand := preload("res://systems/world/remote_land.gd")
 const PowerRules := preload("res://data/power_rules.gd")
 const IndustryRules := preload("res://data/industry_rules.gd")
 const INDUSTRIAL := ["industrial", "factory", "dock", "urban"]
@@ -41,11 +42,16 @@ func load_for(world, level_id: int) -> int:
 
 ## 场址几何与合法移位由 Construction / SaveCodec 校验；这里只接受正式地图及其唯一普通站。
 func _matches(world, level_id: int, map_id: String, seed_value: int) -> bool:
-	if PowerRules.biome(level_id).is_empty() or world.generator_version != ConfigLoader.generator_version(world.world_seed):
+	if PowerRules.biome(level_id).is_empty() or (not ConfigLoader.is_global(world.generator_version) \
+			and world.generator_version != ConfigLoader.generator_version(world.world_seed)):
 		return false
-	var key := Vector2i(world.world_seed, level_id)
+	var key := "%d:%d:%dx%d:%d" % [world.world_seed, world.generator_version, world.world_size.x,
+			world.world_size.y, level_id]
 	if not _identity.has(key):
-		var cfg := ConfigLoader.load_level_config(level_id - 1, world.world_seed)
+		var remote: bool = level_id >= 4 and level_id <= 20 \
+				and (level_id != world.level_id or world.water._remote_key.z >= 0)
+		var cfg := RemoteLand.identity(level_id, world.world_seed, world.generator_version, world.world_size) if remote \
+				else ConfigLoader.load_level_config(level_id - 1, world.world_seed, world.generator_version, world.world_size)
 		if cfg.get("level_id") != level_id or cfg.facilities.size() != 1 or cfg.facilities[0].id != FACILITY:
 			return false
 		_identity[key] = {"map_id": cfg.map_id, "seed": cfg.seed}

@@ -6,6 +6,7 @@ const DIGEST := "44730425bd9af70a83ec61ded792d4d02432df98690c96c687341958c710bf4
 const Settlement := preload("res://systems/progress/offline_settlement.gd")
 const Report := preload("res://systems/progress/offline_report.gd")
 const Policy := preload("res://systems/progress/offline_policy.gd")
+const LegacyFixture := preload("res://tests/test_planet_integration.gd")
 const START := 1700000000
 const SEED := 38157
 const EMPTY := {"version": 1, "world_seed": SEED, "lines": [], "bins": {}, "keeps": {}}
@@ -79,8 +80,8 @@ func _legacy() -> void:
 		and _reject(raw.merged({"ports": null}, true)) and _reject(raw.merged({"ports": []}, true)))
 	var future := EMPTY.merged({"version": 2}, true)
 	_check("未知网络子版本锁档", _reject(raw.merged({"ports": future}, true), &"unsupported_save_version"))
-	clean.unlocked_level = 2
-	if not _check("真实首区转至第二区", clean.load_level(ConfigLoader.load_level_config(1, SEED)).ok):
+	if not _check("历史首区快移许可经 v41 恢复后，真实转至第二区", LegacyFixture.legacy_fixture_access(clean, 2)
+			and clean.load_level(ConfigLoader.load_level_config(1, SEED)).ok):
 		return
 	var remote := clean.snapshot()
 	remote.regions["1"].ports = EMPTY
@@ -124,7 +125,8 @@ func _connect(sim: Simulation, source: String, index: int, id: String, priority:
 
 func _built(sim: Simulation) -> bool:
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
-	sim.unlocked_level = 2
+	if not LegacyFixture.legacy_fixture_access(sim, 2):
+		return false
 	var w := sim.state
 	w.add_materials({"metal": 12, "plastic": 8, "organic": 2})
 	for pos in [Vector2(4.5, 28.5), Vector2(9.5, 29.5)]:

@@ -51,7 +51,7 @@ func _journey() -> void:
 	if not _check("本区导航抵达新址", not nav.is_empty() and nav.back() == site and _follow(nav)):
 		return
 	game._on_unload_requested()
-	if not _check("新址现场交料，按新址完成首区解锁", not facility.input.is_empty() and _clear_first()):
+	if not _check("新址现场交料，清场不授予未访邻岸快移", not facility.input.is_empty() and _clear_first()):
 		return
 	# 只用清理首区的收益，先建一座仓，再卖料接线并迁移。
 	if not _check("在腾出的旧场址建仓", _commit("depot", {"position": old})):
@@ -77,7 +77,13 @@ func _journey() -> void:
 	_tap(game._slots.slot_rect(2))
 	if not _check("重启原档，远区迁建及货物无差异", not SaveManager.recovered and game.sim.snapshot() == saved):
 		return
-	if not _check("带货沿岸返回，迁后仓场仍连接", _cross(1, Vector2.LEFT)
+	var cargo := game.sim.state.cargo.duplicate()
+	var before_return := game.sim.snapshot()
+	var blocked := game.sim.submit({"type": &"fast_travel", "payload": {"id": 1}})
+	if not _check("带货拒绝快移，实驶返回且迁后仓场仍连接", not cargo.is_empty()
+			and blocked.code == &"cargo_not_empty" and game.sim.snapshot() == before_return \
+			and _cross(1, Vector2.LEFT)
+			and cargo.keys().all(func(id): return game.sim.state.cargo.get(id, 0) >= cargo[id])
 			and game.sim.state.facilities.values()[0].pos == site and game.sim.state.logistics.depots.size() == 1
 			and game.sim.state.logistics.depots[0].connected and game.sim.state.logistics.depots[0].pos == move.position
 			and game.sim.state.logistics.depots[0].path == move.path):

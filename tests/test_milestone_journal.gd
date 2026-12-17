@@ -6,6 +6,7 @@ const EXPECTED := 26
 const WEST := 1 << 20
 const Rules := preload("res://data/milestone_rules.gd")
 const Fixture := preload("res://tests/test_planet_integration.gd")
+const HistoryFixture := preload("res://tests/test_journal_integration.gd")
 var passed := 0
 var failed := 0
 
@@ -213,9 +214,7 @@ func _boundary() -> void:
 	if sim == null:
 		_check("真实初次通关边界夹具", false)
 		return
-	var before := sim.snapshot()
-	before.schema_version = 21
-	before.erase("journal")
+	var before := HistoryFixture.legacy_v21_without_journal(sim.snapshot())
 	var sell := {"type": "trade", "payload": {"action": "sell", "id": "metal"}}
 	var built := 1 << Rules.ORDER.find("manufactured")
 	var filtered := 1 << Rules.ORDER.find("filter_installed")
@@ -238,9 +237,7 @@ func _boundary() -> void:
 			and clone.snapshot().journal == saved.journal and clone.query({"kind": "journal"}).get("first_mask") == (built | filtered))
 	clone.state.journal.observe(clone.state, clone._regions, {}, done.events)
 	_check("终章重复流入不追记事后交易", clone.snapshot().journal.get("first_mask") == (built | filtered))
-	var legacy := saved.duplicate(true)
-	legacy.schema_version = 21
-	legacy.erase("journal")
+	var legacy := HistoryFixture.legacy_v21_without_journal(saved)
 	_check("真实 v21 已获终章同一步再交易只记新实绩，不倒填回顾", sim.restore(legacy).ok and sim.submit(sell).ok
 			and sim.query({"kind": "journal"}).entries.keys() == ["manual_sale"]
 			and sim.snapshot().journal.get("first_mask") == 0 and sim.restore(sim.snapshot()).ok

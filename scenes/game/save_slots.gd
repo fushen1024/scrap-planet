@@ -26,6 +26,7 @@ var _in_game := false
 var _target := 0
 var _seed_text := ""
 var _action := ""
+var _restart_source := {}
 var _notice := ""
 var _clock := 0.0
 var _busy := false
@@ -64,6 +65,7 @@ func open(in_game := false) -> void:
 	_target = 0
 	_seed_text = ""
 	_action = ""
+	_restart_source = {}
 	_notice = ""
 	_busy = false
 	show()
@@ -155,10 +157,13 @@ func tap(point: Vector2) -> void:
 					_action = "new"
 				else:
 					_start(row.slot, "new")
+			"upgrade_pending":
+				# 不开放换种、替换或恢复上一代。玩家点此才继续核验首次升版。
+				_start(row.slot, "continue")
 			"future":
 				_notice = "版本不兼容，存档已保护"
 			"damaged":
-				_notice = "无法读取，存档已保护"
+				_notice = str(row.get("error", "无法读取，存档已保护"))
 			_:
 				if manage_rect(row.slot).has_point(point):
 					_target = row.slot
@@ -202,6 +207,15 @@ func _manage_tap(point: Vector2) -> void:
 		if _rows[_target - 1].get("archive_locked", false):
 			_notice = "旧档异常，已停止替换"
 		else:
+			_restart_source = {}
+			if _rows[_target - 1].get("generator_version") == ConfigLoader.CONTINUITY_GENERATOR_VERSION:
+				var before := SaveManager.prepare_continuity_restart(_target)
+				if not before.ok:
+					open(_in_game)
+					_notice = before.error
+					return
+				_rows[_target - 1] = before.row
+				_restart_source = before.source
 			_action = "replace"
 	elif restore_rect().has_point(point) and not _rows[_target - 1].previous.is_empty():
 		_action = "restore"
@@ -214,7 +228,16 @@ func _start(slot: int, action: String, world_seed := DEFAULT_SEED) -> void:
 		_job = Settlement.new()
 		_handle_settlement(_job.begin(slot))
 		return
-	var result := SaveManager.start_slot(slot, action, world_seed)
+	var result: Dictionary
+	if action == "new":
+		# This is the development candidate size, not a published Android size decision.
+		result = SaveManager.start_slot(slot, action, world_seed, ConfigLoader.CONTINUITY_GENERATOR_VERSION,
+				ConfigLoader.DEFAULT_WORLD_SIZE)
+	elif action == "replace" and not _restart_source.is_empty():
+		result = SaveManager.start_slot(slot, action, world_seed, ConfigLoader.CONTINUITY_GENERATOR_VERSION,
+				_rows[slot - 1].world_size, _restart_source)
+	else:
+		result = SaveManager.start_slot(slot, action, world_seed)
 	if result.ok:
 		hide()
 		selected.emit(result.simulation)
@@ -468,17 +491,22 @@ func _draw_card(row: Dictionary) -> void:
 		var choice := seed_rect(number)
 		_button(choice.grow_individual(-3, -5, -6, -5), "选种", Color("24544f"), MINT)
 		return
+	if row.status == "upgrade_pending":
+		_text("升级待核对 · 点击继续", content + Vector2(0, -3), SAND)
+		_text("请勿用旧版打开此档", content + Vector2(0, 12), SILVER)
+		draw_texture(WARNING, Vector2(rect.end.x - 26, center.y - 6))
+		return
 	if locked:
 		_text("版本不兼容" if row.status == "future" else "存档异常", content + Vector2(0, -3), DANGER)
 		_text("已保护原文件", content + Vector2(0, 12), SILVER)
 		draw_texture(WARNING, Vector2(rect.end.x - 26, center.y - 6))
 		return
 	_text(row.name, content + Vector2(0, -3), CLOUD)
-	var detail := "开放 %02d 区" % row.unlocked
+	var detail := "清扫机 %d 台" % row.devices
 	if row.status == "backup":
 		detail = "备份可用"
-	elif row.devices > 0:
-		detail = "已开%d区 / %d台" % [row.unlocked, row.devices]
+	elif row.has("visited_count"):
+		detail = "到访%d地 / %d台" % [row.visited_count, row.devices]
 	_text(detail, content + Vector2(0, 12), SAND if row.status == "backup" else MINT)
 	_button(Rect2(Vector2(rect.end.x - 66, center.y - 12), Vector2(36, 24)), "继续", SAND, NIGHT)
 	var menu := manage_rect(number).get_center().floor()
@@ -528,7 +556,8 @@ func _draw_manage(row: Dictionary) -> void:
 	draw_rect(Rect2(p + Vector2(12, 29), Vector2(246, 1)), Color("375565"))
 	if _action.is_empty():
 		_center("种子 %d" % row.world_seed, p + Vector2(205, 22), MINT)
-		_text("%s · 已开%d区 · 清扫机%d台" % [row.name, row.unlocked, row.devices], p + Vector2(12, 43), CLOUD)
+		var visits := " · 到访%d地" % row.visited_count if row.has("visited_count") else ""
+		_text("%s%s · 清扫机%d台" % [row.name, visits, row.devices], p + Vector2(12, 43), CLOUD)
 		_text("保存于 " + _date(row.saved_at), p + Vector2(12, 58), SILVER)
 		_button(replace_rect(), "重新开始", Color("67493e"), DANGER)
 		if row.previous.is_empty():

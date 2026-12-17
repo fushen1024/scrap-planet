@@ -10,12 +10,23 @@ var failed := 0
 var sim: Simulation
 
 
+## 合成 v41 快移许可或 v37 兼容帧，只从历史读端赋权，不把许可当作已到访。
+static func legacy_fixture_frame(data: Dictionary, version := 41) -> Dictionary:
+	data.schema_version = version
+	data.unlocked_level = 2
+	data.erase("visited")
+	data.erase("waypoints")
+	data.water.erase("diving")
+	return data
+
+
 static func fixture(seeded := true) -> Simulation:
 	if not SaveManager.is_test_directory():
 		return null
 	var game := Simulation.new()
 	game.setup(ConfigLoader.load_level_config(0, SEED))
-	game.unlocked_level = 2
+	if not game.restore(legacy_fixture_frame(game.snapshot())).ok:
+		return null
 	var w := game.state
 	w.add_materials({"metal": 12, "plastic": 8, "organic": 2})
 	for pos in [A, B]:

@@ -59,7 +59,10 @@ static func _depot(home, map: TestMap, index: Variant) -> Vector2:
 			or map.width != Water.Roads.SIZE or map.height != Water.Roads.SIZE or home.water.rows.size() != map.height \
 			or not index is int or index < 0 or index >= A.MAX_DEPOTS or index >= home.logistics.depots.size():
 		return Vector2.INF
-	var pos: Vector2 = home.logistics.depots[index].pos
+	var depot: Dictionary = home.logistics.depots[index]
+	if is_same(depot.get("draining"), true):
+		return Vector2.INF
+	var pos: Vector2 = depot.pos
 	return pos if _land(home, map, pos) and pos == pos.floor() + HALF else Vector2.INF
 
 

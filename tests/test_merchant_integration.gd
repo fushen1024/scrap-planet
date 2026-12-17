@@ -3,6 +3,8 @@ extends SceneTree
 ## 只走模拟入口。商会是全局经济状态，不是区块状态，也不从种子推断档位身份。
 const HAUL := "salvage_union"
 const GUILD := "growers_guild"
+const Historical := preload("res://tests/test_recovery_integration.gd")
+const LegacyFixture := preload("res://tests/test_planet_integration.gd")
 var passed := 0
 var failed := 0
 
@@ -22,6 +24,36 @@ func _new() -> Simulation:
 	sim.setup(ConfigLoader.load_level_config(0))
 	sim.state.add_materials({"metal": 30, "plastic": 10})
 	return sim
+
+
+## v13/v16 夹具去除未来字段，但保留商会/交易账供测试显式检查或注入断言。
+static func early_market_frame(data: Dictionary, version: int) -> Dictionary:
+	var legacy := Historical.historic_profile(data, version, 1)
+	legacy.industry.erase("bench_level")
+	for key in ["remediation", "planet", "journal", "recovery", "harvester_license", "harvesters", "refineries"]:
+		legacy.erase(key)
+	if version == 13:
+		legacy.erase("power")
+		legacy.erase("ecology")
+	else:
+		legacy.ecology.version = 1
+	return legacy
+
+
+## 在发报价之前导入历史通行许可（不伪造到访），并验证原始时钟与全局账未变。
+static func prepare_market_travel(sim: Simulation) -> bool:
+	var before := sim.snapshot()
+	if not LegacyFixture.legacy_fixture_access(sim, 2):
+		return false
+	var after := sim.snapshot()
+	return after.tick == before.tick and after.merchants == before.merchants and after.trade == before.trade
+
+
+static func travel_at_same_tick(sim: Simulation, id: int) -> bool:
+	var start := sim.state.tick
+	var result := sim.submit({"type": &"fast_travel", "payload": {"id": id}})
+	return result.ok and sim.state.level_id == id and sim.state.visited.has(id) and sim.state.tick == start \
+			and result.events.size() == 1 and result.events[0].type == &"fast_traveled" and result.events[0].tick == start
 
 
 func _quote(sim: Simulation, n := 1) -> Dictionary:
@@ -73,7 +105,7 @@ func _board() -> void:
 
 func _regions_and_sessions() -> void:
 	var sim := _new()
-	if not _check("全局账本首次成交", _sell(sim, _quote(sim, 5)).ok):
+	if not _check("全局账本首次成交", prepare_market_travel(sim) and _sell(sim, _quote(sim, 5)).ok):
 		return
 	var before := sim.snapshot()
 	var quote := _quote(sim)
@@ -81,13 +113,12 @@ func _regions_and_sessions() -> void:
 	_check("同种、同库存、同轮次的其他实例不接受本档报价", clone.restore(before).ok
 		and clone.snapshot() == before and _reject(clone, quote) and _quote(clone).price == quote.price)
 	_check("原档重载也使旧确认失效", sim.restore(before).ok and _reject(sim, quote))
-	sim.unlocked_level = 2
 	quote = _quote(sim)
-	_check("换区携带余额和需求，不复用旧确认单", sim.load_level(ConfigLoader.load_level_config(1)).ok
+	_check("换区携带余额和需求，不复用旧确认单", travel_at_same_tick(sim, 2)
 		and _reject(sim, quote) and _quote(sim).remaining == 7 and sim.state.industry.coins == 28
 		and not sim.snapshot().regions["1"].has("merchants"))
 	_check("第二区出售后首区可见相同需求，往返不会复活报价", _sell(sim, _quote(sim, 3)).ok
-		and sim.load_level(ConfigLoader.load_level_config(0)).ok and _quote(sim).remaining == 4
+		and travel_at_same_tick(sim, 1) and _quote(sim).remaining == 4
 		and _quote(sim).price == 3 and sim.state.industry.coins == 40 and _reject(sim, quote))
 	sim.setup(ConfigLoader.load_level_config(0))
 	_check("同种新档没有继承旧账", sim.snapshot().merchants == {"epoch": 0, "stock": {}} and sim.state.industry.coins == 0)
@@ -95,9 +126,7 @@ func _regions_and_sessions() -> void:
 
 func _saves() -> void:
 	var sim := _new()
-	var old := sim.snapshot()
-	old.schema_version = 13
-	old.erase("power")
+	var old := early_market_frame(sim.snapshot(), 13)
 	old.erase("merchants")
 	old.erase("trade")
 	old.tick = 1807
@@ -122,10 +151,12 @@ func _saves() -> void:
 	var missing := raw.duplicate(true)
 	missing.erase("merchants")
 	_check("v14 缺账、错轮、布尔数量与超量均拒绝，原档不变", intact and not sim.restore(missing).ok and sim.snapshot() == raw)
-	var downgrade := raw.duplicate(true)
-	downgrade.schema_version = 13
-	downgrade.erase("power")
-	_check("不能把已有收购记录的存档伪装成旧格式重置需求", not sim.restore(downgrade).ok and sim.snapshot() == raw)
+	var downgrade := early_market_frame(raw, 13)
+	downgrade.erase("trade")
+	var control := downgrade.duplicate(true)
+	control.erase("merchants")
+	_check("不能把已有收购记录的存档伪装成旧格式重置需求", Simulation.new().restore(control).ok
+		and not sim.restore(downgrade).ok and sim.snapshot() == raw)
 
 
 func _turnover() -> void:
@@ -149,4 +180,4 @@ func _init() -> void:
 	_saves()
 	_turnover()
 	print("通过 %d 项，失败 %d 项" % [passed, failed])
-	quit(0 if failed == 0 else 1)
+	quit(0 if failed == 0 and passed == 20 else 1)

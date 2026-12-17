@@ -157,18 +157,45 @@ func _land() -> void:
 	_check("同一存档不能把沙地物种偷换成林地物种", not e.restore(away, bad, 20, {"5": dry}) and e.snapshot() == saved)
 
 
-func _collect(w: WorldState, count := 23) -> void:
-	for f in w.water.finds.values():
+## 站位是合成阈值夹具，正式层命令和拾取回执仍须真实发生。
+func _collect(sim: Simulation, count: int) -> bool:
+	var w := sim.state
+	for id in w.water.finds:
 		if w.water.taken.size() >= count:
 			break
-		w.robot.pos = f.position
+		if w.water.taken.has(id):
+			continue
+		var row: Dictionary = w.water.finds[id]
+		var layer := w.water.find_layer(id)
+		if layer < WorldState.Water.SURFACE:
+			return false
+		if layer > w.water.equipment:
+			continue
+		w.robot.pos = row.position
+		w.water.sync_layer(w.robot.pos)
+		if layer == WorldState.Water.DEEP and not w.water.diving:
+			if not sim.submit({"type": "water_layer", "payload": {"diving": true}}).ok:
+				return false
 		w.cargo.clear()
-		w.water.collect(w, 0.1, [])
+		var events := []
+		w.water.collect(w, 0.1, events)
+		if events.size() != 1 or events[0].type != &"waste_collected" \
+				or events[0].payload.waste_id != id or w.cargo != {row.item_id: 1}:
+			return false
+		w.water.collect(w, 0.1, events)
+		if events.size() != 1 or w.cargo != {row.item_id: 1}:
+			return false
 	w.cargo.clear()
+	if w.water.diving and not sim.submit({"type": "water_layer", "payload": {"diving": false}}).ok:
+		return false
+	return w.water.taken.size() == count
 
 
 func _water() -> void:
-	var w := _world(1, 38157)
+	var sim := Simulation.new()
+	sim.setup(ConfigLoader.load_level_config(0, 38157))
+	var w := sim.state
+	w.industry.coins = 2000
 	var e := w.ecology
 	_check("独立西部水域不借用陆地清理率", _clean(w) and e.view(w).quality == 10000 and e.view(w).west_water.quality == 0
 			and not e.view(w).west_water.rows.is_empty() and _deny(w, BUY, "coastal_kelp"))
@@ -177,26 +204,20 @@ func _water() -> void:
 	w.materials = {"metal": 11, "plastic": 7, "organic": 4}
 	_check("浮航后仍须水面清理", w.water.install(w, "float") == &""
 			and _deny(w, ADD, "coastal_kelp", true, &"unsuitable_habitat"))
-	_collect(w, 11)
-	_check("11/23 低于半数拒种", e.advance(w, {}) and _deny(w, ADD, "coastal_kelp", true, &"unsuitable_habitat"))
-	_collect(w, 12)
-	_check("12/23 海藻已适配而浮叶仍须等待", e.advance(w, {}) and e.view(w).west_water.rows[0].can_introduce
+	_check("11/23 低于半数拒种", _collect(sim, 11) and e.advance(w, {}) and _deny(w, ADD, "coastal_kelp", true, &"unsuitable_habitat"))
+	_check("12/23 海藻已适配而浮叶仍须等待", _collect(sim, 12) and e.advance(w, {}) and e.view(w).west_water.rows[0].can_introduce
 			and e.view(w).west_water.rows[1].reason == &"unsuitable_habitat")
-	_collect(w)
-	_check("可浮航的十五件足以种藻和浮叶", w.water.taken.size() == 15 and e.advance(w, {})
+	_check("可浮航的十五件足以种藻和浮叶", _collect(sim, 15) and e.advance(w, {})
 			and e.view(w).west_water.quality == 6521 and _cmd(w, ADD, "coastal_kelp", 3, true).ok
 			and _cmd(w, BUY, "floating_leaf", 1, true).ok and _cmd(w, ADD, "floating_leaf", 1, true).ok)
 	_check("礁鱼必须有潜水能力", _cmd(w, BUY, "reef_fish", 2, true).ok
 			and _deny(w, ADD, "reef_fish", true, &"equipment_required"))
 	_check("潜水不替代环境质量", w.water.install(w, "dive") == &""
 			and _deny(w, ADD, "reef_fish", true, &"unsuitable_habitat"))
-	_collect(w, 20)
-	_check("20/23 鱼群未达标", e.advance(w, {}) and _deny(w, ADD, "reef_fish", true, &"unsuitable_habitat"))
-	_collect(w, 21)
-	_check("21/23 能放鱼但并非完整清理", e.advance(w, {}) and e.view(w).west_water.rows[2].can_introduce
+	_check("20/23 鱼群未达标", _collect(sim, 20) and e.advance(w, {}) and _deny(w, ADD, "reef_fish", true, &"unsuitable_habitat"))
+	_check("21/23 能放鱼但并非完整清理", _collect(sim, 21) and e.advance(w, {}) and e.view(w).west_water.rows[2].can_introduce
 			and e.view(w).west_water.cleanliness < 10000)
-	_collect(w)
-	_check("清理全部真实水域并放归，不污染首区陆地种群", w.water.taken.size() == 23 and e.advance(w, {})
+	_check("清理全部真实水域并放归，不污染首区陆地种群", _collect(sim, 23) and e.advance(w, {})
 			and _cmd(w, ADD, "reef_fish", 2, true).ok and e.populations(w).is_empty()
 			and e.water_populations(w) == {"coastal_kelp": 3, "floating_leaf": 1, "reef_fish": 2})
 	var saved := e.snapshot()

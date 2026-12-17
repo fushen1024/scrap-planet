@@ -5,6 +5,8 @@ const R := preload("res://data/sorting_rules.gd")
 const Routes := preload("res://core/sorting_routes.gd")
 const Sites := preload("res://core/refinery_sites.gd")
 const VERSION := 1
+const IndustryRules := preload("res://data/industry_rules.gd")
+const COUNTER_VERSION := 1
 const LIMIT := 2147483647
 var _seed := -1
 var _active_id := 0
@@ -17,6 +19,7 @@ var _routes := {}
 var _order := []
 var _managed := {}
 var _revision := 0
+var _player_action := false
 const NONE := {}
 
 
@@ -45,6 +48,11 @@ func bound_depot(level: int, index: int) -> bool:
 
 func bound_normal(level: int) -> bool:
 	return level == 1 and _keeps.has("normal")
+
+
+## 离线候选来自新解码的独立账。自动包裹会变更库存与修订，但不能夹带交互命令。
+func has_player_action() -> bool:
+	return _player_action
 
 
 func pending_goods() -> bool:
@@ -152,6 +160,8 @@ func _display(world: WorldState, sources: Dictionary) -> Dictionary:
 		var booked := _reserved(int(key))
 		bins[key] = {"position": Vector2(bin.x + 0.5, bin.y + 0.5), "stock": bin.stock.duplicate(),
 			"used": used, "reserved": booked, "free": R.CAPACITY - used - booked}
+		if bin.has("trade_point"):
+			bins[key]["trade_point"] = bin.trade_point.duplicate()
 	for line in _lines:
 		var row: Dictionary = _routes[_rank(line)].duplicate(true)
 		row.merge({"source": line.source, "index": line.index, "id": line.id, "priority": line.priority,
@@ -232,6 +242,70 @@ func _pickup(world: WorldState, map: TestMap, index: int) -> Dictionary:
 	return _seal(world, {"action": "collect", "price": 0, "index": index, "materials": bin.stock.duplicate()})
 
 
+static func _kit(sku: Variant) -> bool:
+	if sku is String:
+		for grade in IndustryRules.GRADES.size():
+			if sku == "factory_kit/%d" % grade:
+				return true
+	return false
+
+
+## 首区实箱是唯一柜台载体。接线已付费，扩建再实扣一件指定套件；拆柜不退件。
+func _counter_bid(world: WorldState, map: TestMap, p: Dictionary) -> Dictionary:
+	var bin: Dictionary = _bins.get(str(p.index), {})
+	if bin.is_empty() or bin.is_read_only() or _last_tick != world.tick:
+		return {}
+	var pos := Vector2(bin.x + 0.5, bin.y + 0.5)
+	if world.logistics.depots[p.index].pos != pos:
+		return {}
+	var bid := {"index": p.index, "action": p.action, "position": pos}
+	if p.action == "trade_install":
+		if bin.has("trade_point") or not _kit(p.get("kit")) or not world.industry.discovered.has("factory_kit") \
+				or world.industry.products.is_read_only() or map == null or not Routes.can_collect(world, map, p.index):
+			return {}
+		var available := int(world.industry.products.get(p.kit, 0)) - world.industry.production.reserved(p.kit)
+		if available < 1:
+			return {}
+		bid.merge({"price": 0, "kit": p.kit, "available": available})
+	elif not bin.has("trade_point"):
+		return {}
+	elif p.action == "trade_remove":
+		if not bin.stock.is_empty() or _reserved(p.index) > 0 or map == null or not Routes.can_collect(world, map, p.index):
+			return {}
+		bid.merge({"price": 0, "refund": 0, "kit": bin.trade_point.kit, "built_tick": bin.trade_point.built_tick})
+	else:
+		if not p.get("merchant_id") is String or not p.get("id") is String or p.id not in R.MATERIALS \
+				or not p.get("quantity") is int or p.quantity < 1 or not p.get("keep") is int \
+				or p.keep < 0 or p.keep > R.CAPACITY or bin.stock.is_read_only():
+			return {}
+		# 预约是尚未到箱的包，已由容量单独计入，不能从现货扣两遍。
+		var stock := int(bin.stock.get(p.id, 0))
+		if p.quantity > stock - p.keep:
+			return {}
+		var terms := world.merchants.counter_line(world, p.merchant_id, p.id, p.quantity, stock)
+		if terms.is_empty():
+			return {}
+		bid.merge(terms)
+		bid.merge({"keep": p.keep, "kit": bin.trade_point.kit, "built_tick": bin.trade_point.built_tick})
+	return _seal(world, bid)
+
+
+## 交割只由当前商会的售货事务调用。复查整张已封签的订单，不能按外部传入数值扣任意仓。
+func _debit_counter(world: WorldState, payload: Dictionary) -> Dictionary:
+	if not is_same(payload.get("action"), "trade_sell"):
+		return {}
+	var q := _bid(world, null, payload)
+	if q.is_empty() or not _same(q, payload):
+		return {}
+	var stock: Dictionary = _bins[str(q.index)].stock
+	stock[q.id] -= q.quantity
+	if stock[q.id] == 0:
+		stock.erase(q.id)
+	_player_action = true
+	_revision += 1
+	return q
+
+
 static func _args(request: Dictionary) -> bool:
 	return request.get("priority") is int and request.priority >= 1 and request.priority <= R.MAX_PRIORITY \
 		and request.get("keep") is int and request.keep >= 0 and request.keep <= R.KEEP
@@ -244,6 +318,8 @@ func _bid(world: WorldState, map: TestMap, p: Dictionary) -> Dictionary:
 	var i: int = p.index
 	if p.action == "collect":
 		return _pickup(world, map, i)
+	if p.action in ["trade_install", "trade_sell", "trade_remove"]:
+		return _counter_bid(world, map, p)
 	if not p.get("source") is String or p.source not in R.SOURCES or (p.source == "wet" and not _wet(world)):
 		return {}
 	var source: String = p.source
@@ -274,6 +350,8 @@ func _bid(world: WorldState, map: TestMap, p: Dictionary) -> Dictionary:
 	elif p.action == "disconnect":
 		if not line.packet.is_empty() or not _bins[str(i)].stock.is_empty():
 			return {}
+		if _bins[str(i)].has("trade_point") and not _lines.any(func(other): return other.index == i and other.source != source):
+			return {}
 		out["refund"] = 0
 	else:
 		return {}
@@ -283,7 +361,8 @@ func _bid(world: WorldState, map: TestMap, p: Dictionary) -> Dictionary:
 func quote(world: WorldState, map: TestMap, request: Dictionary) -> Dictionary:
 	if not request.get("action") is String:
 		return {}
-	var size: int = {"connect": 6, "configure": 6, "disconnect": 3, "collect": 2}.get(request.action, -1)
+	var size: int = {"connect": 6, "configure": 6, "disconnect": 3, "collect": 2,
+		"trade_install": 3, "trade_sell": 6, "trade_remove": 2}.get(request.action, -1)
 	if request.size() != size:
 		return {}
 	for key in request:
@@ -322,6 +401,8 @@ func _unlink(q: Dictionary) -> void:
 
 
 func command(world: WorldState, map: TestMap, payload: Dictionary) -> Dictionary:
+	if is_same(payload.get("action"), "trade_sell") and _owns(world):
+		return world.merchants.sell_from_counter(world, payload)
 	var q := _bid(world, map, payload)
 	if q.is_empty() or not _same(q, payload):
 		return _fail(&"quote_changed")
@@ -329,6 +410,16 @@ func command(world: WorldState, map: TestMap, payload: Dictionary) -> Dictionary
 		return _fail(&"insufficient_coins")
 	var kind: StringName
 	match q.action:
+		"trade_install":
+			var stock: Dictionary = world.industry.products
+			stock[q.kit] -= 1
+			if stock[q.kit] == 0:
+				stock.erase(q.kit)
+			_bins[str(q.index)]["trade_point"] = {"version": COUNTER_VERSION, "kit": q.kit, "built_tick": world.tick}
+			kind = &"counter_installed"
+		"trade_remove":
+			_bins[str(q.index)].erase("trade_point")
+			kind = &"counter_removed"
 		"connect":
 			_link(world, q)
 			kind = &"sorting_connected"
@@ -345,6 +436,7 @@ func command(world: WorldState, map: TestMap, payload: Dictionary) -> Dictionary
 			_bins[str(q.index)].stock.clear()
 			world.add_materials(q.materials)
 			kind = &"sorting_collected"
+	_player_action = true
 	_revision += 1
 	_reindex()
 	q.erase("quote_id")
@@ -438,8 +530,10 @@ static func _decode_line(raw: Variant, tick: int) -> Dictionary:
 
 ## 整箱未提空时禁止拆线，因此每种实箱材料必须有仍存在的已付线路和足够旅行时间。
 ## 还原过程仅使用已校验地图、仓位与时钟，不接受存档指定长度、价钱、预占或倒计时。
-static func _decode_bin(raw: Variant, path: Dictionary, reserved: int, possible: Dictionary) -> Dictionary:
-	if not _row(raw, 3) or not _integer(raw.get("x"), 0, 63) or not _integer(raw.get("y"), 0, 63) \
+static func _decode_bin(raw: Variant, path: Dictionary, reserved: int, possible: Dictionary,
+		world: WorldState, version: int) -> Dictionary:
+	var installed: bool = raw is Dictionary and raw.has("trade_point")
+	if not _row(raw, 3 + int(installed)) or not _integer(raw.get("x"), 0, 63) or not _integer(raw.get("y"), 0, 63) \
 			or path.to != Vector2(raw.x + 0.5, raw.y + 0.5) or not raw.get("stock") is Dictionary \
 			or raw.stock.size() > R.MATERIALS.size():
 		return {}
@@ -452,7 +546,15 @@ static func _decode_bin(raw: Variant, path: Dictionary, reserved: int, possible:
 			return {}
 		stock[id] = int(raw.stock[id])
 		free -= stock[id]
-	return {"x": int(raw.x), "y": int(raw.y), "stock": stock}
+	var bin := {"x": int(raw.x), "y": int(raw.y), "stock": stock}
+	if installed:
+		var point = raw.trade_point
+		if version < 38 or not _row(point, 3) or not _integer(point.get("version"), COUNTER_VERSION, COUNTER_VERSION) \
+				or not _kit(point.get("kit")) or not world.industry.discovered.has("factory_kit") \
+				or not _integer(point.get("built_tick"), 0, world.tick):
+			return {}
+		bin["trade_point"] = {"version": COUNTER_VERSION, "kit": point.kit, "built_tick": int(point.built_tick)}
+	return bin
 
 
 func restore(world: WorldState, raw: Variant, version: int, home: WorldState) -> bool:
@@ -516,7 +618,7 @@ func restore(world: WorldState, raw: Variant, version: int, home: WorldState) ->
 	for line in lines:
 		var key := str(line.index)
 		if not bins.has(key):
-			var bin := _decode_bin(raw.bins.get(key), routes[_rank(line)], booked[key], possible[key])
+			var bin := _decode_bin(raw.bins.get(key), routes[_rank(line)], booked[key], possible[key], world, version)
 			if bin.is_empty():
 				return false
 			bins[key] = bin

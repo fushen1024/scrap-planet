@@ -33,8 +33,17 @@ func _check(label: String, ok: bool) -> void:
 func _new(world_seed := 2024) -> Simulation:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, world_seed))
-	sim.unlocked_level = 4
 	return sim
+
+
+## Synthetic historical root only; preserve native region and plant coordinates.
+func _old(data: Dictionary, version: int, limit := 4) -> Dictionary:
+	data.schema_version = version
+	data.unlocked_level = limit
+	data.erase("visited")
+	data.erase("waypoints")
+	data.water.erase("diving")
+	return data
 
 
 func _site(row: Dictionary, pos: Vector2) -> void:
@@ -57,7 +66,7 @@ func _active() -> void:
 	returning.path = [Vector2i(MOVED)]
 	var data := original.snapshot()
 	_check("新档按当前版本写入", data.schema_version == WorldState.SCHEMA_VERSION)
-	data.schema_version = 12
+	_old(data, 12)
 	_site(data, MOVED)
 	# 新线 10 格，旧线只有 5 格。若先读仓再移场，60 步在途包会被误判为超时。
 	data.depots = [{"x": 4, "y": 28, "connected": true, "remaining": 60, "packet": {"metal": 6}}]
@@ -78,10 +87,11 @@ func _active() -> void:
 
 func _migration() -> void:
 	for world_seed in [2024, 97]:
-		var source := _new(world_seed)
-		source.load_level(ConfigLoader.load_level_config(1, world_seed))
-		var old := source.snapshot()
-		old.schema_version = 11
+		var home := _new(world_seed)
+		var source := Simulation.new()
+		source.setup(ConfigLoader.load_level_config(1,world_seed))
+		var old := _old(source.snapshot(),11)
+		old.regions = {"1": home.state.region_save()}
 		var sim := Simulation.new()
 		var ok: bool = sim.restore(old).ok
 		_check("v11 原址升级且保留种子 %d" % world_seed, ok and sim.snapshot().schema_version == WorldState.SCHEMA_VERSION
@@ -96,8 +106,7 @@ func _migration() -> void:
 		moved.schema_version = 11
 		_check("热缓存也不能让 v11 远区携带新场址 %d" % world_seed,
 			not sim.restore(moved).ok and sim.snapshot() == before)
-		var forged := _new(world_seed).snapshot()
-		forged.schema_version = 11
+		var forged := _old(_new(world_seed).snapshot(),11)
 		_site(forged, MOVED)
 		_check("v11 活动区也必须匹配旧址 %d" % world_seed, not sim.restore(forged).ok and sim.snapshot() == before)
 		_check("回访冻结区从新场址启动 %d" % world_seed, warmed and sim.load_level(ConfigLoader.load_level_config(0, world_seed)).ok
@@ -118,14 +127,13 @@ func _invalid() -> void:
 	_site(conflict, MOVED)
 	# 向北两格符合旧仓距，但会覆盖场房。原址的老仓必须能继续、重存，迁场后不可再这样放。
 	conflict.depots = [{"x": 10, "y": 30, "connected": false, "remaining": 0, "packet": {}}]
-	var old := before.duplicate(true)
-	old.schema_version = 11
+	var old := _old(before.duplicate(true),11)
 	old.depots = [{"x": 7, "y": 24, "connected": false, "remaining": 0, "packet": {}}]
 	var legacy := Simulation.new()
 	_check("原址老仓可重存，迁场与仓重叠拒绝", legacy.restore(old).ok and legacy.restore(legacy.snapshot()).ok
 		and legacy.snapshot().depots == old.depots and not sim.restore(conflict).ok and sim.snapshot() == before)
 	var newer := before.duplicate(true)
-	newer.schema_version = WorldState.SCHEMA_VERSION + 1
+	newer.schema_version = SaveManager.Migration.SWEEPER_SCHEMA + 1
 	_check("未来版本不降级", sim.restore(newer).code == &"unsupported_save_version" and sim.snapshot() == before)
 
 
@@ -149,8 +157,17 @@ func _custom_slot() -> void:
 	_check("自选种子与默认槽分离", first.ok and custom.ok and not SaveManager.save(first.simulation))
 	if not custom.ok:
 		return
-	var sim: Simulation = custom.simulation
-	sim.unlocked_level = 4
+	var raw := _old(custom.simulation.snapshot(),41)
+	raw.saved_at = 1700000000
+	raw.last_wall_time = raw.saved_at
+	var fixture := FileAccess.open(SaveManager.path(SaveManager.SAVE),FileAccess.WRITE)
+	fixture.store_string(JSON.stringify(raw,"",true,true))
+	fixture.close()
+	var entitled := SaveManager.start_slot(2,"continue")
+	if not entitled.ok:
+		_check("自选生成区实际迁场", false)
+		return
+	var sim: Simulation = entitled.simulation
 	var cfg := ConfigLoader.load_level_config(3, 97)
 	var entered: bool = sim.load_level(cfg).ok
 	var site := _offer(sim, "facility")
@@ -207,7 +224,7 @@ func _custom_slot() -> void:
 	var path := SaveManager.path(SaveManager.SAVE)
 	var main_hash := FileAccess.get_sha256(path)
 	var backup := SaveManager.path(SaveManager.BACKUP)
-	saved.schema_version = WorldState.SCHEMA_VERSION + 1
+	saved.schema_version = SaveManager.Migration.SWEEPER_SCHEMA + 1
 	var file := FileAccess.open(backup, FileAccess.WRITE)
 	file.store_string(JSON.stringify(saved, "", true, true))
 	file.close()
@@ -225,14 +242,16 @@ func _industrial_schema() -> void:
 		return
 	var main := SaveManager.path(SaveManager.SAVE)
 	var backup := SaveManager.path(SaveManager.BACKUP)
-	var old := _new().snapshot()
-	old.schema_version = 12
+	var old := _old(_new().snapshot(),12)
 	var file := FileAccess.open(main, FileAccess.WRITE)
 	file.store_string(JSON.stringify(old, "", true, true))
 	file.close()
 	var old_hash := FileAccess.get_sha256(main)
-	var sim := Simulation.new()
-	_check("允许读取 v12 原档", SaveManager.load_into(sim) and not SaveManager.recovered)
+	var opened := SaveManager.start_slot(1,"continue")
+	_check("允许读取 v12 原档", opened.ok and not SaveManager.recovered)
+	if not opened.ok:
+		return
+	var sim: Simulation = opened.simulation
 	sim.state.robot.pos = START + Vector2.DOWN
 	sim.state.add_materials({"metal": 5, "plastic": 1})
 	var blank := sim.submit({"type": "manufacture", "payload": {"line": "industrial", "amounts": [3, 0, 0]}})
@@ -252,7 +271,7 @@ func _industrial_schema() -> void:
 		and loaded.snapshot().production == sim.snapshot().production
 		and loaded.snapshot().production.plans.plan_1.versions[0].model == 2
 		and loaded.snapshot().production.last.parts == parts)
-	data.schema_version = WorldState.SCHEMA_VERSION + 1
+	data.schema_version = SaveManager.Migration.SWEEPER_SCHEMA + 1
 	file = FileAccess.open(main, FileAccess.WRITE)
 	file.store_string(JSON.stringify(data, "", true, true))
 	file.close()

@@ -5,9 +5,11 @@ const BED := preload("res://assets/flora/coastal_kelp_loose.png")
 const PACK := preload("res://assets/flora/coastal_kelp_pack.png")
 const GOODS := preload("res://assets/materials/algae.png")
 const RULES := preload("res://data/industry_rules.gd")
+const MARKET := preload("res://data/merchant_rules.gd")
 const PLAN := preload("res://assets/ui/automation_blueprint.png")
 const ROTOR := preload("res://assets/materials/precision_rotor.png")
 var farm_open := false
+var sale_draft := {}
 var order := {}
 var buying := false
 var grade := -1
@@ -17,6 +19,7 @@ var expired := false
 
 func clear() -> void:
 	farm_open = false
+	sale_draft = {}
 	order = {}
 	grade = -1
 	pending = {}
@@ -220,6 +223,7 @@ func _operations(panel, farm: Dictionary) -> String:
 	panel._button(10, 89, 142, "保护 %d 株  >" % farm.keep, panel._send.bind("set_kelp_farm", _setting(farm, "keep", keep)))
 	panel._button(158, 89, 142, "配额 %s  >" % label, panel._send.bind("set_kelp_farm", _setting(farm, "quota", quota)), farm.quota == 0)
 	panel._button(10, 124, 86, "回藻床", clear)
+	panel._button(102, 124, 96, "自动卖 · 开" if farm.sale.enabled else "自动卖 · 关", _edit_sale.bind(farm.sale), farm.sale.enabled)
 	panel._button(204, 124, 96, "暂停" if farm.enabled else "开启", panel._send.bind("set_kelp_farm",
 		_setting(farm, "enabled", not farm.enabled)), not farm.enabled and farm.quota != 0, farm.quota != 0)
 	if farm.quota == 0:
@@ -229,9 +233,58 @@ func _operations(panel, farm: Dictionary) -> String:
 	return "点击轮换 · 设置立即生效"
 
 
+func _edit_sale(rule: Dictionary) -> void:
+	sale_draft = {"enabled": rule.enabled, "keep": rule.keep, "min_price": rule.min_price}
+
+
+func _change_sale(field: String, value: Variant) -> void:
+	sale_draft[field] = value
+
+
+func _cancel_sale() -> void:
+	sale_draft = {}
+
+
+func _save_sale(panel, farm: Dictionary) -> void:
+	var payload := sale_draft.merged({"world_seed": farm.world_seed, "level_id": farm.level_id})
+	_cancel_sale()
+	panel._send("set_kelp_sale", payload)
+
+
+func _sale(panel, farm: Dictionary) -> String:
+	var sale: Dictionary = farm.sale
+	var run: bool = sale_draft.enabled
+	var keep: int = sale_draft.keep
+	var price: int = sale_draft.min_price
+	var changed: bool = run != sale.enabled or (run and (keep != sale.keep or price != sale.min_price))
+	panel._icon(GOODS, 11, 34, 26)
+	panel._text(40, 50, 165, "园艺商会 · %s %d 币/份" % ["到港" if sale.docked else "远程", sale.price], panel.GOLD, false, 10)
+	panel._button(204, 35, 96, "自动卖 · 开" if run else "自动卖 · 关", _change_sale.bind("enabled", not run), run)
+	panel._button(10, 66, 40, "−", _change_sale.bind("keep", keep - 1), false, keep > 0)
+	panel._text(51, 82, 86, "留 %d 份" % keep, panel.LIGHT, true)
+	panel._button(138, 66, 40, "+", _change_sale.bind("keep", keep + 1), false, keep < 99)
+	var next_price: int = MARKET.KELP.docked if price == MARKET.KELP.remote else MARKET.KELP.remote
+	panel._button(184, 66, 116, "底价 %d 币  >" % price, _change_sale.bind("min_price", next_price))
+	var count := maxi(0, mini(sale.room, sale.available - keep))
+	var note := "关闭后不再自动出售" if sale.enabled else "点右上角开启自动出售"
+	if run:
+		note = "按现价可卖 %d 份 · 收入 %d 币" % [count, count * sale.price]
+		if sale.price < price:
+			note = "未达底价 · 等商会到港"
+		elif sale.available <= keep:
+			note = "库存未超留量 · 等待入库"
+		elif sale.room == 0:
+			note = "星际币已满 · 暂停出售"
+	panel._text(9, 108, 294, "可用 %d 份  ·  %s" % [sale.available, note], panel.MINT if run else panel.DIM, true, 10)
+	panel._button(10, 124, 86, "取消", _cancel_sale)
+	panel._text(97, 139, 106, "每 %d 秒核价" % roundi(float(MARKET.AUTO_TICKS) / WorldState.TICKS_PER_SECOND), panel.DIM, true, 10)
+	panel._button(204, 124, 96, "保存规则", _save_sale.bind(panel, farm), changed, changed)
+	return "停机也卖 · 留量不限制手卖和发电"
+
+
 func _farm(panel, farm: Dictionary) -> String:
 	if farm.installed:
-		return _operations(panel, farm)
+		return _operations(panel, farm) if sale_draft.is_empty() else _sale(panel, farm)
 	if not farm.blueprint.owned:
 		return _design(panel, farm)
 	return _install(panel, farm)

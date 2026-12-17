@@ -1,6 +1,8 @@
 extends RefCounted
 
 ## 远区只运行驻留机队、回收和运输。不推进玩家、增益、解锁或共享制造。
+const RemoteLand := preload("res://systems/world/remote_land.gd")
+const ArrivalCache := preload("res://systems/world/arrival_cache.gd")
 const Codec := preload("res://systems/progress/save_codec.gd")
 const Recycling := preload("res://core/recycling.gd")
 const Work := preload("res://core/powered_work.gd")
@@ -11,11 +13,22 @@ var _levels := []
 var _stalled := {}
 var _simulation: GDScript
 var _world_seed: int
+var _generator_version: int
+var _world_size: Vector2i
+var _storage_schema: int
 
 
-func _init(simulation: GDScript = null, world_seed := ConfigLoader.DEFAULT_WORLD_SEED) -> void:
+func _init(simulation: GDScript = null, world_seed := ConfigLoader.DEFAULT_WORLD_SEED,
+		version := 0, world_size := Vector2i.ZERO, storage_schema := WorldState.SCHEMA_VERSION) -> void:
 	_simulation = simulation
 	_world_seed = world_seed
+	_generator_version = ConfigLoader.generator_version(world_seed) if version == 0 else version
+	_world_size = world_size
+	_storage_schema = storage_schema
+
+
+func set_storage_schema(storage_schema: int) -> void:
+	_storage_schema = storage_schema
 
 
 ## 离线快进的只读前置检查。只接受已校验并由 region_save 规范化的冻结快照。
@@ -26,7 +39,8 @@ func can_idle_skip(regions: Dictionary) -> bool:
 	for key in regions:
 		var region = regions[key]
 		if not region is Dictionary or not region.get("level_id") is int or str(region.level_id) != key \
-				or region.get("world_seed") != _world_seed or not region.get("depots") is Array \
+				or region.get("world_seed") != _world_seed or region.get("generator_version") != _generator_version \
+				or not region.get("depots") is Array \
 				or not region.depots.is_empty() or not region.get("facilities") is Array or region.facilities.is_empty():
 			return false
 		if region.has("residents") and (not region.residents is Array or not region.residents.is_empty()):
@@ -54,32 +68,101 @@ func _busy(region: Dictionary) -> bool:
 	return false
 
 
+## 先核对类型与范围，防止缺值、非整数或溢出值在 int 转换时变成其他地点。
+func _region_key(region: Dictionary) -> String:
+	var id = region.get("level_id")
+	if not (id is int or id is float) or not (id >= 1 and id <= ConfigLoader.load_level_list().size()) or int(id) != id:
+		return ""
+	return str(int(id))
+
+
+## 仅接受本次 region_save 或已完整解码的远区。切区前调用方先完成其余校验，
+## 成功之后才可发布新活动区。旧区与远区同时持有同一份设备时拒绝覆盖。
+func stage_departure(region: Dictionary, force_open: bool) -> bool:
+	return _stage_prepared(region, force_open, null)
+
+
+func _stage_prepared(region: Dictionary, force_open: bool, arrivals: ArrivalCache) -> bool:
+	var key := _region_key(region)
+	if key.is_empty() or region.get("world_seed") != _world_seed or running.has(key) \
+			or region.get("generator_version") != _generator_version:
+		return false
+	if not force_open and not _busy(region):
+		return true
+	return _open(key, region, arrivals)
+
+
 func track(region: Dictionary) -> void:
-	if _busy(region) and not _open(str(region.level_id), region):
+	# 兼容旧调用：已运行的地点重复跟踪不重建、不重置进度。
+	var key := _region_key(region)
+	if key.is_empty() or (not running.has(key) and _busy(region) and not _open(key, region)):
 		push_error("远区产线配置与区域快照不一致")
 
 
 ## 供运输调度唤醒没有驻留机队的已访问基地，拒绝未访问和当前区域。
 func ensure(key: String, regions: Dictionary) -> bool:
-	return running.has(key) or (regions.has(key) and _open(key, regions[key]))
+	return running.has(key) or (regions.get(key) is Dictionary and _open(key, regions[key]))
 
 
-func _open(key: String, region: Dictionary) -> bool:
+func _open(key: String, region: Dictionary, arrivals: ArrivalCache = null) -> bool:
 	if running.has(key):
 		return true
-	var cfg := ConfigLoader.load_level_config(int(region.level_id) - 1, _world_seed)
-	var base := WorldState.new()
-	base.setup(cfg)
-	if not Codec.apply_region(base, region, false, false, cfg):
+	if key.is_empty() or _region_key(region) != key:
+		return false
+	# 只借地图和零进度的底图，设备、库存与在途每次以本步 region 为准。
+	var prepared := arrivals.take(int(region.level_id), _world_seed, _generator_version, _world_size) \
+			if arrivals != null else {}
+	var base: WorldState
+	var cfg: Dictionary
+	var terrain: TestMap
+	if prepared.is_empty():
+		base = WorldState.new()
+		cfg = RemoteLand.prepare(base, int(region.level_id), _world_seed, false, _generator_version, _world_size)
+	else:
+		base = prepared.world
+		cfg = prepared.config
+		terrain = prepared.terrain
+	if cfg.is_empty() or not Codec.apply_region(base, region, false, false, cfg, _storage_schema):
 		return false
 	if not base.devices.is_empty():
+		if _simulation == null:
+			return false
 		# 独立的寻路图、预约和事件队列。仅调用机队步骤，避免递归推进世界。
 		var worker = _simulation.new()
-		worker._activate(base, cfg)
+		worker._activate(base, cfg, false, terrain, false)
 		_workers[key] = worker
 	running[key] = base
 	order = running.keys()
 	order.sort_custom(func(a, b): return int(a) < int(b))
+	return true
+
+
+## 已打开的无设备远端没有 _workers 条目；接收真实驻机时补开并解除旧满仓休眠。
+func adopt_sweeper(active: WorldState, row: Dictionary) -> bool:
+	var key := str(row.target)
+	var owner: WorldState = running.get(key)
+	if owner == null or owner.world_seed != active.world_seed or _simulation == null \
+			or owner.generator_version != active.generator_version or owner.world_size != active.world_size:
+		return false
+	var worker = _workers.get(key)
+	var terrain: TestMap
+	var cfg := {}
+	if worker == null:
+		cfg = active.water.geo.center_config(owner.level_id, false)
+		if cfg.is_empty():
+			return false
+		terrain = TestMap.new()
+		terrain.setup(cfg.map_width, cfg.map_height, cfg.blocked_cells)
+	else:
+		terrain = worker.map
+	if not owner.adopt_sweeper(row, terrain):
+		return false
+	owner.tick = active.tick
+	if worker == null:
+		worker = _simulation.new()
+		worker._activate(owner, cfg, false, terrain, false)
+		_workers[key] = worker
+	_stalled.erase(key)
 	return true
 
 
@@ -104,7 +187,7 @@ func step_devices(active: WorldState, events: Array) -> void:
 			if world.facility_input_used(base) >= _stalled[key]:
 				continue
 			_stalled.erase(key)
-		worker._step_devices()
+		worker._step_devices(active)
 		if not worker._pending_events.is_empty():
 			# 交料完成的当步设备也会短暂切到 idle，需要下一步重新派工。
 			events.append_array(worker._pending_events)
@@ -193,11 +276,14 @@ func step(active: WorldState, regions: Dictionary, events: Array, keep: Array = 
 
 
 ## 工坊只取摘要。直接读取运行中区域，避免每帧重建所有地图的完整快照。
-func outposts(active: WorldState, regions: Dictionary) -> Array:
+func outposts(active: WorldState, regions: Dictionary, visited: Dictionary = {}) -> Array:
 	var rows := []
 	if _levels.is_empty():
 		_levels = ConfigLoader.load_level_list()
 	for entry in _levels:
+		# 屏幕预览或仅经过外围不提供货运资格。
+		if ConfigLoader.is_global(active.generator_version) and not is_same(visited.get(entry.id), true):
+			continue
 		var key := str(entry.id)
 		var live: WorldState = active if entry.id == active.level_id else running.get(key)
 		var remaining := 0
@@ -220,8 +306,16 @@ func outposts(active: WorldState, regions: Dictionary) -> Array:
 				blocked = blocked or f.get("waiting_space", false) or Recycling.total(f.output) >= Recycling.OUTPUT_LIMIT
 		else:
 			continue
-		rows.append({"id": entry.id, "name": entry.name, "stationed": stationed,
-			"remaining": remaining, "blocked": blocked})
+		var row := {"id": entry.id, "name": entry.name, "stationed": stationed,
+			"remaining": remaining, "blocked": blocked}
+		if ConfigLoader.is_global(active.generator_version):
+			var depots: Array = live.logistics.depots if live != null else regions[key].depots
+			var linked := []
+			for index in depots.size():
+				if depots[index].connected and not is_same(depots[index].get("draining"), true):
+					linked.append(index)
+			row.linked_depots = linked
+		rows.append(row)
 	return rows
 
 

@@ -6,6 +6,28 @@ static func _row(place: String, reason: String, action: String) -> Dictionary:
 	return {"place": place, "reason": reason, "action": action}
 
 
+## 不将本步跨区留位或旧 blocked 标记当成当前总库的余量。
+static func _depot_row(world: WorldState, base: WorldState, index: int) -> Dictionary:
+	var depot: Dictionary = base.logistics.depots[index]
+	if not depot.connected:
+		return {}
+	var place := "%d区物流仓" % base.level_id
+	if base.logistics.depots.size() > 1:
+		place += str(index + 1)
+	var draining := is_same(depot.get("draining"), true)
+	if depot.remaining > 0:
+		return _row(place, "停发·末包在途", "等待末包送达") if draining else {}
+	if depot.packet.is_empty():
+		return _row(place, "已停发排空", "查看断线选项") if draining else {}
+	if not WorldState.Logistics.fits_stock(world, depot.packet):
+		return _row(place, "总库位不足", "消耗库存原料")
+	if draining:
+		return _row(place, "末包待入库", "等待末包入库")
+	if depot.blocked:
+		return _row(place, "仓包待交接", "查看物流仓")
+	return {}
+
+
 static func collect(world: WorldState, running: Dictionary, lines: Array) -> Array:
 	var rows := []
 	var grid := world.power.view(world)
@@ -39,10 +61,10 @@ static func collect(world: WorldState, running: Dictionary, lines: Array) -> Arr
 			if f.blocked:
 				rows.append(_row("%s区处理场" % key, "出料位不足", "领取处理场出料"))
 				break
-		for depot in base.logistics.depots:
-			if depot.blocked:
-				rows.append(_row("%s区物流仓" % key, "总库位不足", "消耗库存原料"))
-				break
+		for index in base.logistics.depots.size():
+			var depot_row := _depot_row(world, base, index)
+			if not depot_row.is_empty():
+				rows.append(depot_row)
 	var stations: Dictionary = world.field_station.snapshot().get("sites", {})
 	for key in stations:
 		var station: Dictionary = stations[key]
@@ -76,6 +98,19 @@ static func collect(world: WorldState, running: Dictionary, lines: Array) -> Arr
 			rows.append(_row("1区分拣仓%d" % (int(key) + 1), "无空位", "领取仓内材料"))
 	for line in lines:
 		if line.blocked:
+			if line.get("paid", false):
+				# 改线或停发后，仍按当前实车的收货仓提示，不根据下一班计划或处理场入料猜测。
+				var destination := "%d区专线仓%d" % [line.target, line.to_depot + 1]
+				match line.get("blocked_reason"):
+					&"stock_full":
+						rows.append(_row(destination, "总库位不足", "消耗库存原料"))
+					&"depot_busy":
+						rows.append(_row(destination, "仓内有包", "疏通目标仓"))
+					&"target_unavailable":
+						rows.append(_row(destination, "目标仓不可用", "检查仓位接线"))
+					_:
+						rows.append(_row(destination, "专线待接收", "查看目标仓"))
+				continue
 			var dest: WorldState = bases.get(str(line.target))
 			if dest == null or dest.facilities.is_empty():
 				continue

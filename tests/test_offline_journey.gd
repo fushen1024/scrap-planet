@@ -128,11 +128,15 @@ func _same_production(expected: Dictionary) -> bool:
 
 func _no_manual_action(source: Dictionary) -> bool:
 	var current := _disk()
-	for key in ["level_id", "unlocked_level", "world_seed", "robot", "cargo", "waste", "gate_inside", "water", "upgrades"]:
+	for key in ["level_id", "unlocked_level", "world_seed", "generator_version", "world_size", "visited",
+			"waypoints", "field_taken", "robot", "cargo", "waste", "gate_inside", "water", "upgrades"]:
 		if not source.has(key) or current.get(key) != source[key]:
 			print("玩家差异 ", key, " ", str(current.get(key)).left(200), " | ", str(source.get(key)).left(200))
 			return false
-	return not current.cargo.is_empty() and current.level_id == 1 and current.unlocked_level == 1
+	# This is the real new globe opened through the slot UI, not historical travel permission.
+	return (not current.cargo.is_empty() and current.level_id == 1 and current.unlocked_level == 0
+		and current.visited.size() == 1 and current.visited[0] == 1
+		and current.waypoints.size() == 1 and current.waypoints[0] == 1)
 
 
 func _phase() -> String:

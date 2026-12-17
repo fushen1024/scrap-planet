@@ -255,6 +255,7 @@ func survey_rejection(code: StringName) -> String:
 		&"unsuitable_habitat": return "请先治理河岸，提高质量"
 		&"self_sufficient": return "种群与苗种已够起步"
 		&"sufficient_assets": return "现有资产已足够购苗"
+		&"module_affordable": return "可先备料制作水域模块"
 		&"pending_goods": return "还有货物待处理"
 		&"out_of_range": return "请靠近陆地测点后再勘测"
 		&"stock_full": return "苗种空间不足"
@@ -284,7 +285,10 @@ func _survey(panel) -> String:
 		panel.draw_rect(Rect2(x, 54, 144, 23), Color("286158") if current else panel.DARK)
 		panel._text(x, 70, 144, text, panel.LIGHT if current else panel.DIM, true)
 	panel._text(9, 94, 294, "结单补足：" + _grant_line(panel, order.grant), panel.GOLD, true)
-	panel._text(9, 111, 294, "须先留足本岸一草一花两蝶 · 不可卖，不发币", panel.DIM, true, 10)
+	var note := "须先留足本岸一草一花两蝶 · 不可卖，不发币"
+	if order.has("module"):
+		note = ("尚无浮航" if order.module == "float" else "浅水已清，尚无潜水") + " · 仅补本岸苗种，不送装备或币"
+	panel._text(9, 111, 294, note, panel.DIM, true, 10)
 	panel._button(10, 124, 88, "取消追踪", panel.survey_requested.emit.bind(false))
 	panel._text(100, 139, 98, "可勘测" if ready else "靠近至 %.1f 格" % order.range,
 		panel.MINT if ready else panel.DIM, true, 10)
@@ -375,6 +379,9 @@ func footer(panel, message: String, color: Color) -> void:
 		var order: Dictionary = panel.data.get("recovery_order", {})
 		if not west and not details and order.get("available", false):
 			panel._button(84, 156, 143, "河岸复育委托 >", _service.bind("survey"), true)
+		elif not west and not details and order.get("reason") == &"module_affordable" and panel.notice.is_empty():
+			var next := "浮航" if order.module == "float" else "潜水"
+			panel._text(83, 171, 146, "可先备料制作" + next + "模块", panel.GOLD, true, 10)
 		else:
 			panel._text(83, 171, 146, message, color, true, 10)
 		panel._button(231, 156, 71, "返回操作" if details else "物种卡 >", _toggle, details)

@@ -2,6 +2,7 @@ extends SceneTree
 
 ## G11 / 07.1：报告只核算，不授予任何收益；电网快进必须等价于同样步数的零负载。
 const Policy := preload("res://systems/progress/offline_policy.gd")
+const History := preload("res://tests/test_planet_integration.gd")
 const PATH := "res://systems/progress/offline_report.gd"
 var report_script: Variant
 var passed := 0
@@ -193,8 +194,7 @@ func _report() -> void:
 	summary.material_delta.organic = 99
 	_check(note.finish(sim).is_empty() and sim.snapshot() == before, "报告只读、不能重复领取或反向污染世界")
 	sim = _new()
-	sim.unlocked_level = 2
-	if not _check(sim.load_level(ConfigLoader.load_level_config(1)).ok
+	if not _check(History.legacy_fixture_access(sim, 2) and sim.load_level(ConfigLoader.load_level_config(1)).ok
 			and sim.load_level(ConfigLoader.load_level_config(0)).ok and _depot(sim)
 			and sim.submit({"type": "freight", "payload": {"target": 2}}).ok, "实际开通首区至第二区货运"):
 		return
@@ -206,6 +206,26 @@ func _report() -> void:
 	summary = trip.finish(sim)
 	_check(summary.get("shipped") == 1 and summary.remote_deliveries == 1 and summary.local_deliveries == 0
 		and summary.processed == 0 and summary.material_delta == {}, "跨区发车不算送达，不将货车交废等同原料入库")
+	## 免费车来自上述真实旅程。混合视图另加分拣到箱与入库计数，不伪装成新的实走。
+	var model := preload("res://scenes/game/offline_report_panel.gd").new()
+	model.show_report(summary)
+	var free_visible := model._shipment() == "总库入账 0 趟" and model._caption().contains("到普通场1")
+	var mixed := summary.merged({"sorted_deliveries": 1, "local_deliveries": 2, "shipped": 3}, true)
+	model.show_report(mixed)
+	var mixed_visible := model._shipment() == "总库入账 2 趟" \
+		and model._caption().contains("到普通场1") and model._caption().contains("到箱1待领")
+	var sparse := {"credited_seconds": 3, "capped": false, "shipped": 3, "sorted_deliveries": 1,
+		"material_delta": {}, "product_delta": {}}
+	model.show_report(sparse)
+	_check(free_visible and mixed_visible and model._shipment() == "到货 3 趟",
+		"免费车抵场、分拣到箱与实际入总库分别显示；未知明细只标到货")
+	model.show_report(mixed.merged({"capped": true, "credited_seconds": 43200,
+		"remote_deliveries": 25920000, "sorted_deliveries": 7776000}, true))
+	var face: FontFile = preload("res://assets/fonts/fusion-pixel-12px-zh_hans.ttf")
+	var caption: String = model._caption()
+	_check(caption.contains("封顶12:00:00") and caption.contains("到普通场25920000")
+		and caption.contains("到箱7776000待领") and face.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= 282,
+		"最宽混合计数仍在窄面板原概览行内")
 
 
 func _slices() -> void:

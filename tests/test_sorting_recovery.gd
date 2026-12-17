@@ -49,8 +49,16 @@ func _connect(source: String, index: int, id: String) -> Dictionary:
 
 func _pick(id: String) -> bool:
 	var w := sim.state
+	var layer := w.water.find_layer(id)
+	if layer not in [W.SURFACE, W.DEEP] or w.water.taken.has(id):
+		return false
 	w.robot.pos = w.water.finds[id].position
+	# 夹具定位不代表下潜。残骸要走正式切层和拾取，再上浮后使用真实卸货。
+	if layer == W.DEEP and not _send("water_layer", {"diving": true}):
+		return false
 	sim.advance_to(w.tick + 1)
+	if layer == W.DEEP and not _send("water_layer", {"diving": false}):
+		return false
 	w.robot.pos = W.SHORE
 	return w.water.taken.has(id) and _send("unload_cargo", {"facility_id": W.WET})
 

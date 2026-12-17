@@ -1,5 +1,7 @@
 extends "res://tests/test_ecology_ui.gd"
 
+const AtlasDriver := preload("res://tests/world42_atlas_driver.gd")
+
 ## 仅通过正式触控查看教学。演示不能自产出实绩，之后走真实摇杆路线对比。
 func _picture(key: String) -> void:
 	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().has("--capture"):
@@ -17,7 +19,7 @@ func _manual() -> void:
 	game._hud.refresh(sim.query())
 	game._press(Vector2(game._hud.size.x - 31, 65), 2)
 	await _frame()
-	game._press(game._hud.planet_rect().get_center(), 2)
+	await AtlasDriver.action(game._hud, &"planet")
 	await _frame()
 	if _journal().entries.is_empty():
 		await _picture("entry")
@@ -73,14 +75,72 @@ func _learn() -> void:
 	await _tap(53, 167)
 	_check(panel.guide.page == "tutorial" and panel.guide.step == 0 and _journal().guide_enabled,
 		"手册可重新开启，从移动开始")
+	var preview := sim.snapshot()
 	await _tap(257, 167)
 	await _tap(257, 167)
-	await _tap(257, 167)
+	await _tap(257, 167, true)
+	var fourth: bool = panel.guide.page == "tutorial" and panel.guide.step == 3
+	_check(fourth and _journal().guide_enabled and sim.snapshot() == preview, "卸货后双指只进入造机课，不提前完成引导")
+	if fourth:
+		await _sweeper_lesson()
+		await _tap(257, 167, true)
 	_check(panel.guide.page == "abilities" and not _journal().guide_enabled and _journal().entries.is_empty(),
-		"完成三节演示不冒充游戏进度")
+		"完成四节演示不冒充游戏进度")
+	var reopened := SaveManager.start_slot(1, "continue")
+	# 只规范化 JSON 对浮点计时尾数的舍入；逻辑步、设置、库存和整份记录仍需一致。
+	var expected := sim.snapshot()
+	var encoded: Dictionary = JSON.parse_string(JSON.stringify(expected, "", true, true))
+	var precise := absf(expected.buff_timer - encoded.buff_timer) <= 1e-12
+	expected.buff_timer = encoded.buff_timer
+	_check(reopened.ok and precise and reopened.simulation.snapshot() == expected, "完成引导已持久化，重开仍关闭提示")
+	if reopened.ok:
+		game._start_session(reopened.simulation)
+		sim = game.sim
+		panel = game._workshop
+		await _frame()
+		_check(not panel.visible and not game._hud._banner_sub.contains("手册"), "已完成的档不自动打开新增课程")
+		await _manual()
+		_check(panel.guide.page == "abilities", "完成后手动进手册，默认展示能力图")
 	await _tap(271, 16)
 	_check(panel.planet.active and not panel.guide.active, "回星球不误触任何治理命令")
 	await _tap(257, 167)
+
+
+func _sweeper_lesson() -> void:
+	var guide = panel.guide
+	var lesson: Array = guide.LESSONS[3]
+	var title: String = "4 / 4 · " + lesson[0]
+	var fits: bool = panel.FONT.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= 108
+	for line in [1, 2]:
+		var width: float = panel.FONT.get_string_size(lesson[line], HORIZONTAL_ALIGNMENT_LEFT, -1, 12 if line == 1 else 10).x
+		print("GUIDE line=", line, " width=", width, " text=", lesson[line])
+		fits = fits and width <= 292
+	_check(fits and lesson[1].contains("收取") and lesson[1].contains("处理场") and lesson[1].contains("造清扫机")
+		and lesson[2].contains("可达") and lesson[2].contains("取消不扣"), "先取料、靠近处理场、选可达空地，取消免费；文字不截断")
+	_check(guide.FIRST_COST == {"metal": 6, "plastic": 4}
+		and guide.FIRST_COST == sim.current_craft_cost("field_collector"), "仅标首台用料，六金四塑来自真实配方")
+	await _picture("sweeper")
+	var before := sim.snapshot()
+	await _tap(155, 167)
+	_check(guide.step == 2 and sim.snapshot() == before, "造机课可以回到卸货，不改变库存或实绩")
+	await _tap(257, 167)
+	var control := Simulation.new()
+	if not control.restore(before).ok:
+		_check(false, "建立相同起点的正常空等对照")
+		return
+	# 允许前台模拟照常运行；对照同样的空等步，不能把演示当成实际建造。
+	for i in 45:
+		game._process(1.0 / 30)
+	control.advance_to(control.state.tick + 45)
+	await _frame()
+	_check(guide.step == 3 and guide.elapsed > 1.4 and not game._placing and sim.snapshot() == control.snapshot(),
+		"示意动画走完放置步骤，世界与正常空等相同")
+	await _picture("placed")
+	before = sim.snapshot()
+	var digest := FileAccess.get_sha256(SaveManager.path(SaveManager.SAVE))
+	await _tap(269, 43, true)
+	_check(guide.elapsed == 0.0 and guide.step == 3 and before == sim.snapshot()
+		and FileAccess.get_sha256(SaveManager.path(SaveManager.SAVE)) == digest, "双指重播不造机、不存档、不发章")
 
 
 func _badges() -> void:
@@ -133,6 +193,11 @@ func _badges() -> void:
 	await _picture("moving")
 	await _tap(269, 43)
 	_check(guide.elapsed == 0.0 and sim.state.tick == clock + 12, "重播只重置示意动画的进度")
+	before = sim.snapshot()
+	for i in 3:
+		await _tap(257, 167)
+	_check(guide.page == "tutorial" and guide.step == 3 and not _journal().guide_enabled
+		and before == sim.snapshot(), "有真实材料时回看造机仍不扣料、不重启提示")
 	game._cancel_overlay()
 	_check(not panel.visible and not guide.active, "系统返回不遗留手册热区")
 

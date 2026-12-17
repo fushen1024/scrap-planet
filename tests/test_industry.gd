@@ -27,6 +27,53 @@ func _new() -> void:
 	sim.state.robot.pos = sim.state.facilities.facility_starter.pos + Vector2.DOWN
 
 
+
+## 夹具只设置踩线前的起点，不改到访账、货舱或目的地。
+func _drive_edge(world: Simulation, target: int) -> bool:
+	var source := world.state.level_id
+	var cfg := ConfigLoader.load_level_config(target - 1, world.state.world_seed)
+	for edge in world.state.water.roads:
+		if edge.target != target:
+			continue
+		var normal := Vector2(edge.dir)
+		for k in range(1, edge.kind.length() - 1):
+			if edge.kind[k] != "L":
+				continue
+			var at: Vector2 = edge.center
+			if normal.x != 0.0:
+				at.y = k + 0.5
+			else:
+				at.x = k + 0.5
+			var entry := at - normal * 63.0
+			if not world.state.water.can_stand(world.map, at, world.state.robot.radius):
+				continue
+			# 本组只观察在制品和真实货包。避免普通吸附干扰空舱快移。
+			if world.state.wastes.values().any(func(w): return at.distance_to(w.pos) < 2.0) \
+					or cfg.wastes.any(func(w): return entry.distance_to(w.pos) < 2.0):
+				continue
+			world.state.robot.pos = at
+			if not world.submit({"type": &"set_move_input", "payload": {"direction": normal}}).ok:
+				return false
+			for step in range(12):
+				for event in world.advance_to(world.state.tick + 1):
+					if event.type == &"road_crossed" and event.payload.from == source and event.payload.level_id == target:
+						world.submit({"type": &"set_move_input", "payload": {"direction": Vector2.ZERO}})
+						return world.state.level_id == target and world.state.cargo.is_empty()
+	return false
+
+
+## 只构建历史样例；训练数据仍保留当时确实存在的路网许可和离区记录。
+func _project_legacy(data: Dictionary, schema: int) -> void:
+	data.schema_version = schema
+	data.unlocked_level = 1
+	for key in data.regions:
+		data.unlocked_level = maxi(data.unlocked_level, int(key))
+	data.erase("visited")
+	data.erase("waypoints")
+	data.water.erase("diving")
+
+
+
 func _cmd(kind: String, payload: Dictionary) -> Dictionary:
 	return sim.submit({"type": kind, "payload": payload})
 
@@ -81,12 +128,20 @@ func _batches() -> void:
 	_check(SaveManager.save(sim) and SaveManager.load_into(restored), "倍率与预留从磁盘恢复")
 	restored.advance_to(60)
 	_check(restored.state.facilities.facility_starter.output.organic == 36, "最大产出整批可入仓")
-	sim.unlocked_level = 2
-	_check(sim.load_level(ConfigLoader.load_level_config(1)).ok, "带在制品可离区")
+	var crossed := _drive_edge(sim, 2)
+	var frozen: Dictionary = sim.snapshot().regions.get("1", {})
+	var first_job: Dictionary = {} if frozen.is_empty() else frozen.facilities[0].job
+	_check(crossed and first_job.get("remaining", 0) > 0, "真实驾驶离区且保留在制品")
 	sim.advance_to(400)
-	_check(SaveManager.save(sim) and SaveManager.load_into(restored)
-		and restored.load_level(ConfigLoader.load_level_config(0)).ok, "重启回访原产线")
-	restored.advance_to(430)
+	var reopened := SaveManager.start_slot(1, "continue") if SaveManager.save(sim) else {}
+	var returned: Dictionary = {}
+	if reopened.get("ok", false):
+		restored = reopened.simulation
+		returned = restored.submit({"type": &"fast_travel", "payload": {"id": 1}})
+	var retained: Dictionary = restored.state.facilities.facility_starter.job
+	_check(returned.get("ok", false) and restored.state.level_id == 1 and not first_job.is_empty()
+			and retained == first_job, "活动会话冷重开后快移回原产线，在制品未多走一步")
+	restored.advance_to(restored.state.tick + 30)
 	_check(restored.state.facilities.facility_starter.output.organic == 36, "离区冻结且回访无损")
 
 
@@ -180,7 +235,7 @@ func _economy() -> void:
 func _migration() -> void:
 	_new()
 	var old := sim.snapshot()
-	old.schema_version = 4
+	_project_legacy(old, 4)
 	old.erase("industry")
 	old.facilities[0].erase("job")
 	old.facilities[0].erase("output")

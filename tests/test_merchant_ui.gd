@@ -46,6 +46,91 @@ func _open() -> void:
 	await _tap(254, 167)
 
 
+func _atlas_tap(point: Vector2) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = 2
+	event.position = game._hud.get_transform() * point
+	event.pressed = true
+	game._input(event)
+	event.pressed = false
+	game._input(event)
+
+
+func _atlas_place(index: int) -> bool:
+	var hud := game._hud
+	_atlas_tap(Vector2(hud.size.x - 26, 62))
+	await _frame()
+	var first := hud._atlas.button(&"places")
+	if not hud.atlas_interactive() or not first.has_area():
+		return false
+	_atlas_tap(first.get_center())
+	await _frame()
+	var action := hud._atlas.button(&"next" if index > hud._atlas.selected else &"prev")
+	if not action.has_area():
+		return false
+	_atlas_tap(action.get_center())
+	await _frame()
+	return hud.atlas_interactive() and hud._atlas.selected == index
+
+
+## 旧地图仍用真正的地形/接边。收取原料后通过可见地图选择引路，绝不改坐标或访问账。
+func _clean_visit_second() -> bool:
+	if not _run_region(false, true) or sim.query({"kind": &"visited"}).has(2):
+		return false
+	var hud := game._hud
+	hud.refresh(sim.query())
+	if not await _atlas_place(1) or not hud.route_action_rect(1).has_area():
+		return false
+	var before := sim.snapshot()
+	_atlas_tap(hud.route_action_rect(1).get_center())
+	await _frame()
+	if not hud.atlas_interactive() or sim.snapshot() != before or not hud.route_action_rect(0).has_area():
+		return false
+	_atlas_tap(hud.route_action_rect(0).get_center())
+	var path := game._world_view.navigation.duplicate()
+	if path.is_empty() or hud.is_region_open():
+		return false
+	var outward := Vector2.ZERO
+	for road in sim.state.water.roads:
+		if road.target == 2:
+			outward = Vector2(road.dir)
+	if outward.is_zero_approx():
+		return false
+	for point: Vector2 in path:
+		var timeout := 100
+		while sim.state.robot.pos.distance_to(point) > 0.065:
+			var move := ((point - Vector2(sim.state.robot.pos)) * 4.0).limit_length()
+			if timeout == 0 or not sim.submit({"type": &"set_move_input", "payload": {"direction": move}}).ok:
+				return false
+			timeout -= 1
+			game._dispatch_events(sim.advance_to(sim.state.tick + 1))
+	if not sim.submit({"type": &"set_move_input", "payload": {"direction": outward}}).ok:
+		return false
+	for i in 20:
+		game._dispatch_events(sim.advance_to(sim.state.tick + 1))
+		if sim.state.level_id == 2:
+			break
+	sim.reset_move_input()
+	last_dir = Vector2.ZERO
+	game._update_camera(true)
+	if sim.state.level_id != 2 or not sim.query({"kind": &"visited"}).has(2) \
+			or not sim.query({"kind": &"waypoints"}).has(2):
+		return false
+	if not await _atlas_place(0) or not hud.route_action_rect(1).has_area():
+		return false
+	_atlas_tap(hud.route_action_rect(1).get_center())
+	await _frame()
+	return sim.state.level_id == 1 and not hud.is_region_open() and sim.state.cargo.is_empty()
+
+
+## 保留打开报价时异步切区的旧竞态探针：这是已实际到访后的正式命令，不改任何授权状态。
+func _change_under_open_panel(goal: int) -> bool:
+	var result := sim.submit({"type": &"fast_travel", "payload": {"id": goal}})
+	if result.ok:
+		game._dispatch_events(result.events)
+	return result.ok
+
+
 func _flow() -> void:
 	_check(_run_region(false, true) and sim.state.material_count("metal") >= 6, "正常清区和收取，不直接填仓")
 	game._hud.refresh(sim.query())
@@ -157,6 +242,7 @@ func _run() -> void:
 	game = load("res://scenes/game/game.tscn").instantiate()
 	root.add_child(game)
 	game.set_process(false)
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	game._audio_enabled = false
 	game._vibration_enabled = false
 	game._hud._banner_t = -1

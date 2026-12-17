@@ -29,7 +29,10 @@ func _flow() -> void:
 	_check(merchant.mode == "order" and merchant.pending.is_empty()
 		and sim.snapshot() == before, "缺货订单不可提交，不提前扣物或罚款")
 	await _tap(284, 16)
-	_check(_run_region(false) and sim.unlocked_level >= 2, "按正常路径收取首区材料并驶入闸口解锁二区")
+	var visited_second := await _clean_visit_second()
+	_check(visited_second, "实际收取首区材料、引路驾驶到二区，再在地图选择返回")
+	if not visited_second:
+		return
 	game._hud.refresh(sim.query())
 	await _open()
 	await _tap(208, 167)
@@ -134,9 +137,9 @@ func _flow() -> void:
 	await _tap(208, 167)
 	await _tap(261, 112)
 	var had_offer: bool = not merchant.pending.is_empty()
-	var moved := sim.load_level(ConfigLoader.load_level_config(1))
+	var moved := _change_under_open_panel(2)
 	before = sim.snapshot()
 	game._refresh_workshop()
 	game._press(panel._origin() + Vector2(140, 135), 4)
-	_check(had_offer and moved.ok and sim.state.level_id == 2 and merchant.pending.is_empty()
+	_check(had_offer and moved and sim.state.level_id == 2 and merchant.pending.is_empty()
 		and panel.notice.contains("报价") and before == sim.snapshot(), "切至已解锁区域，清除旧订单和同帧命中区")

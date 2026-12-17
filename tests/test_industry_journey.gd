@@ -59,6 +59,21 @@ func _gather() -> bool:
 	return false
 
 
+## 历史精确账本必须继续使用当时的环形生成器。实档、选档继续和经营仍走正式入口。
+## 不使用位置、货舱、资源注入；新候选的真实空档入口由选档、地图和野外专题核验。
+func _new_historical_ring(slot: int, world_seed: int) -> bool:
+	if not game._slots.visible:
+		return false
+	var created := SaveManager.start_slot(slot, "new", world_seed,
+			ConfigLoader.GLOBAL_GENERATOR_VERSION, ConfigLoader.DEFAULT_WORLD_SIZE)
+	if not created.get("ok", false):
+		return false
+	game._slots.open(game._slots._in_game)
+	_tap(game._slots.slot_rect(slot))
+	return not game._slots.visible and SaveManager.active_slot == slot and game.sim.state.world_seed == world_seed \
+			and game.sim.state.generator_version == ConfigLoader.GLOBAL_GENERATOR_VERSION
+
+
 func _only_product(id: String) -> bool:
 	var items: Dictionary = game.sim.state.industry.products
 	if items.size() != 1:

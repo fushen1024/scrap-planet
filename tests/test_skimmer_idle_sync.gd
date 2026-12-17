@@ -40,7 +40,7 @@ func _init() -> void:
 	var a := sim.snapshot()
 	var ended := sim._advance_idle(1, 91)
 	_expect("90步空等只有时钟与生态调度，货物及余额原样", ended.ok and sim.state.tick == 91 \
-		and sim.state.water.snapshot() == a.water and sim.snapshot().industry.coins == a.industry.coins)
+		and sim.snapshot().water == a.water and sim.snapshot().industry.coins == a.industry.coins)
 	var b := _fixture()
 	b.advance_to(1)
 	var slow_ok := true

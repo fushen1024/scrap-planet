@@ -8,6 +8,7 @@ const Factory := preload("res://data/automation_rules.gd")
 const SAMPLE := {"amounts": [1, 0, 0], "substitutions": {"bio_resin": 3}}
 const DEBIT := {"metal": 1, "bio_resin": 3}
 const ROOTS := 6
+var _arrived_pickups := 0
 var passed := 0
 var failed := 0
 
@@ -63,6 +64,13 @@ func _drain_water() -> bool:
 		for next in outbound:
 			if not _steer(next):
 				return false
+		# 装模块仍在水面。由真实行驶抵达目标后主动切层，等一步拾取再上浮返航。
+		if w.water.find_layer(id) == Water.DEEP:
+			if not _command("water_layer", {"diving": true}).ok:
+				return false
+			_step(Vector2.ZERO)
+			if not _command("water_layer", {"diving": false}).ok:
+				return false
 		for next in route.path:
 			if not _steer(next):
 				return false
@@ -93,6 +101,53 @@ func _depleted() -> bool:
 		and station.output.is_empty() and station.job.is_empty()
 
 
+## 真摇杆从旧世界唯一共享接边越界；不读取、写入或模拟已经取消的清场闸门权限。
+func _settle_on_bank() -> bool:
+	var nav: TestMap = sim.state.water.navigation_map(sim.map)
+	var arrived: Vector2 = sim.state.robot.pos
+	var cell := Vector2i(arrived.floor())
+	var goal := Vector2i(Vector2(sim._first_facility().pos).floor())
+	var path := nav.find_path(cell, goal, false)
+	path.push_front(cell)
+	# 从接边覆盖带到原区内地形，沿真实四邻路拐弯，不假定能径直朝里穿岩。
+	for upcoming in path:
+		var pos := Vector2(upcoming) + Vector2.ONE * 0.5
+		if not _steer(pos):
+			print("接边已进入 ", sim.state.level_id, " 但有阻挡 ", sim.state.robot.pos, " -> ", pos, " ", sim.state.water.hint)
+			return false
+		if sim.map.can_stand(sim.state.robot.pos, sim.state.robot.radius):
+			return true
+	print("接边后找不到进入原区的道路 ", sim.state.level_id, " ", arrived)
+	return false
+
+
+func _drive_to_adjacent(id: int) -> bool:
+	var road := {}
+	for candidate in sim.state.water.roads:
+		if candidate.target == id:
+			road = candidate
+			break
+	if road.is_empty():
+		print("无地理接边 ", sim.state.level_id, " -> ", id)
+		return false
+	var fwd: Vector2 = Vector2(road.dir)
+	var edge: Vector2 = road.center
+	var aim := edge - fwd * 2.0
+	if not sim.state.water.can_stand(sim.map, aim, sim.state.robot.radius) or not _walk(aim, 0.08):
+		print("无法驾至真实接边入口 ", sim.state.level_id, " -> ", id, " ", aim)
+		return false
+	for i in 100:
+		var before := items
+		_step(fwd)
+		if sim.state.level_id == id:
+			var settled := sim.state.visited.has(id) and _settle_on_bank()
+			# 正式过界当步及落脚后可吸附邻近原生件；下一次区域计数器重置前纳入新地区。
+			_arrived_pickups = items - before
+			return settled
+	print("真实越界失败 ", sim.state.level_id, " -> ", id, " ", sim.state.robot.pos, " ", sim.state.water.hint)
+	return false
+
+
 func _exhaust() -> bool:
 	var levels := ConfigLoader.load_level_list()
 	sim.setup(ConfigLoader.load_level_config(0))
@@ -100,15 +155,20 @@ func _exhaust() -> bool:
 			"空档开始，不改位置、资源、解锁或种群"):
 		return false
 	var total := 0
+	_arrived_pickups = 0
 	for i in levels.size():
-		if i > 0 and not sim.load_level(ConfigLoader.load_level_config(i)).ok:
+		if sim.state.level_id != i + 1 or not _run_region(false, true) or clears != 1 \
+				or items + _arrived_pickups != sim.state.initial_waste_count or not sim._first_facility().input.is_empty() \
+				or not sim._first_facility().output.is_empty():
+			print("未完成实际清理 ", i + 1, " ", sim.state.robot.pos, " items=", items, " arrived=", _arrived_pickups,
+				" initial=", sim.state.initial_waste_count, " clears=", clears)
 			return false
-		if not _run_region(i + 1 == levels.size()):
-			print("未通过关口 ", i + 1, " ", sim.state.robot.pos)
+		total += items + _arrived_pickups
+		if i + 1 < levels.size() and not _drive_to_adjacent(i + 2):
 			return false
-		total += items
-	if not _check(levels.size() == 20 and total == 1312 and sim.load_level(ConfigLoader.load_level_config(0)).ok,
-			"正常吸附并回收20区全部1312件陆地废品，再返回首区"):
+	if not _check(levels.size() == 20 and sim.state.visited.size() == 20 and total == 1312
+			and sim.load_level(ConfigLoader.load_level_config(0)).ok,
+			"实际驾驶连续接边并回收20区全部1312件陆地废品，再用已访权返回首区"):
 		return false
 	if not _check(_drain_water() and _depleted(), "自制浮航和潜水模块，清空河湖、近海、侧湾和深海"):
 		print("剩余水域 ", sim.state.water.finds.size() - sim.state.water.taken.size(), " 位置 ", sim.state.robot.pos)

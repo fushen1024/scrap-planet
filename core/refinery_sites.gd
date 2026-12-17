@@ -2,6 +2,7 @@ extends RefCounted
 
 ## G07 / G09。取货口与下中格心分离，落位、预览与重开共用整块投影。
 ## 与现有普通厂房一样只占建设格，不修改机队或玩家的通行图。
+const RemoteLand := preload("res://systems/world/remote_land.gd")
 const A := preload("res://data/automation_rules.gd")
 const C := preload("res://data/collection_rules.gd")
 const H := preload("res://data/biome_habitat_rules.gd")
@@ -46,8 +47,16 @@ static func clear_base(site: Vector2, base: Vector2) -> bool:
 		and not _near(site, base + RETURN_POINT, 0.4)
 
 
-static func clear_depot(site: Vector2, depot: Vector2) -> bool:
-	return not _touches(site, Rect2(depot + STORE.position, STORE.size))
+## 经营中心的两端仓口可以隔经线相邻。仅横向内收仓身，计费、收发均定位原口。
+static func depot_footprint(pos: Vector2, global_world := false) -> Rect2:
+	var box := Rect2(pos + STORE.position, STORE.size)
+	if global_world:
+		box.position.x = clampf(box.position.x, 0.0, H.Roads.SIZE - STORE.size.x)
+	return box
+
+
+static func clear_depot(site: Vector2, depot: Vector2, global_world := false) -> bool:
+	return not _touches(site, depot_footprint(depot, global_world))
 
 
 static func _land(world, map: TestMap, point: Vector2) -> bool:
@@ -55,7 +64,7 @@ static func _land(world, map: TestMap, point: Vector2) -> bool:
 		return false
 	var cell := Vector2i(point.floor())
 	if cell.x < 1 or cell.x >= map.width - 1 or cell.y < 1 or cell.y >= map.height - 1 \
-			or world.water.terrain(cell) != world.water.LAND or world.water.rows[cell.y][cell.x] in ["~", "="]:
+			or world.water.terrain(cell) != world.water.LAND or world.water.glyph_at(cell.x, cell.y) in ["~", "="]:
 		return false
 	for dir in DIRS:
 		if world.water.open_land.has(cell + dir):
@@ -66,12 +75,19 @@ static func _land(world, map: TestMap, point: Vector2) -> bool:
 ## 保护尚未引种的实际地形锚点；包括未来采收机和现场勘测。仅缓存可重建的静态几何，
 ## 不依赖远区是否有活动的生态对象，也不在每次拖动或询价时生成整张地图。
 static func _habitat(world) -> Dictionary:
-	var id := "%d:%d" % [world.world_seed, world.level_id]
+	var id := "%d:%d:%dx%d:%d" % [world.world_seed, world.generator_version, world.world_size.x,
+			world.world_size.y, world.level_id]
 	if not _protected.has(id):
-		var cfg := ConfigLoader.load_level_config(world.level_id - 1, world.world_seed)
-		if cfg.get("level_id") != world.level_id:
-			return {}
-		var features := H.profile(cfg)
+		var cfg: Dictionary
+		var features: Dictionary
+		if world.water._remote_key.z >= 0:
+			features = RemoteLand.habitat(world)
+			cfg = {"map_id": world.map_id, "generator_version": world.generator_version, "seed": world.seed_value}
+		else:
+			cfg = ConfigLoader.load_level_config(world.level_id - 1, world.world_seed, world.generator_version, world.world_size)
+			if cfg.get("level_id") != world.level_id:
+				return {}
+			features = H.profile(cfg)
 		if features.is_empty():
 			return {}
 		var boxes := []
@@ -131,7 +147,7 @@ static func _vacant(world, pos: Vector2, live: bool) -> bool:
 ## 生成图使用生成种子编号或兜底地名。不能根据 level_N 文件名判断能否施工。
 static func supported(world, map: TestMap) -> bool:
 	return world != null and map != null and map.width == H.Roads.SIZE and map.height == H.Roads.SIZE \
-		and world.water.rows.size() == map.height and world.facilities.size() == 1 and not _habitat(world).is_empty()
+		and world.water.row_count() == map.height and world.facilities.size() == 1 and not _habitat(world).is_empty()
 
 
 static func _validate_footprint(world, map: TestMap, pos: Vector2, live: bool) -> bool:
@@ -141,7 +157,7 @@ static func _validate_footprint(world, map: TestMap, pos: Vector2, live: bool) -
 	if not clear_base(pos, base) or (world.water.active and _near(pos, world.water.SHORE, 2.0)):
 		return false
 	for d in world.logistics.depots:
-		if not clear_depot(pos, d.pos):
+		if not clear_depot(pos, d.pos, ConfigLoader.is_global(world.generator_version)):
 			return false
 	for y in range(-2, 1):
 		for x in range(-1, 2):
@@ -160,10 +176,19 @@ static func _clear_peer(site: Vector2, other: Vector2) -> bool:
 		and not _touches(site, Rect2(port(other) - HALF, Vector2.ONE)))
 
 
+## 太阳能板下留一格维护位。与现有三种独立场站共用占地校验，不引入货运口。
+static func validate_solar(world, map: TestMap, pos: Vector2, live := true) -> bool:
+	return _validate_footprint(world, map, pos, live) \
+		and _clear_peer(pos, world.refineries.position_for(world.level_id)) \
+		and _clear_peer(pos, world.auxiliary.position_for(world.level_id)) \
+		and _clear_peer(pos, world.field_station.position_for(world.level_id))
+
+
 static func validate(world, map: TestMap, pos: Vector2, live := true) -> bool:
 	return _validate_footprint(world, map, pos, live) \
 		and _clear_peer(pos, world.auxiliary.position_for(world.level_id)) \
-		and _clear_peer(pos, world.field_station.position_for(world.level_id))
+		and _clear_peer(pos, world.field_station.position_for(world.level_id)) \
+		and _clear_peer(pos, world.power.position_for(world.level_id))
 
 
 static func validate_auxiliary(world, map: TestMap, pos: Vector2, live := true,
@@ -171,13 +196,15 @@ static func validate_auxiliary(world, map: TestMap, pos: Vector2, live := true,
 	if not _validate_footprint(world, map, pos, live):
 		return false
 	var other: Vector2 = refinery_pos if refinery_pos.is_finite() else world.refineries.position_for(world.level_id)
-	return _clear_peer(pos, other) and _clear_peer(pos, world.field_station.position_for(world.level_id))
+	return _clear_peer(pos, other) and _clear_peer(pos, world.field_station.position_for(world.level_id)) \
+		and _clear_peer(pos, world.power.position_for(world.level_id))
 
 
 static func validate_field(world, map: TestMap, pos: Vector2, live := true) -> bool:
 	return _validate_footprint(world, map, pos, live) \
 		and _clear_peer(pos, world.refineries.position_for(world.level_id)) \
-		and _clear_peer(pos, world.auxiliary.position_for(world.level_id))
+		and _clear_peer(pos, world.auxiliary.position_for(world.level_id)) \
+		and _clear_peer(pos, world.power.position_for(world.level_id))
 
 
 ## 只在同一片可站立陆地、无隔墙且够近时允许与实体辅台交互。
@@ -202,8 +229,11 @@ static func route(world, map: TestMap, pos: Vector2, index: int) -> Dictionary:
 	if world == null or map == null or index < 0 or index >= world.logistics.depots.size() \
 			or not validate(world, map, pos, false):
 		return {}
+	var depot: Dictionary = world.logistics.depots[index]
+	if is_same(depot.get("draining"), true):
+		return {}
 	var origin := port(pos)
-	var dest: Vector2 = world.logistics.depots[index].pos
+	var dest: Vector2 = depot.pos
 	if not _land(world, map, dest) or dest.floor() + HALF != dest:
 		return {}
 	var path: Array = world.logistics.route_from(map, origin, dest)

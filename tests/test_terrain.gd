@@ -118,40 +118,81 @@ func _seam(sim: Simulation, edge: Dictionary, reachable: Dictionary) -> bool:
 	return true
 
 
+## 只设置首次向前的岸内起步与装备；推进、接壤、冷恢复及反向回来全走真实入口。
 func _drive(id: int, dir: Vector2i, k: int, gear: int) -> bool:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(id - 1))
-	sim.unlocked_level = 20
 	sim.state.water.equipment = gear
 	var point := Vector2(Roads.Border.cell_at(dir, k)) + Vector2.ONE * 0.5
 	sim.state.robot.pos = point - Vector2(dir)
-	if not sim.state.water.can_stand(sim.map, sim.state.robot.pos, RADIUS):
+	var initial_pos: Vector2 = sim.state.robot.pos
+	var actual_target := 0
+	for road in sim.state.water.roads:
+		if road.dir == dir:
+			actual_target = road.target
+	if actual_target == 0 or sim.query({"kind": &"visited"}).has(actual_target) \
+			or not sim.state.water.can_stand(sim.map, initial_pos, RADIUS):
 		return false
-	sim.submit({"type": "set_move_input", "payload": {"direction": Vector2(dir)}})
-	var crossed := 0
-	for event in sim.advance_to(16):
-		if event.type == &"road_crossed":
-			crossed += 1
+	var contiguous := _steer(sim, Vector2(dir), 16, id, actual_target)
 	var landing: Vector2 = sim.state.robot.pos
 	var original := landing + Vector2(dir) * 64.0
+	if not contiguous or sim.state.level_id != actual_target or original.distance_to(point) >= 1.1 \
+			or not sim.state.water.can_stand(sim.map, landing, RADIUS):
+		return false
 	var clone := Simulation.new()
-	return crossed == 1 and sim.state.level_id != id and original.distance_to(point) < 1.1 \
-		and sim.state.water.can_stand(sim.map, landing, RADIUS) and clone.restore(sim.snapshot()).ok
+	if not clone.restore(sim.snapshot()).ok or clone.state.robot.pos != landing or clone.state.water.equipment != gear:
+		return false
+	# 直接在读回的落点掉头；不再摆放车身，也不走快移。用前后对置同一条缝核对整机。
+	return _steer(clone, -Vector2(dir), 16, actual_target, id) and clone.state.level_id == id \
+			and clone.state.robot.pos.distance_to(initial_pos) < 0.02 \
+			and clone.state.water.can_stand(clone.map, clone.state.robot.pos, RADIUS)
+
+
+func _steer(sim: Simulation, heading: Vector2, steps: int, source: int, target: int) -> bool:
+	if not sim.submit({"type": &"set_move_input", "payload": {"direction": heading}}).ok:
+		return false
+	var crossed := 0
+	for step in steps:
+		var prior: Vector2 = sim.state.robot.pos
+		var shift := Vector2.ZERO
+		for event in sim.advance_to(sim.state.tick + 1):
+			if event.type != &"road_crossed":
+				continue
+			if event.payload.from != source or event.payload.level_id != target:
+				return false
+			shift = event.payload.local_shift
+			if shift.distance_to(-heading * 64.0) > 0.001:
+				return false
+			crossed += 1
+		var at: Vector2 = sim.state.robot.pos
+		if not at.is_finite() or not sim.state.water.can_stand(sim.map, at, RADIUS):
+			return false
+		var actual := at - prior - shift
+		if actual.dot(heading) <= 0.0 or actual.length() > Simulation.ROBOT_SPEED / Simulation.STEPS_PER_SECOND + 0.002:
+			return false
+	sim.submit({"type": &"set_move_input", "payload": {"direction": Vector2.ZERO}})
+	return crossed == 1
 
 
 func _legacy_save() -> bool:
 	for id in [1, 11, 12]:
 		var sim := Simulation.new()
 		sim.setup(ConfigLoader.load_level_config(id - 1))
-		sim.unlocked_level = 20
 		for edge in sim.state.water.roads:
 			var dir := Vector2(edge.dir)
 			for sign in [-1, 1]:
 				sim.state.robot.pos = edge.edge - dir * 0.001 + dir.orthogonal() * sign * 1.099
 				var data := sim.snapshot()
 				data.schema_version = 8
+				# 证明真实历史许可与当前位置可迁移，不能用其推进新版路线。
+				data.unlocked_level = id
+				data.erase("visited")
+				data.erase("waypoints")
+				data.water.erase("diving")
 				var clone := Simulation.new()
-				if not clone.restore(data).ok or clone.state.robot.pos != sim.state.robot.pos:
+				if not clone.restore(data).ok or clone.state.robot.pos != sim.state.robot.pos \
+						or clone.query({"kind": &"visited"}) != {id: true} \
+						or clone.query({"kind": &"waypoints"}).size() != id:
 					return false
 	return true
 
@@ -163,7 +204,6 @@ func _init() -> void:
 		var cfg := ConfigLoader.load_level_config(id - 1)
 		var original := hash(cfg)
 		sim.setup(cfg)
-		sim.unlocked_level = 20
 		_check("第 %d 区旧地形、设施、废品与设备碰撞不变" % id, _ground_unchanged(cfg, sim, original))
 		var nav := sim.state.water.navigation_map(sim.map)
 		var reachable := nav.reachable_from(Vector2i(cfg.facilities[0].pos))

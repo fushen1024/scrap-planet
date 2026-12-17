@@ -14,12 +14,26 @@ var failed := 0
 static func supplied(grade := 4, seed_id := SEED) -> Simulation:
 	var source := Simulation.new()
 	source.setup(ConfigLoader.load_level_config(0, seed_id))
-	source.unlocked_level = 3
+	# 历史夹具的许可证允许在固定步立即离开；不再直接赋运行态属性。
+	var saved := legacy_profile(source.snapshot(), 41)
+	saved.unlocked_level = 3
+	if not source.restore(saved).ok:
+		return null
 	source.state.industry.coins = 1000
 	source.state.industry.discovered = {"factory_kit": true}
 	source.state.industry.products = {"factory_kit/%d" % grade: 1}
 	source.state.add_materials({"plant_fiber": 12})
 	return source
+
+
+static func legacy_profile(data: Dictionary, version: int) -> Dictionary:
+	var raw := data.duplicate(true)
+	raw.schema_version = version
+	raw.erase("visited")
+	raw.erase("waypoints")
+	if raw.get("water") is Dictionary:
+		raw.water.erase("diving")
+	return raw
 
 
 static func locate(source: Simulation, kit: String) -> Dictionary:
@@ -34,6 +48,8 @@ static func locate(source: Simulation, kit: String) -> Dictionary:
 
 static func built(grade := 4, seed_id := SEED) -> Simulation:
 	var source := supplied(grade, seed_id)
+	if source == null:
+		return null
 	var q := locate(source, "factory_kit/%d" % grade)
 	if q.is_empty() or not source.submit({"type": "build_refinery", "payload": q}).ok:
 		return null
@@ -80,9 +96,9 @@ func _legacy() -> void:
 		"merchants": 14, "power": 15, "ecology": 16, "trade": 17, "remediation": 21, "planet": 21, "journal": 22, "recovery": 23,
 		"harvester_license": 24, "harvesters": 24}
 	for version in range(3, 25):
-		var raw := fresh.snapshot()
+		var raw := legacy_profile(fresh.snapshot(), version)
 		raw.erase("refineries")
-		raw.schema_version = version
+		raw.unlocked_level = 1
 		for field in first:
 			if version < first[field]:
 				raw.erase(field)
@@ -122,7 +138,7 @@ func _versions() -> void:
 	var future := raw.duplicate(true)
 	future.refineries.version = 2
 	_check("未知子版本锁档不覆盖", _reject(future, &"unsupported_save_version"))
-	var old := raw.merged({"schema_version": 24}, true)
+	var old := legacy_profile(raw, 24)
 	_check("上一版同世界空账可迁移，空值或世界不符拒绝", _load(old) and sim.snapshot() == raw
 		and _reject(old.merged({"refineries": null}, true))
 		and _reject(old.merged({"refineries": EMPTY.merged({"world_seed": SEED + 1}, true)}, true)))

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Seam := preload("physical_seam.gd")
+
 ## 玩家种子只用于重建世界，不可被生成器的区域重试种子替代。
 var passed := 0
 var failed := 0
@@ -28,13 +30,13 @@ func _identity() -> void:
 		and start.generator_version == 2 and start.water.seed == 0)
 	_check("远区摘要保留世界标识", sim.state.region_save().get("world_seed") == 0
 		and sim.state.region_save().generator_version == 2)
-	sim.unlocked_level = 2
 	var before := sim.snapshot()
-	_check("拒绝混入旧世界的区域", not sim.load_level(ConfigLoader.load_level_config(1)).ok and sim.snapshot() == before)
+	var wrong_world := sim.load_level(ConfigLoader.load_level_config(1))
+	_check("拒绝混入旧世界的区域，即使原目标尚未访", wrong_world.code == &"invalid_payload" and sim.snapshot() == before)
 	var wrong := ConfigLoader.load_level_config(1)
 	wrong.world_seed = 0
 	wrong.generator_version = 1
-	_check("拒绝同种子不同生成版本", not sim.load_level(wrong).ok and sim.snapshot() == before)
+	_check("拒绝同种子不同生成版本", sim.load_level(wrong).code == &"invalid_payload" and sim.snapshot() == before)
 
 
 func _crossing() -> void:
@@ -44,7 +46,6 @@ func _crossing() -> void:
 	var dest := ConfigLoader.load_level_config(4, WORLD)
 	var sim := Simulation.new()
 	sim.setup(source)
-	sim.unlocked_level = 5
 	var preview := sim.query({"kind": "neighbor", "id": 5})
 	_check("邻区预览按玩家种子而非当前区域种子重建", not preview.is_empty() and preview.config == dest
 		and preview.simulation.state.region_save().get("world_seed") == WORLD)
@@ -61,10 +62,13 @@ func _crossing() -> void:
 	sim.state.add_cargo("crushed_can", 1)
 	sim.state.add_device("dev_0", source.facilities[0].pos, 4)
 	sim.submit({"type": "device", "payload": {"id": "dev_0", "action": "station"}})
-	sim.submit({"type": "set_move_input", "payload": {"direction": Vector2.LEFT}})
-	var events := sim.advance_to(20)
+	# 起步位置和货物是夹具，跨界只通过方向命令真实推进 20 步。
+	var events := Seam.drive(sim, Vector2.LEFT, 20)
 	var crossed := events.filter(func(e): return e.type == &"road_crossed")
 	_check("实际驾驶过界与预览一致，保留随车货物", crossed.size() == 1 and sim.state.level_id == 5
+		and crossed[0].payload.from == 4 and crossed[0].payload.level_id == 5
+		and crossed[0].payload.local_shift.distance_to(Vector2(64, 0)) < 0.001
+		and sim.state.water.can_stand(sim.map, sim.state.robot.pos, sim.state.robot.radius)
 		and sim.state.seed_value == dest.seed and sim.state.cargo.get("crushed_can", 0) >= 1
 		and sim.state.water.rows == preview.simulation.state.water.rows)
 	var snap := sim.snapshot()
@@ -96,12 +100,21 @@ func _sessions() -> void:
 	var original := game._hud._terrain_mini.duplicate(true)
 	var custom := Simulation.new()
 	custom.setup(ConfigLoader.load_level_config(3, 67))
-	custom.unlocked_level = 5
+	# 合法旧 v41 权益夹具，迁移后只能快移；不能把完整编号当作已访。
+	var migrated := custom.snapshot()
+	migrated.schema_version = 41
+	migrated.unlocked_level = 5
+	migrated.erase("visited")
+	migrated.erase("waypoints")
+	migrated.water.erase("diving")
+	var valid: bool = custom.restore(migrated).ok and custom.query({"kind": &"visited"}) == {4: true} \
+			and custom.query({"kind": &"waypoints"}).has(5)
 	game._start_session(custom)
 	_check("同一区号切档后主视图使用新世界", game.world_config == ConfigLoader.load_level_config(3, 67))
 	_check("小地图不会复用另一存档的地形", not game._hud._terrain_mini.is_empty() and game._hud._terrain_mini != original)
-	game._jump_to_level(4)
-	_check("菜单切区也使用玩家种子", custom.state.level_id == 5 and game.world_config == ConfigLoader.load_level_config(4, 67)
+	game._open_region_select()
+	game._on_travel_requested(5)
+	_check("历史权益走实际菜单快移也使用玩家种子", valid and custom.state.level_id == 5 and game.world_config == ConfigLoader.load_level_config(4, 67)
 		and custom.state.seed_value == game.world_config.seed)
 	game._start_session(legacy)
 	_check("切回旧世界还原原图且清理缓存", game._hud._terrain_mini == original and game._mini_cache.size() == 1)

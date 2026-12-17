@@ -239,6 +239,11 @@ func _legacy() -> void:
 		var old := sim.snapshot()
 		old.schema_version = version
 		old.saved_at = 5
+		# Missing last_wall_time is intentional; old versions have numbered access, not the v42 footprint.
+		old.unlocked_level = 1
+		old.erase("visited")
+		old.erase("waypoints")
+		old.water.erase("diving")
 		var first := {"industry": 5, "depots": 6, "production": 6, "water": 7, "freight": 10, "world_seed": 11,
 				"merchants": 14, "power": 15, "ecology": 16, "trade": 17, "remediation": 21, "planet": 21, "journal": 22}
 		for key in first:
@@ -253,6 +258,7 @@ func _legacy() -> void:
 			for key in ["regions", "generator_version", "unlocked_level", "gate_inside", "base_capacity", "buff_timer"]:
 				old.erase(key)
 		_fixture(SaveManager.SAVE, old)
+		var original_sha := FileAccess.get_sha256(SaveManager.path(SaveManager.SAVE))
 		var job := SaveManager.prepare_continue(1, START)
 		if not job.ok:
 			_check("无法准备旧档 v%d" % version, false)
@@ -262,4 +268,6 @@ func _legacy() -> void:
 		_check("v%d 首开只初始化，旧 saved_at 不产生收益" % version,
 			ready.ok and job.source.last_wall_time == null and ticket.plan.code == &"initialize"
 			and _raw().last_wall_time == START and _raw().tick == 0 and ready.simulation.state.materials == {"metal": 2}
-			and SaveManager._read(1, SaveManager.BACKUP).schema_version == version)
+			and SaveManager._read(1, SaveManager.BACKUP).schema_version == version
+			and original_sha == FileAccess.get_sha256(SaveManager.path(SaveManager.BACKUP))
+			and original_sha == FileAccess.get_sha256(SaveManager.path("pre_migration/" + original_sha + ".json")))

@@ -53,10 +53,22 @@ func _quote() -> Dictionary:
 	return sim.query({"kind": "merchant_buy_quote", "merchant_id": GUILD, "id": ITEM})
 
 
+func _historical(data: Dictionary, version: int, limit: int) -> Dictionary:
+	data.schema_version = version
+	data.unlocked_level = limit
+	data.erase("visited")
+	data.erase("waypoints")
+	if data.get("water") is Dictionary:
+		data.water.erase("diving")
+	return data
+
+
 func _new() -> void:
 	sim = Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
-	sim.unlocked_level = 3
+	if not sim.restore(_historical(sim.snapshot(),41,3)).ok:
+		_check("预备旧快移权，但不造到访", false)
+		return
 	sim.state.industry.coins = 900
 	sim.state.industry.discovered = {"precision_rotor": true}
 	sim.state.industry.products = {ROTOR: 2, "precision_rotor/0": 1}
@@ -90,7 +102,7 @@ func _legacy() -> void:
 		var raw := fresh.snapshot()
 		raw.erase("harvester_license")
 		raw.erase("harvesters")
-		raw.schema_version = version
+		_historical(raw,version,1)
 		for field in first:
 			if version < first[field]:
 				raw.erase(field)
@@ -123,8 +135,7 @@ func _versions() -> void:
 		var future := raw.duplicate(true)
 		future[field].version = 2
 		_check("子版本未知须锁档：" + field, _reject(future, &"unsupported_save_version"))
-	var old := raw.duplicate(true)
-	old.schema_version = 23
+	var old := _historical(raw.duplicate(true),23,3)
 	_check("上版显式空账经 JSON 仍可读，但不能是空值", _load(old) and sim.snapshot() == raw
 		and _reject(old.merged({"harvesters": null}, true)) and _reject(old.merged({"harvester_license": null}, true)))
 
@@ -153,7 +164,7 @@ func _license() -> bool:
 			and _view().blueprint and _refused("merchant_buy", fresh)):
 		return false
 	_check("有图纸也须有实际达标地块", _view().quotes.is_empty() and _refused("install_harvester", {}))
-	_check("未到购买步和降版后夹带图纸均拒绝", _reject(bought.merged({"schema_version": 23}, true))
+	_check("未到购买步和降版后夹带图纸均拒绝", _reject(_historical(bought.duplicate(true),23,3))
 		and _reject(bought.merged({"harvester_license": {"version": 1, "purchased_tick": 1}}, true)))
 	return _check("买后可重开，不能再次购买同一许可", _load(bought) and _quote().is_empty() and sim.snapshot() == bought)
 
@@ -276,8 +287,7 @@ func _dispatch() -> void:
 	_check("换区后原远端成为本地，库存和两岸各剩配额不变", _visit(1) and sim.query().populations.fiber_grass == 11
 		and sim.state.material_count("plant_fiber") == 2 and _view().sites.all(func(site): return site.quota == 2)
 		and sim.snapshot().harvesters == after.harvesters)
-	var old := after.duplicate(true)
-	old.schema_version = 23
+	var old := _historical(after.duplicate(true),23,3)
 	old.erase("harvester_license")
 	_check("不能卸掉许可再降版偷带整套设备", _reject(old))
 

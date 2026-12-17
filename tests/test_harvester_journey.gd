@@ -366,12 +366,13 @@ func _away() -> bool:
 
 func _remote() -> bool:
 	var start := game.sim.state.tick
-	if not _check("西岸真实过闸，不靠改位置切区", _walk(game.sim.gate_position(), true)
-			and game._hud.is_region_open() and game.sim.unlocked_level == 2):
+	var before := game.sim.snapshot()
+	var locked := game.sim.submit({"type":&"fast_travel","payload":{"id":2}})
+	if not _check("清完西岸不伪造东岸到访或快移，必须实际驾驶", locked.code == &"level_locked"
+			and not game._hud.is_region_open() and game.sim.snapshot() == before
+			and game.sim.query({"kind":&"visited"}) == {1:true}):
 		return false
-	game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	if not _check("驾驶至东岸，采收机不复制，图纸共用，仍只有西岸一台", _follow([game.sim.gate_position()])
-			and _cross(2, Vector2.RIGHT) and _field().blueprint and _station().is_empty()
+	if not _check("驾驶至东岸，采收机不复制，图纸共用，仍只有西岸一台", _cross(2, Vector2.RIGHT) and _field().blueprint and _station().is_empty()
 			and _field().sites.size() == 1 and _field().sites[0].level_id == 1 and _counts() == [0, 0, 0]):
 		return false
 	var travelled := game.sim.state.tick - start

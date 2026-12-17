@@ -10,7 +10,7 @@ const START := 1700000000
 const FIRST := "water_-3_26"
 const DRUM := {"wet_drum": 1}
 const PARTS := {"metal": 1, "plastic": 2}
-const EXPECTED := 51
+const EXPECTED := 54
 var passed := 0
 var failed := 0
 
@@ -73,6 +73,18 @@ func _write(name: String, row: Dictionary) -> bool:
 	return true
 
 
+## 为精确旧航行时序提供真实 v41 资格，不拨动现代模拟属性。
+func _historic_routes(sim: Simulation) -> Dictionary:
+	var data := sim.snapshot()
+	data.schema_version = 41
+	data.unlocked_level = 2
+	data.erase("visited")
+	data.erase("waypoints")
+	data.water.erase("diving")
+	data.last_wall_time = START
+	return data
+
+
 func _legacy() -> void:
 	var path := SaveManager.path(SaveManager.SAVE)
 	if not _check("只复制原版 v29 已验隔离样档", FileAccess.get_sha256(LEGACY) == DIGEST
@@ -102,7 +114,9 @@ func _legacy() -> void:
 	_check("水域内夹带的未来协议仍锁档", _reject(stowaway, &"unsupported_save_version"))
 	var other := Simulation.new()
 	other.setup(ConfigLoader.load_level_config(0, SEED))
-	other.unlocked_level = 2
+	if not other.restore(_historic_routes(other)).ok:
+		_check("隔离旧许可证可恢复", false)
+		return
 	var moved := other.load_level(ConfigLoader.load_level_config(1, SEED))
 	if not moved.ok:
 		return
@@ -117,7 +131,8 @@ func _legacy() -> void:
 		return
 	var current := SaveManager._read(1, SaveManager.SAVE)
 	_check("玩家原货与海账不变，半工时精确，原始备份逐字保留", current.cargo == before.cargo
-		and current.water == before.water and not current.has("skimmer") and current.facilities[0].job.remaining == 15
+		and current.water == before.water.merged({"diving": false}) and not current.has("skimmer")
+		and current.facilities[0].job.remaining == 15
 		and current.auxiliaries.sites["1"].job.remaining == 15 and current.facilities[0].job.work_credit == 500000
 		and current.auxiliaries.sites["1"].job.work_credit == 500000 and _cold(3).report.is_empty()
 		and FileAccess.get_sha256(SaveManager.path(SaveManager.BACKUP)) == DIGEST and FileAccess.get_sha256(LEGACY) == DIGEST)
@@ -138,8 +153,13 @@ func _action(sim: Simulation, request: Dictionary) -> bool:
 
 func _boat() -> Simulation:
 	SaveManager.use_test_directory()
-	var sim: Simulation = SaveManager.start_slot(1, "new", SEED).simulation
-	sim.unlocked_level = 2
+	var opened := SaveManager.start_slot(1, "new", SEED)
+	if not opened.ok or not _write(SaveManager.SAVE, _historic_routes(opened.simulation)):
+		return null
+	var continued := SaveManager.start_slot(1, "continue")
+	if not continued.ok or not SaveManager.owns_active_session(continued.simulation):
+		return null
+	var sim: Simulation = continued.simulation
 	var w := sim.state
 	w.robot.pos = WorldState.Water.SHORE
 	w.industry.discovered["casing"] = true
@@ -228,7 +248,20 @@ func _route() -> void:
 	var carry := remote.duplicate(true)
 	carry.water.taken.append(net)
 	carry.cargo.append({"item_id": "wet_net", "quantity": 1})
-	_check("即使湿货总量可信，玩家仍不能在异区携带西水废品", _reject(carry))
+	var traveler := Simulation.new()
+	_check("真实原生湿货在异区可随身恢复，船舱和站内不镜像", traveler.restore(carry).ok
+		and traveler.state.cargo == {"wet_net": 1} and traveler.state.skimmer.cargo() == DRUM
+		and traveler.state.water.taken.size() == 2 and traveler.state.water.station.input.is_empty())
+	_check("异区携湿货不能借空舱快移或远程交料",
+		not traveler.load_level(ConfigLoader.load_level_config(0, SEED)).ok
+		and not traveler.submit({"type": "unload_cargo", "payload": {"facility_id": WorldState.Water.WET}}).ok
+		and traveler.state.cargo == {"wet_net": 1})
+	var forged := carry.duplicate(true)
+	forged.cargo[0].quantity = 2
+	_check("异区一张原生网不能变两张，不能取代船舱的原生桶", _reject(forged))
+	forged = carry.duplicate(true)
+	forged.cargo[0].item_id = "wet_drum"
+	_check("异区玩家复制船舱原桶也拒绝", _reject(forged))
 
 
 func _reserved() -> void:

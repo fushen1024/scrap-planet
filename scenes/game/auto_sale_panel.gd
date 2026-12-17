@@ -174,6 +174,45 @@ func _selector(panel) -> void:
 	panel._button(223, 35, 78, "自动卖 · 开" if enabled else "自动卖 · 关", _toggle, enabled)
 
 
+func _offer(merchant: Dictionary) -> Dictionary:
+	for entry in merchant.offers:
+		if entry.id == id:
+			return entry
+	return {}
+
+
+static func _blocked_label(reason: StringName) -> String:
+	match reason:
+		&"no_available": return "无可用库存"
+		&"keep": return "已到保留量"
+		&"demand": return "本轮收满"
+		&"floor": return "低于底价"
+		&"wallet": return "余额将超限"
+	return ""
+
+
+func _feedback(seller: Dictionary, other: Dictionary, offer: Dictionary, changed: bool) -> String:
+	if changed:
+		return "草稿未生效，保存后才会核价" if _saved.is_empty() else "仍按已保存规则运行"
+	if _saved.is_empty():
+		return "逐件核价，保留量以内不出售"
+	var first: StringName = offer.get("auto_block", &"unknown")
+	if first == &"ok":
+		return "现况：%s可接首件" % seller.name
+	var second: StringName = _offer(other).get("auto_block", &"unknown")
+	var block := _blocked_label(first)
+	if block.is_empty() or second == &"unknown":
+		return "现况：暂不能判断是否可售"
+	if second == &"ok":
+		return "当前%s可接首件 · 首选%s" % [other.name, block]
+	if first == second:
+		return "暂不可售：%s" % block
+	var alternate_block := _blocked_label(second)
+	if alternate_block.is_empty():
+		return "现况：暂不能判断是否可售"
+	return "首选%s · 备选%s" % [block, alternate_block]
+
+
 func paint(panel) -> String:
 	if not _field.is_empty():
 		return _number_pad(panel)
@@ -187,12 +226,12 @@ func paint(panel) -> String:
 	var seller: Dictionary = board.merchants[chosen]
 	var other: Dictionary = board.merchants[1 - chosen]
 	panel._button(10, 93, 125, "优先 " + seller.name + " >", _prefer.bind(other.merchant_id))
-	for entry in seller.offers:
-		if entry.id == id:
-			var price := "收满" if entry.remaining == 0 else "首件 %d 币" % entry.unit_price
-			var color: Color = panel.ALERT if entry.unit_price < min_price else panel.DIM
-			panel._text(140, 108, 163, "可用 %d  ·  %s" % [entry.available, price], color, true, 10)
-			break
+	var offer := _offer(seller)
+	if not offer.is_empty():
+		var channel := "靠港" if seller.docked else "远程"
+		var price := "收满" if offer.remaining <= 0 else "首件%d币" % offer.unit_price
+		var color: Color = panel.ALERT if offer.unit_price < min_price else panel.DIM
+		panel._text(140, 108, 163, "可用%d · %s%s" % [maxi(0, offer.available), channel, price], color, true, 10)
 	var changed := _changed()
 	var message := "本品关 · 已开 %d 项" % board.rules.size() if not board.rules.is_empty() else "未设自动出售"
 	if not _saved.is_empty():
@@ -203,4 +242,4 @@ func paint(panel) -> String:
 	panel._text(8, 138, 139, message, panel.GOLD if changed else panel.DIM, true, 10)
 	panel._button(150, 122, 71, "取消", _read.bind(board))
 	panel._button(226, 122, 75, "保存规则", _apply.bind(panel), true, changed)
-	return "逐件核价，降至底价以下或收满就换商会"
+	return _feedback(seller, other, offer, changed)

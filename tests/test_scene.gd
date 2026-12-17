@@ -80,16 +80,43 @@ func _process(_delta: float) -> bool:
 
 		_check("远离处理场时卸载被拒绝", cargo_after == cargo_before && input_after == input_before)
 
-		_check_gameplay(sim)
-		_game.queue_free()
-
-	if _frames == 85:
-		print("")
-		print("通过 %d 项，失败 %d 项" % [_passed, _failed])
-		quit(0 if _failed == 0 else 1)
-		return true
+		_game.set_process(false)
+		_finish_gameplay.call_deferred(sim)
 
 	return false
+
+
+func _finish_gameplay(sim: Simulation) -> void:
+	await _check_gameplay(sim)
+	_game.queue_free()
+	await process_frame
+	print("")
+	print("通过 %d 项，失败 %d 项" % [_passed, _failed])
+	quit(int(_failed != 0))
+
+
+func _paint() -> void:
+	await process_frame
+	await process_frame
+
+
+func _tap(local: Vector2, finger := 0) -> void:
+	var hud: GameHud = _game._hud
+	for pressed: bool in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.position = hud.get_transform() * local
+		event.index = finger
+		event.pressed = pressed
+		_game._input(event)
+
+
+func _atlas_tap(action: StringName) -> void:
+	var hud: GameHud = _game._hud
+	var rect := hud._atlas.button(action)
+	if not rect.has_area():
+		_check("地图操作未绘制：%s" % action, false)
+		return
+	_tap(rect.get_center())
 
 
 func _count_nodes(node: Node) -> int:
@@ -139,18 +166,34 @@ func _check_gameplay(sim: Simulation) -> void:
 	_game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_check("失焦清空意图", sim._move_input == Vector2.ZERO and not joy._active)
 	_game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
-	_check("默认只解锁一区", sim.unlocked_level == 1 and not _game._unlock_all)
-	_game._jump_to_level(1)
-	_check("未解锁区域不能跳转", sim.state.level_id == 1)
-	hud.try_tap(Vector2(hud.size.x - 20, 55))
-	_check("点小地图打开选区", hud.is_region_open())
-	hud.try_tap(hud._menu_rect(0).get_center())
-	hud.try_tap(hud._menu_rect(1).get_center())
+	# 这段测试暂停了自动推进；处理真实焦点交接后再模拟点击。
+	_game._process(0.0)
+	_check("初始只访问一区并登记快移点", sim.query({"kind": &"visited"}) == {1: true}
+		and sim.query({"kind": &"waypoints"}) == {1: true})
+	_game._open_region_select()
+	var start: Vector2 = sim.state.robot.pos
+	_game._on_travel_requested(2)
+	_check("未访问区域不能快移", sim.state.level_id == 1 and sim.state.robot.pos == start
+		and not sim.query({"kind": &"waypoints"}).has(2))
+	_tap(Vector2(hud.size.x - 20, 55))
+	await _paint()
+	_check("点小地图先显示可操作大图", hud.atlas_interactive()
+		and hud._atlas.selected == -1 and hud._atlas.button(&"fit").has_area())
+	_atlas_tap(&"menu")
+	await _paint()
+	_atlas_tap(&"sound")
+	await _paint()
+	_atlas_tap(&"haptic")
+	await _paint()
 	var prefs := ConfigFile.new()
 	_check("声音与震动设置落盘", prefs.load(SaveManager.path("settings.cfg")) == OK
 		and not prefs.get_value("feedback", "audio") and not prefs.get_value("feedback", "vibration"))
-	hud.try_tap(hud._menu_rect(2).get_center())
-	_check("选区可返回", not hud.is_region_open())
+	_game.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _paint()
+	_check("返回先收起选项", hud.atlas_interactive() and not hud._atlas.button(&"sound").has_area())
+	_atlas_tap(&"close")
+	await _paint()
+	_check("地图可返回世界", not hud.is_region_open())
 	sim.state.robot.pos = sim.state.facilities.facility_starter.pos
 	sim.state.add_cargo("crushed_can", 1)
 	var count := int(_game._telemetry.counters.unloads)
@@ -171,14 +214,24 @@ func _check_gameplay(sim: Simulation) -> void:
 	_check("合法放置仅一台", not _game._placing and sim.state.devices.size() == 1
 		and sim.state.materials.metal == before.metal - 6 and sim.state.materials.plastic == before.plastic - 4)
 	for width in [320, 427]:
-		hud.size = Vector2(width, 192)
-		hud.open_region_select(ConfigLoader.load_level_list(), 0, 0)
-		var fits := true
-		for i in range(20):
-			fits = fits and Rect2(Vector2.ZERO, hud.size).encloses(hud.region_rect(i))
-			fits = fits and not hud.region_rect(i).intersects(hud._menu_rect(2))
-			for label in hud.region_labels(i):
-				var width_px := hud._font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, GameHud.REGION_FONT).x
-				fits = fits and width_px <= hud.region_rect(i).size.x - 2
-		_check("区域与返回键布局 %d" % width, fits)
-		hud.close_region_select()
+		_game._layout_controls(Rect2(12, 5, width, 192))
+		_tap(Vector2(hud.size.x - 20, 55))
+		await _paint()
+		var safe := Rect2(Vector2.ZERO, hud.size)
+		var frame: Rect2 = hud._atlas.projection.frame
+		var fits := hud.atlas_interactive() and safe.encloses(frame) and frame.get_area() >= safe.get_area() * 0.7
+		var buttons: Array = hud._atlas._buttons.values()
+		for i in buttons.size():
+			var rect: Rect2 = buttons[i]
+			fits = fits and rect.has_area() and safe.encloses(rect)
+			for j in range(i + 1, buttons.size()):
+				fits = fits and not rect.intersects(buttons[j])
+		for i in ConfigLoader.load_level_list().size():
+			var pin := hud.region_rect(i)
+			if pin.has_area():
+				fits = fits and frame.encloses(pin)
+				for rect in buttons:
+					fits = fits and not pin.intersects(rect)
+		_check("大图覆盖安全区且可见热区不重叠 %d" % width, fits)
+		_atlas_tap(&"close")
+		await _paint()

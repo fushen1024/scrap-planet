@@ -1,0 +1,85 @@
+extends Node
+
+# Before this gate: no game preloads, scene instances, save-slot reads or writes.
+const ID := "@@STAMP@@"
+const SCHEMA := @@SCHEMA@@
+
+
+func _path(value: String) -> String:
+	return value.replace("\\", "/").simplify_path().trim_suffix("/")
+
+
+func _allowed(mode: String) -> bool:
+	var base := _path(ProjectSettings.globalize_path("res://")).get_base_dir().get_base_dir()
+	var home := _path(OS.get_environment("APPDATA"))
+	if base.get_file() != ID or home.get_base_dir() != base or OS.get_cmdline_user_args().size() != 0:
+		return false
+	if mode == "play":
+		if home.get_file() != "player":
+			return false
+	elif mode in ["create", "reopen"]:
+		if not home.get_file().begins_with("check-") or home.get_file().length() != 38 \
+				or not home.get_file().substr(6).is_valid_hex_number():
+			return false
+	else:
+		return false
+	var expected := home.path_join(ID)
+	return _path(OS.get_environment("AQ_EXPECT")) == expected \
+		and _path(OS.get_user_data_dir()) == expected \
+		and _path(ProjectSettings.globalize_path("user://")) == expected \
+		and FileAccess.get_file_as_string(home.path_join("profile.id")) == ID
+
+
+func _ready() -> void:
+	var mode := OS.get_environment("AQ_MODE")
+	if not _allowed(mode):
+		print("AQ_REFUSED ", mode, " actual=", OS.get_user_data_dir())
+		get_tree().quit(47)
+		return
+	_start.call_deferred(mode)
+
+
+func _tap(game, rect: Rect2) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = game._slots.get_transform() * rect.get_center()
+	event.pressed = true
+	game._input(event)
+	event.pressed = false
+	game._input(event)
+
+
+func _start(mode: String) -> void:
+	print("AQ_SCENE ", mode, " user=", OS.get_user_data_dir())
+	var game = load("res://scenes/game/game.tscn").instantiate()
+	add_child(game)
+	get_window().title = "废物星球 · 本机独立试玩 · 独立存档 v%d" % SCHEMA
+	await get_tree().process_frame
+	var slots = game._slots
+	if not slots.visible or slots._rows.size() != 3 or WorldState.SCHEMA_VERSION != SCHEMA:
+		get_tree().quit(3)
+		return
+	if mode == "play":
+		print("AQ_OK play")
+		return
+	if slots._rows[1].status != "empty" or slots._rows[2].status != "empty":
+		get_tree().quit(4)
+		return
+	if mode == "create":
+		if slots._rows[0].status != "empty":
+			get_tree().quit(5)
+			return
+		_tap(game, slots.seed_rect(1))
+		for n in [3, 8, 1, 5, 7]:
+			_tap(game, slots.digit_rect(n))
+		_tap(game, slots.seed_confirm_rect())
+		if slots.visible or game.sim == null or game.sim.state.world_seed != 38157 or not game._save_game():
+			get_tree().quit(6)
+			return
+	var rows := SaveManager.slots()
+	var again := Simulation.new()
+	if rows[0].status != "ready" or rows[0].world_seed != 38157 or SaveManager.is_test_directory() \
+			or not SaveManager.load_into(again) or again.state.world_seed != 38157:
+		get_tree().quit(7)
+		return
+	print("AQ_OK ", mode, " seed=38157 schema=", SCHEMA)
+	get_tree().quit(0)

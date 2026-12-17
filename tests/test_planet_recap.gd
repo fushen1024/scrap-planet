@@ -1,6 +1,6 @@
 extends "res://tests/test_planet_panel.gd"
 
-## 真实首通核心夹具+正式存档+正式界面。-- --capture 可选，使用固定视口对照。
+## 合成临界夹具 + 真实达标提交、存档和界面，不是无注资首通。-- --capture 可选。
 const EXPECTED_CHECKS := 21
 
 
@@ -20,7 +20,18 @@ func _picture(key: String) -> void:
 func _old_slot(raw: Dictionary) -> bool:
 	SaveManager.use_test_directory()
 	raw.erase("journal")
+	# 仍恢复真正的 v21 外形，而不是用 v21 标签写入 v42 的探索账和水层。
+	raw.erase("visited")
+	raw.erase("waypoints")
+	raw.water.erase("diving")
+	raw.erase("recovery")
 	raw.schema_version = 21
+	# v21 把机身容量按当前地区配置保存，当代随身容量不能原样投影到旧格式。
+	var legacy_land := ConfigLoader.load_level_config(int(raw.level_id) - 1, int(raw.world_seed))
+	if legacy_land.is_empty():
+		return false
+	raw.base_capacity = int(legacy_land.cargo_capacity)
+	raw.cargo_capacity = raw.base_capacity + Simulation.Rules.CAPACITY_PER_LEVEL * int(raw.upgrades.get("capacity", 0))
 	var file := FileAccess.open(SaveManager.path(SaveManager.SAVE), FileAccess.WRITE)
 	if file == null:
 		return false

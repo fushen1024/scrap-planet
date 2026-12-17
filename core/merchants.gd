@@ -17,6 +17,9 @@ var _license_tick := -1
 var _kelp_license_tick := -1
 var _license_loaded := false
 var _kelp_receipts := 0
+# 仅用于本次离线结算的前后差额，不存盘。
+var _kelp_sold := 0
+var _kelp_revenue := 0
 var _active_id := 0
 
 
@@ -111,7 +114,7 @@ static func _available(world, id: String) -> int:
 	return int(stock.get(id, 0)) - world.industry.production.reserved(id)
 
 
-func view(world, include_quotes := true) -> Dictionary:
+func view(world, include_quotes := true, allow_recipe := true) -> Dictionary:
 	var epoch := _round_at(world.tick)
 	var ids := R.MATERIALS.duplicate()
 	var products := R.RECIPES.keys()
@@ -126,14 +129,18 @@ func view(world, include_quotes := true) -> Dictionary:
 		for id in ids:
 			var terms := _terms(merchant_id, id)
 			var sold := _acquired(epoch, merchant_id, id)
-			offers.append({"id": id, "available": _available(world, id),
+			var offer := {"id": id, "available": _available(world, id),
 				"remaining": terms.band * M.DEMAND_PERCENT.size() - sold,
-				"unit_price": _unit_price(terms, docked, sold)})
+				"unit_price": _unit_price(terms, docked, sold)}
+			if _rules.has(id):
+				offer["auto_block"] = _auto_offer_block(world, id, _rules[id], offer)
+			offers.append(offer)
 		var supplies := []
 		for id in M.SUPPLIES[merchant_id]:
 			supplies.append(_pack(world, merchant_id, id, include_quotes))
 		merchants.append({"merchant_id": merchant_id, "name": M.NAMES[merchant_id], "docked": docked,
 			"offers": offers, "supplies": supplies, "order": _order(world, merchant_id, include_quotes),
+			"production_blueprint": bearing_offer(world, include_quotes) if allow_recipe and merchant_id == M.UNION_BEARING.merchant_id else {},
 			"blueprint": harvester_offer(world, include_quotes) if merchant_id == M.HARVESTER.merchant_id else {},
 			"kelp_blueprint": kelp_blueprint_offer(world, include_quotes) if merchant_id == M.KELP_HARVESTER.merchant_id else {}})
 	return {"epoch": epoch, "remaining_ticks": M.VISIT_TICKS - world.tick % M.VISIT_TICKS,
@@ -141,15 +148,36 @@ func view(world, include_quotes := true) -> Dictionary:
 		"next_auto_ticks": AUTO_TICKS - world.tick % AUTO_TICKS}
 
 
+## 对已保存规则解释当前首件条件，不结算、不展开分档，也不预测下一次自动成交。
+func _auto_offer_block(world, id: String, rule: Dictionary, offer: Dictionary) -> StringName:
+	if world is WorldState and _active_id != 0 and world.get_instance_id() != _active_id:
+		return &"unknown"
+	var stock: Dictionary = world.materials if id in R.MATERIALS else world.industry.products
+	if stock.is_read_only():
+		return &"unknown"
+	if offer.available <= 0:
+		return &"no_available"
+	if offer.available <= rule.keep:
+		return &"keep"
+	if offer.remaining <= 0:
+		return &"demand"
+	if offer.unit_price < rule.min_price:
+		return &"floor"
+	if world.industry.coins > LIMIT - int(offer.unit_price):
+		return &"wallet"
+	return &"ok"
+
+
 ## 订单和手动/自动售卖共用分档报价。仅按已核定的需求上限循环。
-func _line(world, merchant_id: String, id: String, quantity: int) -> Dictionary:
+func _line(world, merchant_id: String, id: String, quantity: int, box_stock := -1) -> Dictionary:
 	var terms := _terms(merchant_id, id)
 	if terms.is_empty() or quantity < 1:
 		return {}
 	var epoch := _round_at(world.tick)
 	var sold := _acquired(epoch, merchant_id, id)
 	var remaining: int = terms.band * M.DEMAND_PERCENT.size() - sold
-	var row := {"id": id, "quantity": quantity, "available": _available(world, id), "remaining": remaining,
+	var available := _available(world, id) if box_stock < 0 else box_stock
+	var row := {"id": id, "quantity": quantity, "available": available, "remaining": remaining,
 		"first_price": 0, "last_price": 0, "price": 0}
 	if quantity > remaining:
 		return row
@@ -267,9 +295,45 @@ func _deliver(world, merchant_id: String, row: Dictionary) -> void:
 	stock[id] -= row.quantity
 	if stock[id] == 0:
 		stock.erase(id)
+	_record(merchant_id, row)
+
+
+## 仅在实扣指定货源后调用；手卖、订单、自动和柜台共同消耗同商会本轮需求。
+func _record(merchant_id: String, row: Dictionary) -> void:
 	if not _stock.has(merchant_id):
 		_stock[merchant_id] = {}
-	_stock[merchant_id][id] = _acquired(_epoch, merchant_id, id) + row.quantity
+	_stock[merchant_id][row.id] = _acquired(_epoch, merchant_id, row.id) + row.quantity
+
+
+## 只读核价。仓箱不是玩家总库存；件数必须已被分拣仓按实箱、留量核准。
+func counter_line(world: WorldState, merchant: String, id: String, quantity: int, stock: int) -> Dictionary:
+	if world.merchants != self or world.get_instance_id() != _active_id or id not in R.MATERIALS \
+			or quantity < 1 or quantity > stock:
+		return {}
+	var row := _line(world, merchant, id, quantity, stock)
+	if row.is_empty() or row.price < 1 or world.industry.coins > LIMIT - row.price:
+		return {}
+	row["epoch"] = _round_at(world.tick)
+	row["docked"] = _docked(merchant, row.epoch)
+	row["merchant_id"] = merchant
+	row["balance"] = world.industry.coins
+	return row
+
+
+## 不接受外传的库存、价格或余额增量。只允许活动世界的真实分拣账重算报价并扣箱。
+func sell_from_counter(world: WorldState, payload: Dictionary) -> Dictionary:
+	if world == null or world.merchants != self or world.get_instance_id() != _active_id:
+		return _fail(&"quote_changed")
+	var q: Dictionary = world.ports._debit_counter(world, payload)
+	if q.is_empty():
+		return _fail(&"quote_changed")
+	_roll(q.epoch)
+	_record(q.merchant_id, q)
+	world.industry.coins += q.price
+	q.action = "sell"
+	q["source"] = "sorting_bin"
+	q["coin_delta"] = q.price
+	return _receipt(world, q)
 
 
 func sell(world, payload: Dictionary) -> Dictionary:
@@ -279,12 +343,8 @@ func sell(world, payload: Dictionary) -> Dictionary:
 	if world.industry.coins > LIMIT - current.price:
 		return _fail(&"output_full")
 	if current.id == M.KELP.id:
-		if not world.spend_materials({current.id: 1}):
+		if not _pay_kelp(world, 1, current.price):
 			return _fail(&"insufficient_materials")
-		if world.material_count(current.id) == 0:
-			world.materials.erase(current.id)
-		world.industry.coins += current.price
-		_kelp_receipts += 1
 		return _receipt(world, current)
 	_roll(current.epoch)
 	_deliver(world, current.merchant_id, current)
@@ -353,11 +413,39 @@ func _license_offer(world, item: Dictionary, owned: bool, include_quotes: bool) 
 		"price": item.price, "docked": docked, "owned": owned, "reason": reason, "quote": bid}
 
 
+## 货运同盟出售原配方而非永久授权。核对的是将要生成的实际图号，绝不覆盖玩家的试制样品。
+func bearing_offer(world: WorldState, include_quotes := true) -> Dictionary:
+	var item := M.UNION_BEARING
+	var books = world.industry.production
+	var docked := _docked(item.merchant_id, _round_at(world.tick))
+	var reason := &"ok"
+	if world.merchants != self or _active_id != world.get_instance_id():
+		reason = &"quote_changed"
+	elif not world.industry.discovered.has(item.recipe.product):
+		reason = &"not_discovered"
+	elif books.has_formula(item.recipe):
+		reason = &"already_owned"
+	elif not books.has_room():
+		reason = &"library_full"
+	elif world.industry.coins < item.price:
+		reason = &"insufficient_coins"
+	var bid := {}
+	if include_quotes and reason == &"ok":
+		bid = _seal(world, item.merchant_id, {"id": item.id, "quantity": 1, "price": item.price,
+			"action": "buy", "coin_delta": -item.price, "docked": docked, "balance": world.industry.coins,
+			"plan_id": "plan_%d" % (books.serial + 1), "recipe": item.recipe.duplicate(true),
+			"library_size": books.plans.size()})
+	return {"id": item.id, "name": item.name, "price": item.price, "recipe": item.recipe.duplicate(true),
+		"reason": reason, "quote": bid}
+
+
 func buy_quote(world, payload: Dictionary) -> Dictionary:
 	var merchant_id = payload.get("merchant_id")
 	var id = payload.get("id")
 	if not merchant_id is String or not id is String:
 		return {}
+	if merchant_id == M.UNION_BEARING.merchant_id and id == M.UNION_BEARING.id:
+		return bearing_offer(world).quote
 	if merchant_id == M.HARVESTER.merchant_id and id == M.HARVESTER.id:
 		return harvester_offer(world).quote
 	if merchant_id == M.KELP_HARVESTER.merchant_id and id == M.KELP_HARVESTER.id:
@@ -371,6 +459,10 @@ func buy(world, payload: Dictionary) -> Dictionary:
 	var current := buy_quote(world, payload)
 	if current.is_empty() or not _same(current, payload):
 		return _fail(&"quote_changed")
+	if current.id == M.UNION_BEARING.id:
+		if not world.industry.production._purchase_bearing(world, current.plan_id):
+			return _fail(&"quote_changed")
+		return _receipt(world, current)
 	if current.id in [M.HARVESTER.id, M.KELP_HARVESTER.id]:
 		if current.id == M.KELP_HARVESTER.id:
 			_kelp_license_tick = world.tick
@@ -504,6 +596,8 @@ func _auto_count(world, merchant_id: String, id: String, rule: Dictionary) -> in
 
 
 func step_auto(world) -> Array:
+	if world is WorldState and _active_id != 0 and _active_id != world.get_instance_id():
+		return []
 	if world.tick <= _last_auto_tick or world.tick <= 0 or world.tick > LIMIT or world.tick % AUTO_TICKS != 0:
 		return []
 	_last_auto_tick = world.tick
@@ -524,7 +618,54 @@ func step_auto(world) -> Array:
 			if result.ok:
 				result.events[0].payload.automatic = true
 				events.append_array(result.events)
+	if world is WorldState and world.kelp_farm.sale_enabled():
+		_sell_kelp_surplus(world, events)
 	return events
+
+
+func _pay_kelp(world: WorldState, count: int, total: int) -> bool:
+	if not world.spend_materials({M.KELP.id: count}):
+		return false
+	if world.material_count(M.KELP.id) == 0:
+		world.materials.erase(M.KELP.id)
+	world.industry.coins += total
+	_kelp_receipts += 1
+	return true
+
+
+func kelp_totals() -> Dictionary:
+	return {"sold": _kelp_sold, "revenue": _kelp_revenue}
+
+
+func kelp_sale_view(world: WorldState) -> Dictionary:
+	var rule := world.kelp_farm.sale_rule()
+	var docked := _docked(M.KELP.merchant_id, _round_at(world.tick))
+	var price: int = M.KELP.docked if docked else M.KELP.remote
+	var held = world.materials.get(M.KELP.id, 0)
+	var available := 0
+	if held is int and held > 0 and held <= LIMIT and not world.materials.is_read_only():
+		available = maxi(0, held - world.industry.production.reserved(M.KELP.id))
+	return {"enabled": not rule.is_empty(), "keep": rule.get("keep", 3), "min_price": rule.get("min_price", M.KELP.remote),
+		"price": price, "docked": docked, "available": available, "room": floori(float(LIMIT - world.industry.coins) / price),
+		"next_ticks": AUTO_TICKS - world.tick % AUTO_TICKS}
+
+
+# 机组留在西岸，交易从当前活动世界的共享仓库结算。
+func _sell_kelp_surplus(world: WorldState, events: Array) -> void:
+	if world.merchants != self or _active_id != world.get_instance_id():
+		return
+	var view := kelp_sale_view(world)
+	var count := mini(view.available - view.keep, view.room)
+	if count <= 0 or view.price < view.min_price:
+		return
+	var total: int = count * view.price
+	if not _pay_kelp(world, count, total):
+		return
+	_kelp_sold += count
+	_kelp_revenue += total
+	var receipt := _receipt(world, {"action": "sell", "automatic": true, "id": M.KELP.id, "merchant_id": M.KELP.merchant_id,
+		"zone": "west_water", "level_id": 1, "quantity": count, "price": total, "coin_delta": total, "docked": view.docked})
+	events.append_array(receipt.events)
 
 
 func snapshot(tick: int) -> Dictionary:

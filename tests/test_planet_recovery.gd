@@ -3,6 +3,7 @@ extends SceneTree
 ## 06.1 / 06.3：地图来自项目配置和 Simulation 快照。种群、质量和负荷仅为合成输入。
 ## 全部状态在内存中，不读写存档，不表示生态玩法已经接入主场景。
 const Planet := preload("res://systems/eco/planet_recovery.gd")
+const LegacyFixture := preload("res://tests/test_planet_integration.gd")
 const EXPECTED := 57
 var passed := 0
 var failed := 0
@@ -18,6 +19,7 @@ func _check(label: String, ok: bool) -> void:
 
 
 func _init() -> void:
+	SaveManager.use_test_directory()
 	_survey(Planet.new())
 	_global(Planet.new())
 	print("通过 %d 项，失败 %d 项" % [passed, failed])
@@ -46,7 +48,9 @@ func _survey(planet: RefCounted) -> void:
 	var first: String = sim.state.wastes.keys()[0]
 	sim.state.take_one_waste(first)
 	_check("清理按实物而非浮点污染百分比结算", planet.survey(sim.snapshot()).remaining == 1334)
-	sim.unlocked_level = 2
+	if not LegacyFixture.legacy_fixture_access(sim, 2):
+		_check("历史夹具可合法进入第二区", false)
+		return
 	_check("真实切区后仍计入原区域", sim.load_level(ConfigLoader.load_level_config(1)).ok
 		and planet.survey(sim.snapshot()).regions.region_1.remaining == 35)
 	_check("JSON 数字读回仍能调查", planet.survey(JSON.parse_string(JSON.stringify(sim.snapshot()))).remaining == 1334)
@@ -87,7 +91,8 @@ func _clean_world(seed_value: int) -> Dictionary:
 	var sim := Simulation.new()
 	var levels := ConfigLoader.load_level_list()
 	sim.setup(ConfigLoader.load_level_config(0, seed_value))
-	sim.unlocked_level = levels.size()
+	if not LegacyFixture.legacy_fixture_access(sim, levels.size()):
+		return {}
 	for i in levels.size():
 		if i > 0 and not sim.load_level(ConfigLoader.load_level_config(i, seed_value)).ok:
 			return {}

@@ -30,17 +30,32 @@ func _submit_station(sim: Simulation, q: Dictionary) -> bool:
 
 func _new_world() -> Simulation:
 	SaveManager.use_test_directory()
-	var sim: Simulation = SaveManager.start_slot(1, "new", SEED).simulation
-	sim.unlocked_level = 2
-	return sim
+	var fresh := SaveManager.start_slot(1, "new", SEED)
+	if not fresh.ok:
+		return null
+	var saved := _legacy_profile(fresh.simulation.snapshot(), 41)
+	saved.unlocked_level = 2
+	saved.last_wall_time = START
+	if not _write(SaveManager.SAVE, saved):
+		return null
+	var continued := SaveManager.start_slot(1, "continue")
+	return continued.get("simulation") if continued.ok and SaveManager.owns_active_session(continued.simulation) else null
+
+
+func _legacy_profile(data: Dictionary, version: int) -> Dictionary:
+	var raw := data.duplicate(true)
+	raw.schema_version = version
+	raw.erase("visited")
+	raw.erase("waypoints")
+	raw.water.erase("diving")
+	return raw
 
 
 func _journey() -> void:
 	var sim := _new_world()
 	var w := sim.state
 	var main: Dictionary = w.facilities.values()[0]
-	var old := sim.snapshot()
-	old.schema_version = 33
+	var old := _legacy_profile(sim.snapshot(), 33)
 	var migrated := Simulation.new()
 	_check("旧档读取后未免费建站", migrated.restore(old).ok and not _station(migrated).installed
 		and not migrated.snapshot().has("field_stations"))

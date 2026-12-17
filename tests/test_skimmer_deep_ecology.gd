@@ -167,7 +167,12 @@ func _fill() -> bool:
 		if id == WRECK or sim.state.water.finds[id].item_id != "wet_wreck":
 			continue
 		sim.state.robot.pos = sim.state.water.finds[id].position
-		sim.advance_to(sim.state.tick + 1)
+		if not _submit("water_layer", {"diving": true}).ok:
+			return false
+		var events := sim.advance_to(sim.state.tick + 1)
+		var items := events.filter(func(e): return e.type == &"waste_collected" and e.payload.waste_id == id)
+		if items.size() != 1 or not _submit("water_layer", {"diving": false}).ok:
+			return false
 		sim.state.robot.pos = W.SHORE
 		if sim.state.cargo != {"wet_wreck": 1} or not _submit("unload_cargo", {"facility_id": W.WET}).ok:
 			return false

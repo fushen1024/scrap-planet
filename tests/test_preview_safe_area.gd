@@ -114,6 +114,79 @@ func _management(restore: bool) -> bool:
 	return committed
 
 
+func _atlas_fits(hud: GameHud, required: Array) -> bool:
+	var atlas := hud._atlas
+	var frame: Rect2 = atlas.projection.frame
+	var view := Rect2(Vector2.ZERO, hud.size)
+	var buttons: Array = atlas._buttons.values()
+	if not hud.atlas_interactive() or not view.encloses(frame) \
+			or frame.get_area() < view.get_area() * 0.7 or not _fits(hud, buttons):
+		return false
+	for key: StringName in required:
+		if not atlas.button(key).has_area():
+			return false
+	for i in ConfigLoader.load_level_list().size():
+		var pin := hud.region_rect(i)
+		if not pin.has_area():
+			continue # 离屏、被聚合或遮住的地名不应拥有独立热区。
+		if not frame.encloses(pin):
+			return false
+		for button: Rect2 in buttons:
+			if pin.intersects(button):
+				return false
+	return true
+
+
+func _legend_fits(hud: GameHud, caption: String) -> bool:
+	var atlas := hud._atlas
+	var text_width := hud._font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	if not atlas.has_method(&"_legend_rect"):
+		print("图例未提供可核对的绘制范围，字形宽 ", text_width)
+		return false
+	var note: Rect2 = atlas.call(&"_legend_rect", caption)
+	# 量游戏实字体，不按字符数估算。左右各留 5 个逻辑像素。
+	if note.size.x - 10.0 < text_width or not atlas._clear_label(note) \
+			or not safe.grow(0.01).encloses(hud.get_transform() * note):
+		return false
+	for button: Rect2 in atlas._buttons.values():
+		if note.intersects(button):
+			return false
+	return true
+
+
+func _atlas_widths() -> void:
+	var hud := game._hud
+	var original := safe
+	for width: int in [320, 427]:
+		var scale := minf(1, minf(original.size.x / width, original.size.y / 192))
+		safe = Rect2(original.position, Vector2(width, 192) * scale)
+		game._layout_controls(safe)
+		await _frame()
+		_tap(hud, Rect2(hud.size.x - 58, 40, 54, 54))
+		await _frame()
+		_check("大图首屏与可见热区均在安全区 %d" % width, is_equal_approx(hud.size.x, width)
+			and _atlas_fits(hud, [&"fit", &"locate", &"planet", &"menu", &"close", &"dock", &"plus", &"minus"]))
+		_check("地图图例不裁尾字且留边 %d" % width, _legend_fits(hud, "白点 自己 · 金线 引路"))
+		_tap(hud, hud._atlas.button(&"places"))
+		await _frame()
+		_check("地名辅助底栏保持可触达 %d" % width, _atlas_fits(hud, [&"prev", &"next", &"guide", &"travel", &"dismiss"])
+			and hud._atlas.selected == game._level_index and game._destination == 0)
+		_tap(hud, hud._atlas.button(&"dismiss"))
+		await _frame()
+		_tap(hud, hud._atlas.button(&"dock"))
+		await _frame()
+		_tap(hud, Rect2(hud.size.x - 58, 40, 54, 54))
+		await _frame()
+		_check("实际返航地名完整，不占路线取消热区 %d" % width,
+			game._to_dock and hud.atlas_interactive() and hud._atlas._route.size() > 1
+			and _legend_fits(hud, "引路 · 西岸水域站"))
+		_tap(hud, hud._atlas.button(&"cancel"))
+		await _frame()
+	safe = original
+	game._layout_controls(safe)
+	await _frame()
+
+
 func _controls() -> void:
 	game._layout_controls(safe)
 	await _frame()
@@ -132,17 +205,16 @@ func _controls() -> void:
 	_check("缩放后移动六个逻辑像素恰好半推", joy._active and game.sim._move_input.is_equal_approx(Vector2(0.5, 0)))
 	_touch(transform * Vector2(hud.size.x - 30, 60), 3)
 	_touch(origin, 2, false)
+	_touch(transform * Vector2(hud.size.x - 30, 60), 3, false)
 	await _frame()
-	var cards := [hud.planet_rect()]
-	for i in 4:
-		cards.append(hud._menu_rect(i))
-	for i in 20:
-		cards.append(hud.region_rect(i))
 	_check("第二指点地图释放摇杆，地图无移动残留", hud.is_region_open() and not joy._active
 		and game.sim._move_input == Vector2.ZERO)
-	_check("地图 20 区和 5 个菜单完整可点", _fits(hud, cards))
-	await _capture("region")
-	_tap(hud, hud._menu_rect(2))
+	_check("大图和可见控件只占各自热区", _atlas_fits(hud,
+		[&"fit", &"locate", &"planet", &"menu", &"close", &"plus", &"minus", &"places", &"dock"]))
+	await _capture("atlas")
+	_tap(hud, hud._atlas.button(&"close"))
+	await _frame()
+	await _atlas_widths()
 	_tap(hud, hud.workshop_rect())
 	await _frame()
 	var w = game._workshop

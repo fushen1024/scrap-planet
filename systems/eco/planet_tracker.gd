@@ -6,9 +6,11 @@ const Habitat := preload("res://systems/eco/meadow_habitat.gd")
 const Rules := preload("res://data/biome_habitat_rules.gd")
 const WEST := Recovery.WATER_ID
 const VERSION := 1
-const EQUIPMENT := [&"power_changed", &"workbench_upgraded", &"filter_installed"]
+const EQUIPMENT := [&"power_changed", &"workbench_upgraded", &"workbench_retired", &"filter_installed"]
 static var _templates := {}
 var _seed := -1
+var _size := Vector2i.ZERO
+var _generator := 0
 var _needed := -1
 var _regulated := []
 var _score := Recovery.new()
@@ -20,6 +22,8 @@ var _surface := -1
 var _wet_count := -1
 var _level := -1
 var _visited := -1
+var _field_count := -1
+var _claimed_centers := -1
 var _pending := true
 var completed_tick: int:
 	get:
@@ -27,10 +31,18 @@ var completed_tick: int:
 
 
 ## setup 也用于预览副本和档案验证。直到查看星球或真正可能通关前都不生成全图。
-func setup(world_seed: int) -> bool:
+func setup(world_seed: int, generator := 0, world_size := Vector2i.ZERO) -> bool:
 	if _seed >= 0 or world_seed < 0 or world_seed > ConfigLoader.MAX_WORLD_SEED:
 		return false
+	var generation := ConfigLoader.generator_version(world_seed) if generator == 0 else generator
+	if ConfigLoader.is_global(generation):
+		if world_size not in [ConfigLoader.DEFAULT_WORLD_SIZE, ConfigLoader.COMPACT_WORLD_SIZE]:
+			return false
+	elif generation != ConfigLoader.generator_version(world_seed) or world_size != Vector2i.ZERO:
+		return false
 	_seed = world_seed
+	_generator = generation
+	_size = world_size
 	return true
 
 
@@ -41,40 +53,57 @@ static func _goals(profile: String) -> Dictionary:
 	return {"quality": Habitat.QUALITY_GOAL, "species": species}
 
 
+## 只借用本次清单正在核验的一区。保留原生污染基准，不保留地表、模拟或生成计划。
+func _read_zone(cfg: Dictionary, plan: RegionGenerator.RegionPlan, item: Dictionary, zones: Dictionary) -> bool:
+	var descriptor := Rules.profile(cfg, plan)
+	if descriptor.is_empty() or descriptor.industrial_pending != item.industrial:
+		return false
+	var field: PollutionField
+	if item.id == 1:
+		var base := WorldState.new()
+		base.setup(cfg)
+		if Rules.west_water(base).is_empty():
+			return false
+		field = base.pollution
+	else:
+		# 与 WorldState.setup 相同的原生件次序、印迹及逐次 Float32 舍入。
+		field = PollutionField.new()
+		field.setup(cfg.map_width, cfg.map_height)
+		for row in cfg.wastes:
+			field.stamp(row.pos, 0.55, 2.0)
+		field.mark_baseline()
+	var id := str(item.id)
+	zones["region_" + id] = {"key": id, "profile": descriptor.profile, "goal": _goals(descriptor.profile),
+			"baseline": field.copy_baseline(), "initial": field._dirty_total}
+	return true
+
+
 ## 复用正式生成后的地形适配、污染基线和原生清单。模板不保存任何模拟对象、物种数量或锁。
 func _prepare() -> bool:
 	if not _zones.is_empty():
 		return true
-	var key := Vector3i(_seed, ConfigLoader.generator_version(_seed), Rules.VERSION)
+	var key := "%d:%d:%dx%d:%d" % [_seed, _generator, _size.x, _size.y, Rules.VERSION]
 	if _templates.has(key):
 		var data: Dictionary = _templates[key]
 		_score._seed = _seed
+		_score._generator = _generator
+		_score._size = _size
 		_score._area = data.area
+		_score._field_owner = data.field_owner
+		_score._field_counts = data.field_counts
 		_score._catalog = data.catalog
 		_score._water_ids = data.water_ids
 		_zones = data.zones
 		return true
 	var score := Recovery.new()
-	if not score.setup(_seed):
-		return false
 	var zones := {}
-	for id in score._catalog:
-		var item: Dictionary = score._catalog[id]
-		var cfg := ConfigLoader.load_level_config(item.id - 1, _seed)
-		var descriptor: Dictionary = Rules.profile(cfg)
-		if descriptor.is_empty() or descriptor.industrial_pending != item.industrial:
-			return false
-		var base := WorldState.new()
-		base.setup(cfg)
-		var baseline := base.pollution.copy_baseline()
-		if item.id == 1 and Rules.west_water(base).is_empty():
-			return false
-		zones["region_" + id] = {"key": id, "profile": descriptor.profile, "goal": _goals(descriptor.profile),
-				"baseline": baseline, "initial": base.pollution._dirty_total}
+	if not score.setup(_seed, _read_zone.bind(zones), _generator, _size):
+		return false
 	zones[WEST] = {"key": WEST, "profile": WEST, "goal": _goals(WEST)}
 	if _templates.size() >= 2:
 		_templates.erase(_templates.keys()[0])
-	_templates[key] = {"area": score._area, "catalog": score._catalog, "water_ids": score._water_ids, "zones": zones}
+	_templates[key] = {"area": score._area, "catalog": score._catalog, "water_ids": score._water_ids,
+			"field_owner": score._field_owner, "field_counts": score._field_counts, "zones": zones}
 	_score = score
 	_zones = zones
 	return true
@@ -99,13 +128,19 @@ static func _quality(zone: Dictionary, record: Dictionary) -> int:
 
 ## 所有输入来自同一步；正在运行的远区取代冻结行，未访问区不能空降种群或获得满清理。
 func _measure(world: WorldState, regions: Dictionary, running: Dictionary, latch: bool) -> Array:
-	if _seed != world.world_seed or not _prepare():
+	if not _same_world(world) or not _prepare():
 		return []
 	var current := str(world.level_id)
 	var sample := world.region_save(false)
 	sample.tick = world.tick
 	sample.regions = regions.duplicate()
 	sample.water = world.water.snapshot()
+	if ConfigLoader.is_global(_generator):
+		sample.world_size = [_size.x, _size.y]
+		sample.field_taken = world.field_taken.keys()
+		for field_id in sample.field_taken:
+			if not is_same(world.field_taken[field_id], true):
+				return []
 	for key in running:
 		if not regions.has(key):
 			return []
@@ -119,6 +154,9 @@ func _measure(world: WorldState, regions: Dictionary, running: Dictionary, latch
 		var wet: bool = id == WEST
 		var record: Dictionary = sample if key == current else sample.regions.get(key, {})
 		var seen := (world.level_id == 1 or regions.has("1")) if wet else not record.is_empty()
+		if ConfigLoader.is_global(_generator):
+			# 经过外围能采走野外件，但不表示已进入经营中心或获得生态采样权。
+			seen = seen and is_same(world.visited.get(1 if wet else int(key)), true)
 		var population: Dictionary = world.ecology.sample_counts(key, world.tick) if seen else {}
 		var load := 0 if wet else int(world.remediation.load_for(world, int(key)))
 		var quality := _quality(zone, record) if not wet else floori(10000.0 * sample.water.taken.size() / _score._water_ids.size())
@@ -153,7 +191,10 @@ func _measure(world: WorldState, regions: Dictionary, running: Dictionary, latch
 ## 增长不足一周期、供电调度和商会结算均不令全图失效。查询只刷新视图，不消费待判定标志。
 func _watch(world: WorldState, regions: Dictionary) -> void:
 	if _revision != world.ecology.revision or _surface != world.pollution.version or _level != world.level_id \
-			or _visited != regions.size() or _wet_count != world.water.taken.size():
+			or _visited != regions.size() or _wet_count != world.water.taken.size() \
+			or _field_count != world.field_taken.size() or _claimed_centers != world.visited.size():
+		_field_count = world.field_taken.size()
+		_claimed_centers = world.visited.size()
 		_revision = world.ecology.revision
 		_surface = world.pollution.version
 		_level = world.level_id
@@ -163,8 +204,12 @@ func _watch(world: WorldState, regions: Dictionary) -> void:
 		_pending = true
 
 
+func _same_world(world: WorldState) -> bool:
+	return world.world_seed == _seed and world.generator_version == _generator and world.world_size == _size
+
+
 func view(world: WorldState, regions: Dictionary, running: Dictionary) -> Dictionary:
-	if _seed != world.world_seed:
+	if not _same_world(world):
 		return {}
 	_watch(world, regions)
 	if _report.is_empty():
@@ -174,7 +219,7 @@ func view(world: WorldState, regions: Dictionary, running: Dictionary) -> Dictio
 
 ## 由成功命令及在线、离线共用步边界调用。离线事件数组可能含先前片段，不能重复处理。
 func advance(world: WorldState, regions: Dictionary, running: Dictionary, events: Array, first := 0) -> Array:
-	if _seed != world.world_seed:
+	if not _same_world(world):
 		return []
 	for i in range(first, events.size()):
 		var topic = events[i].type
@@ -201,16 +246,22 @@ func _possible(world: WorldState, regions: Dictionary) -> bool:
 				_regulated.append(entry.id)
 			else:
 				_needed += 1
+	if ConfigLoader.is_global(_generator) and world.visited.size() < _needed - 1 + _regulated.size():
+		return false
 	if regions.size() + 1 < _needed - 1 + _regulated.size() or world.ecology.plot_count() < _needed:
 		return false
 	for id in _regulated:
 		if not world.remediation.installed_for(id):
 			return false
+	# 不能以已访中心代替清空野外。只做数量下界排除，真正达标仍须精确核对 ID。
+	if _generator == ConfigLoader.CONTINUITY_GENERATOR_VERSION and world.water.geo != null \
+			and world.water.geo.field_exceeds(world.field_taken.size()):
+		return false
 	return true
 
 
 func snapshot() -> Dictionary:
-	return {"version": VERSION, "world_seed": _seed, "generator_version": ConfigLoader.generator_version(_seed),
+	return {"version": VERSION, "world_seed": _seed, "generator_version": _generator,
 			"completed_tick": completed_tick, "archive": _history.duplicate(true)}
 
 
@@ -246,7 +297,7 @@ func _archive(data: Dictionary, tick: int, version: int) -> Dictionary:
 
 
 func restore(world: WorldState, raw: Variant, version: int, regions: Dictionary) -> bool:
-	if version < 3 or version > WorldState.SCHEMA_VERSION or _seed != world.world_seed or completed_tick >= 0:
+	if version < 3 or version > WorldState.SCHEMA_VERSION or not _same_world(world) or completed_tick >= 0:
 		return false
 	if raw == null:
 		return version < 21

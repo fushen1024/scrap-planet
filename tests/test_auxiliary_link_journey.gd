@@ -38,13 +38,22 @@ func _prep(amount: int) -> Simulation:
 	return sim
 
 
+## v31 当时没有探索集合和显式水层，保留同场、同台、同货的历史格式。
+func _v31(raw: Dictionary) -> Dictionary:
+	var old := raw.duplicate(true)
+	old.schema_version = 31
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	return old
+
+
 func _round_trip() -> void:
 	var sim := _prep(6)
 	if not _check("两处实际交料，主场十二件辅台六件", sim != null and sim.state.facilities.values()[0].input == {"tangled_net": 12}):
 		return
 	var before := sim.snapshot()
-	var old := before.duplicate(true)
-	old.schema_version = 31
+	var old := _v31(before)
 	var migrated := Simulation.new()
 	_check("v31 读入不免费接线，原台原物保留", migrated.restore(old).ok and not _link(migrated).connected
 		and migrated.snapshot().auxiliaries == before.auxiliaries)
@@ -79,7 +88,8 @@ func _round_trip() -> void:
 			{"feed": {"remaining": ticks, "packet": {"tangled_net": 7}}},
 			{"back": {"remaining": ticks, "packet": {"metal": 1}}}]:
 		_check("拒绝伪造线路 %s" % str(change), _reject(_mutated(start, {"link": ref.merged(change, true)})))
-	_check("旧协议拒绝偷带线路", _reject(start.merged({"schema_version": 31}, true)))
+	var forged := _v31(start)
+	_check("旧协议拒绝偷带线路", _reject(old.merged({"auxiliaries": forged.auxiliaries}, true)))
 	var fork := Simulation.new()
 	if not _check("在途 JSON 往返一致，仍有实际货物", fork.restore(JSON.parse_string(JSON.stringify(start, "", true, true))).ok
 			and fork.snapshot().auxiliaries == start.auxiliaries and fork.state.auxiliary.has_buffered()):
@@ -109,7 +119,8 @@ func _round_trip() -> void:
 			and cold.simulation.state.tick == 1801):
 		return
 	var returned: Simulation = cold.simulation
-	if not _check("回原区，十八件网恰得三十六有机，未代领", _move(returned, 1)
+	if not _check("回原区，十八件网恰得三十六有机，未代领", returned.state.level_id == 2 and _move(returned, 1)
+			and returned.state.level_id == 1
 			and returned.state.facilities.values()[0].output == {"organic": 36}
 			and returned.snapshot().materials == before.materials and not returned.state.auxiliary.has_buffered()):
 		return

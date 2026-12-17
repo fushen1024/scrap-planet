@@ -1,5 +1,7 @@
 extends "res://tests/test_ecology_ui.gd"
 
+const AtlasDriver := preload("res://tests/world42_atlas_driver.gd")
+
 ## 耗尽世界为前置夹具。之后两点均走正常移动、手动勘测，种植至采收全无注资。
 func _picture(key: String) -> void:
 	if DisplayServer.get_name() == "headless" or not OS.get_cmdline_user_args().has("--capture"):
@@ -160,7 +162,8 @@ func _switch_bank(index: int) -> void:
 		await _tap(284, 16)
 	game._press(Vector2(game._hud.size.x - 31, 65), 2)
 	await _frame()
-	game._press(game._hud.region_rect(index).get_center(), 2)
+	await AtlasDriver.place(game._hud, index + 1)
+	await AtlasDriver.action(game._hud, &"travel")
 	await _frame()
 	await _bank()
 

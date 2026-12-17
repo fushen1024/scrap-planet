@@ -89,9 +89,9 @@ func refresh(view: Dictionary) -> bool:
 
 static func rejection(code: StringName, deep := false) -> String:
 	match code:
-		&"wrong_region": return "请回 01 区西岸水域站"
+		&"wrong_region": return "请返回西岸水域站"
 		&"needs_float": return "先到水域装备安装浮航模块"
-		&"out_of_range": return "请在首区靠近西岸水域站"
+		&"out_of_range": return "请靠近西岸水域站"
 		&"insufficient_products": return "请先制造精密转子" if deep else "先到制造制壳 · 金属1 塑料2"
 		&"not_built": return "请先建造水面机"
 		&"already_upgraded": return "潜航改装已完成"

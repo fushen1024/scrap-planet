@@ -39,13 +39,28 @@ static func _install(sim: Simulation) -> Dictionary:
 	return sim.submit({"type": "install_filter", "payload": quote})
 
 
-## 两种可重用的真实临界态：西水鱼群还差一条，或第 16 区未装最后一件滤芯。
+## 只在隔离夹具里构造历史 v41 通行资格。由正式 codec 迁移，未到访中心仍无访问证据。
+static func legacy_fixture_access(sim: Simulation, unlocked: int) -> bool:
+	if not SaveManager.is_test_directory() or sim.state.world_size != Vector2i.ZERO:
+		return false
+	var history := sim.snapshot()
+	history.schema_version = 41
+	history.unlocked_level = unlocked
+	history.erase("visited")
+	history.erase("waypoints")
+	history.water.erase("diving")
+	return sim.restore(history).ok and sim.query({"kind": &"visited"}) == {1: true} \
+		and sim.query({"kind": &"waypoints"}).size() == unlocked
+
+
+## 两种可重用的合成临界夹具；治理与达标的事件仍来自正式命令，不是自然玩家旅程。
 static func near_end(mode: String = "growth", world_seed: int = SEED) -> Simulation:
 	if mode not in ["growth", "filter"] or not SaveManager.is_test_directory():
 		return null
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, world_seed))
-	sim.unlocked_level = 20
+	if not legacy_fixture_access(sim, 20):
+		return null
 	sim.state.industry.coins = 20000
 	sim.state.industry.discovered = {"filter": true}
 	sim.state.industry.products = {"filter/0": 7}
@@ -87,13 +102,20 @@ func _ending(events: Array) -> Array:
 	return events.filter(func(e): return e.type == &"planet_restored")
 
 
-func _guards(sim: Simulation) -> void:
-	var raw := sim.snapshot()
+## 首区的 v20 夹具没有首达、探索账或主动下潜，还使用原编号通行格式。
+static func legacy_v20_before_ending(raw: Dictionary) -> Dictionary:
 	var old := raw.duplicate(true)
 	old.schema_version = 20
-	old.erase("journal")
-	old.erase("planet")
-	old.erase("remediation")
+	old.unlocked_level = 1
+	for field in ["journal", "planet", "remediation", "recovery", "visited", "waypoints"]:
+		old.erase(field)
+	old.water.erase("diving")
+	return old
+
+
+func _guards(sim: Simulation) -> void:
+	var raw := sim.snapshot()
+	var old := legacy_v20_before_ending(raw)
 	old.last_wall_time = START
 	old.saved_at = START
 	_check("v20 完整世界迁移不赠滤芯、不补历史", sim.restore(JSON.parse_string(JSON.stringify(old, "", true, true))).ok
@@ -142,7 +164,8 @@ func _future(sim: Simulation, newer: Dictionary, file: String) -> void:
 func _load_changes() -> void:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
-	sim.unlocked_level = 2
+	if not legacy_fixture_access(sim, 2):
+		return
 	sim.state.industry.coins = 8
 	sim.state.industry.products = {"factory_kit/0": 1, "filter/4": 1}
 	sim.state.industry.discovered = {"factory_kit": true, "filter": true}
@@ -299,8 +322,10 @@ func _init() -> void:
 		return
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
+	# 对照对象通过同一历史许可解码，避免把 v20 的编号 1 和新档空编号 0 当成玩法变化。
+	var comparable := legacy_fixture_access(sim, 1)
 	var raw := sim.snapshot()
-	_check("v21 单份治理与首通账", raw.schema_version == WorldState.SCHEMA_VERSION
+	_check("v21 单份治理与首通账", comparable and raw.schema_version == WorldState.SCHEMA_VERSION
 		and raw.schema_version >= 21 and raw.has("remediation") and raw.has("planet"))
 	var report := sim.query({"kind": "planet"})
 	_check("开局 20 个陆区与西水合计 84,992 格，全星球未完成", report.get("area") == 84992

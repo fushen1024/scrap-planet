@@ -10,8 +10,20 @@ const BUFF_PATH := "res://data/buffs.json"
 const LEVELS_PATH := "res://data/levels.json"
 const DEFAULT_WORLD_SEED := 2024
 const MAX_WORLD_SEED := 2147483647
+const Geography := preload("res://systems/world/world_geography.gd")
+const GLOBAL_GENERATOR_VERSION := Geography.VERSION
+const CONTINUITY_GENERATOR_VERSION := Geography.CONTINUITY
+const DEFAULT_WORLD_SIZE := Geography.CANDIDATE
+const COMPACT_WORLD_SIZE := Geography.COMPACT
+const GEO_LIMIT := 3
+static var _geographies := {}
+# 只给已激活会话保留三项中的一项；弱引用不持有会话，另无强引用地表。
+static var _active_geography := {}
 const MAX_CACHED_LEVELS := 60  # 三个完整世界；多次替换存档也不无限占用内存。
 static var _levels := {}
+# 候选不占用或淘汰完整地图。只留原生静态数据，不关联存档、访问记录或场景节点。
+const MAX_PENDING_LAND := 2
+static var _pending_land := {}
 static var _catalog := []
 
 
@@ -125,9 +137,76 @@ static func generator_version(world_seed: int) -> int:
 	return 1 if world_seed == DEFAULT_WORLD_SEED else 2
 
 
+static func is_global(version: Variant) -> bool:
+	return Geography.is_globe(version)
+
+
+## 只接受已在本加载器缓存内核对过的那一个正式实例。历史摘要、
+## 独立还原候选和刚构造/不匹配的对象不能成为新的原生来源。
+static func _set_active_geography(owner: RefCounted = null, geo: Geography = null,
+		world_seed := -1, version := 0, world_size := Vector2i.ZERO) -> void:
+	_active_geography = {}
+	if owner == null or geo == null or not is_global(version) or geo.world_seed != world_seed \
+			or geo.version != version or geo.world_size != world_size:
+		return
+	var key := Vector4i(world_seed, world_size.x, world_size.y, version)
+	if _geographies.get(key) == geo:
+		_active_geography = {"owner": weakref(owner), "key": key, "instance": geo.get_instance_id()}
+
+
+static func _keep_active_geography(key: Vector4i) -> bool:
+	if _active_geography.get("key") != key:
+		return false
+	var geo: Geography = _geographies.get(key)
+	if geo != null and geo.get_instance_id() == _active_geography.instance \
+			and _active_geography.owner.get_ref() != null:
+		return true
+	_active_geography = {}
+	return false
+
+
+## 只有显式的新生成版本才进入全球地理；不按种子猜测新版本或覆盖老档。
+## 只缓存原生地理，最多保留三个不同身份，不在不同档位间共享模拟或实体变化。
+static func geography(world_seed: int, version: int, world_size: Vector2i) -> Geography:
+	if not is_global(version) or world_seed < 0 or world_seed > MAX_WORLD_SEED \
+			or world_size not in [DEFAULT_WORLD_SIZE, COMPACT_WORLD_SIZE]:
+		return null
+	var key := Vector4i(world_seed, world_size.x, world_size.y, version)
+	if not _geographies.has(key):
+		var geo := Geography.new()
+		if not geo.configure(world_seed, world_size, load_level_list(), _center_source, version):
+			return null
+		if _geographies.size() >= GEO_LIMIT:
+			for old: Vector4i in _geographies.keys():
+				if not _keep_active_geography(old):
+					_geographies.erase(old)
+					break
+		_geographies[key] = geo
+	return _geographies[key]
+
+
+## 新地表只借旧原生布局，不消费旧档的待过界投影，也不与旧正式图共享可变行。
+static func _center_source(i: int, world_seed: int, scenery: bool) -> Dictionary:
+	var record := catalog_land(i, world_seed, scenery)
+	if record.is_empty():
+		return {}
+	var cfg: Dictionary = record.config
+	if record.plan != null:
+		cfg.terrain_rows = record.plan.materialize().terrain_rows
+	return cfg
+
+
 ## 世界种子不随访问、预览、读档顺序改变。seed 单独记录本区域重试后的实际种子。
-static func load_level_config(level_index: int, world_seed := DEFAULT_WORLD_SEED) -> Dictionary:
+static func load_level_config(level_index: int, world_seed := DEFAULT_WORLD_SEED,
+		version := 0, world_size := Vector2i.ZERO) -> Dictionary:
 	if world_seed < 0 or world_seed > MAX_WORLD_SEED:
+		return {}
+	if is_global(version):
+		var geo := geography(world_seed, version, world_size)
+		if geo == null or level_index < 0 or level_index >= 20:
+			return {}
+		return geo.center_config(level_index + 1)
+	if (version != 0 and version != generator_version(world_seed)) or world_size != Vector2i.ZERO:
 		return {}
 	var key := Vector3i(world_seed, generator_version(world_seed), level_index)
 	if not _levels.has(key):
@@ -137,7 +216,169 @@ static func load_level_config(level_index: int, world_seed := DEFAULT_WORLD_SEED
 	return _levels[key].duplicate(true)
 
 
-static func _build_level_config(level_index: int, world_seed: int) -> Dictionary:
+## 远区读取时只判断是否已有正式图，不发布、提升或清除任何条目。
+static func has_loaded_land(i: int, world_seed: int) -> bool:
+	return _levels.has(Vector3i(world_seed, generator_version(world_seed), i))
+
+
+## 正式叠边仅复用已载入的原图。只核对身份和地形输入，不加载、提升或改变缓存。
+static func matches_cached_generated_layout(cfg: Dictionary) -> bool:
+	var seed_value = cfg.get("world_seed")
+	var i = cfg.get("level_index")
+	if not seed_value is int or seed_value < 0 or seed_value > MAX_WORLD_SEED \
+			or not i is int or i < 3 or i >= 20 or not is_same(cfg.get("level_id"), i + 1):
+		return false
+	var version := generator_version(seed_value)
+	if not is_same(cfg.get("generator_version"), version) or not cfg.get("seed") is int \
+			or not is_same(cfg.get("map_id"), "gen_%d" % cfg.seed) or cfg.get("generator_fallback", false) \
+			or not is_same(cfg.get("map_width"), 64) or not is_same(cfg.get("map_height"), 64) \
+			or not cfg.get("generator_attempt") is int:
+		return false
+	var canonical: Dictionary = _levels.get(Vector3i(seed_value, version, i), {})
+	if canonical.is_empty() or canonical.get("generator_fallback", false):
+		return false
+	for field in ["world_seed", "generator_version", "level_index", "level_id", "map_id", "seed",
+			"generator_attempt", "map_width", "map_height", "terrain_rows", "blocked_cells", "robot_pos",
+			"facilities", "wastes"]:
+		if cfg.get(field) != canonical.get(field):
+			return false
+	return true
+
+
+## 星球清单只借用当前区的生成事实。既不能预热整图，也不能挤掉等待过界的预览。
+static func catalog_land(i: int, world_seed: int, scenery: bool,
+		version := 0, world_size := Vector2i.ZERO) -> Dictionary:
+	if is_global(version):
+		var geo := geography(world_seed, version, world_size)
+		if geo == null or i < 0 or i >= 20:
+			return {}
+		var center := geo.center_config(i + 1, scenery)
+		return {"config": center, "plan": null} if not center.is_empty() else {}
+	if (version != 0 and version != generator_version(world_seed)) or world_size != Vector2i.ZERO:
+		return {}
+	var list := load_level_list()
+	if world_seed < 0 or world_seed > MAX_WORLD_SEED or i < 0 or i >= list.size():
+		return {}
+	var key := Vector3i(world_seed, generator_version(world_seed), i)
+	if _levels.has(key):
+		return {"config": _levels[key].duplicate(true), "plan": null}
+	var entry: Dictionary = list[i]
+	if entry.generated.is_empty():
+		return {"config": _build_level_config(i, world_seed), "plan": null}
+	var plan: RegionGenerator.RegionPlan
+	var cfg: Dictionary
+	if _pending_land.has(key):
+		var pending: Dictionary = _pending_land[key]
+		plan = pending.plan.copy()
+		cfg = pending.config.duplicate(true)
+	else:
+		plan = RegionGenerator.plan(_generation_params(entry, world_seed), true)
+		cfg = _build_level_config(i, world_seed, plan)
+	if cfg.get("generator_fallback", false) or cfg.map_width != 64 or cfg.map_height != 64:
+		# 未支持的布局保留整图校验；只展开已选结果，不能重掷盐。
+		cfg.terrain_rows = plan.materialize().terrain_rows
+		plan = null
+	if scenery and not cfg.has("decorations"):
+		_add_scenery(cfg, plan)
+	return {"config": cfg, "plan": plan}
+
+
+## 过界或选区提交后只消费已配对的私有候选；不从外部投影发布任何字段。
+static func finish_land_entry(key: Vector3i, cfg: Dictionary) -> void:
+	var pending: Dictionary = _pending_land.get(key, {})
+	if not pending.is_empty() and pending.plan.matches_layout(cfg):
+		_pending_land.erase(key)
+
+
+## 仅供已确认可以静态预览的冷邻区。返回值不含完整地表和待绘制的景物。
+static func preview_land(level_index: int, world_seed: int) -> Dictionary:
+	if world_seed < 0 or world_seed > MAX_WORLD_SEED or level_index < 3 or level_index >= 20:
+		return {}
+	var key := Vector3i(world_seed, generator_version(world_seed), level_index)
+	if _levels.has(key):
+		return {}
+	if not _pending_land.has(key):
+		var list := load_level_list()
+		if level_index >= list.size() or list[level_index].generated.is_empty():
+			return {}
+		var plan := RegionGenerator.plan(_generation_params(list[level_index], world_seed), true)
+		var cfg := _build_level_config(level_index, world_seed, plan)
+		if _pending_land.size() >= MAX_PENDING_LAND:
+			_pending_land.erase(_pending_land.keys()[0])
+		_pending_land[key] = {"plan": plan, "config": cfg}
+	var pending: Dictionary = _pending_land[key]
+	var projection: Dictionary = pending.config.duplicate()
+	for name in ["landmarks", "decorations", "buildings"]:
+		projection.erase(name)
+	return {"plan": pending.plan.copy(), "config": projection.duplicate(true)}
+
+
+## 首次绘制触发，仍用旧顺序和同一随机流。被淘汰的投影不能反写私有缓存。
+static func preview_scenery(cfg: Dictionary, plan: RegionGenerator.RegionPlan) -> void:
+	var key := Vector3i(cfg.world_seed, cfg.generator_version, cfg.level_index)
+	var pending: Dictionary = _pending_land.get(key, {})
+	if pending.is_empty():
+		_add_scenery(cfg, plan)
+		return
+	if not pending.config.has("decorations"):
+		_add_scenery(pending.config, pending.plan)
+	_copy_scenery(cfg, pending.config)
+
+
+static func _copy_scenery(target: Dictionary, source: Dictionary) -> void:
+	for name in ["landmarks", "decorations", "buildings"]:
+		target[name] = source[name].duplicate(true)
+
+
+static func _generation_params(entry: Dictionary, world_seed: int, ids: Array = []) -> Dictionary:
+	var gen: Dictionary = entry.generated
+	var params: Dictionary = gen.duplicate(true)
+	if world_seed != DEFAULT_WORLD_SEED:
+		# 对每区独立混合原始配置的盐值，避免同一个随机流受访问次序影响。
+		params.seed = ((world_seed ^ int(gen.seed)) * 1103515245 + 12345) & MAX_WORLD_SEED
+		params.world_seed = world_seed
+		params.grid = Vector2i(entry.grid_x, entry.grid_y)
+	params["item_ids"] = params["waste_pool"] if params.has("waste_pool") else (ids if not ids.is_empty() else load_waste_defs().keys())
+	return params
+
+
+static func _generated_theme(cfg: Dictionary, entry: Dictionary, gen: Dictionary) -> void:
+	cfg["biome"] = str(entry.get("biome", ""))
+	cfg["decor_preset"] = str(entry.get("decor_preset", ""))
+	cfg["slippery"] = bool(gen.get("slippery", false))
+	cfg["ground_tint"] = entry.get("ground_tint", [1.0, 1.0, 1.0])
+	cfg["ground_overlay"] = entry.get("ground_overlay", [1.0, 1.0, 1.0, 0.0])
+
+
+static func _region_theme(cfg: Dictionary, entry: Dictionary) -> void:
+	cfg["recovery_theme"] = str(entry.get("recovery_theme", "grass"))
+	cfg["weather"] = str(entry.get("weather", "clear"))
+	cfg["facility_tint"] = entry.get("facility_tint", [1.0, 1.0, 1.0])
+	cfg["facility_sprite"] = str(entry.get("facility_sprite", ""))
+
+
+## 驻机旧核没有留下显示差集时只补主题和布景，不重选盐或发布正式图。
+static func land_visual(cfg: Dictionary, plan: RegionGenerator.RegionPlan) -> Dictionary:
+	if not plan.matches_layout(cfg):
+		return {}
+	var list := load_level_list()
+	var i := plan._level_key.z
+	if i < 3 or i >= list.size() or list[i].generated.is_empty():
+		return {}
+	var entry: Dictionary = list[i]
+	var copy := cfg.duplicate()
+	_generated_theme(copy, entry, entry.generated)
+	_region_theme(copy, entry)
+	copy.terrain_legend = RegionGenerator._legend()
+	copy.waste_defs = load_waste_defs()
+	if not copy.has("decorations"):
+		_add_scenery(copy, plan)
+		if copy.landmarks != cfg.landmarks or copy.buildings != cfg.buildings:
+			return {}
+	return copy
+
+
+static func _build_level_config(level_index: int, world_seed: int, preview: RegionGenerator.RegionPlan = null) -> Dictionary:
 	var list := load_level_list()
 	if list.is_empty():
 		return load_test_map()
@@ -147,47 +388,111 @@ static func _build_level_config(level_index: int, world_seed: int) -> Dictionary
 	var cfg: Dictionary
 	var gen: Dictionary = entry.get("generated", {})
 	if not gen.is_empty():
-		var params: Dictionary = gen.duplicate(true)
-		if world_seed != DEFAULT_WORLD_SEED:
-			# 对每区独立混合原始配置的盐值，避免同一个随机流受访问次序影响。
-			params.seed = ((world_seed ^ int(gen.seed)) * 1103515245 + 12345) & MAX_WORLD_SEED
-			params.world_seed = world_seed
-			params.grid = Vector2i(entry.grid_x, entry.grid_y)
-		# 每块地可以用自己的垃圾池，突出主题
-		if params.has("waste_pool"):
-			params["item_ids"] = params["waste_pool"]
+		var key := Vector3i(world_seed, generator_version(world_seed), level_index)
+		var pending: Dictionary = _pending_land.get(key, {})
+		if preview != null:
+			preview._level_key = key
+			cfg = _normalize_generated(preview.metadata())
+		elif not pending.is_empty():
+			_pending_land.erase(key)
+			cfg = _normalize_generated(pending.plan.materialize())
 		else:
-			params["item_ids"] = load_waste_defs().keys()
-		cfg = _normalize_generated(RegionGenerator.generate(params))
+			cfg = _normalize_generated(RegionGenerator.generate(_generation_params(entry, world_seed)))
 		# 装饰方案按地形主题走，先把 biome 写进配置
-		cfg["biome"] = str(entry.get("biome", ""))
-		cfg["decor_preset"] = str(entry.get("decor_preset", ""))
-		cfg["slippery"] = bool(gen.get("slippery", false))
-		cfg["ground_tint"] = entry.get("ground_tint", [1.0, 1.0, 1.0])
-		cfg["ground_overlay"] = entry.get("ground_overlay", [1.0, 1.0, 1.0, 0.0])
-		_add_scenery(cfg)
+		_generated_theme(cfg, entry, gen)
+		if preview == null:
+			if not pending.is_empty() and pending.config.has("decorations"):
+				_copy_scenery(cfg, pending.config)
+			else:
+				_add_scenery(cfg)
 	else:
 		cfg = load_test_map(str(entry["map"]))
-		cfg["ground_tint"] = entry.get("ground_tint", [1.0, 1.0, 1.0])
-		cfg["ground_overlay"] = entry.get("ground_overlay", [1.0, 1.0, 1.0, 0.0])
-		cfg["slippery"] = false
+		_fixed_theme(cfg, entry)
 
-	# 恢复主题与处理厂色调：模型统一，不同区域只改色调与"变干净"的样子
-	cfg["recovery_theme"] = str(entry.get("recovery_theme", "grass"))
-	cfg["weather"] = str(entry.get("weather", "clear"))
-	cfg["facility_tint"] = entry.get("facility_tint", [1.0, 1.0, 1.0])
-	cfg["facility_sprite"] = str(entry.get("facility_sprite", ""))
-	cfg["buff_defs"] = load_buff_defs()
-	cfg["buff_config"] = load_buff_config()
+	return _complete_level(cfg, entry, idx, world_seed, _level_tables())
+
+
+static func _level_tables() -> Dictionary:
+	return {"buff_defs": load_buff_defs(), "buff_config": load_buff_config(),
+		"item_units": build_item_units(), "item_materials": load_item_materials(), "waste_defs": load_waste_defs()}
+
+
+static func _complete_level(cfg: Dictionary, entry: Dictionary, idx: int, world_seed: int,
+		tables: Dictionary) -> Dictionary:
+	_region_theme(cfg, entry)
+	cfg["buff_defs"] = tables.buff_defs
+	cfg["buff_config"] = tables.buff_config
 	cfg["world_seed"] = world_seed
 	cfg["generator_version"] = generator_version(world_seed)
 	cfg["level_id"] = int(entry["id"])
 	cfg["level_name"] = str(entry["name"])
 	cfg["level_index"] = idx
-	cfg["item_units"] = build_item_units()
-	cfg["item_materials"] = load_item_materials()
-	cfg["waste_defs"] = load_waste_defs()
+	cfg["item_units"] = tables.item_units
+	cfg["item_materials"] = tables.item_materials
+	cfg["waste_defs"] = tables.waste_defs
 	return cfg
+
+
+static func _fixed_theme(cfg: Dictionary, entry: Dictionary) -> void:
+	cfg["ground_tint"] = entry.get("ground_tint", [1.0, 1.0, 1.0])
+	cfg["ground_overlay"] = entry.get("ground_overlay", [1.0, 1.0, 1.0, 0.0])
+	cfg["slippery"] = false
+
+
+## 在会话建立时从官方目录捕获静态输入，切勿从可修改的预览、存档或 UI 反推。
+## 三张手工图只存原始数据；程序区不预生成。方向变化时不读文件、不解析 JSON。
+static func _arrival_inputs() -> Dictionary:
+	var levels := load_level_list()
+	var fixed := {}
+	for entry in levels:
+		if entry.generated.is_empty():
+			fixed[entry.id] = _read_json(entry.map)
+	return {"levels": levels, "fixed": fixed, "tables": _level_tables()}
+
+
+static func _arrival_request(id: int, world_seed: int, inputs: Dictionary) -> Dictionary:
+	if inputs.is_empty() or id < 1 or id > inputs.levels.size() or world_seed < 0 or world_seed > MAX_WORLD_SEED:
+		return {}
+	var entry: Dictionary = inputs.levels[id - 1].duplicate(true)
+	if entry.id != id or inputs.tables.waste_defs.is_empty():
+		return {}
+	var tables: Dictionary = inputs.tables.duplicate(true)
+	var request := {"entry": entry, "world_seed": world_seed, "tables": tables}
+	if entry.generated.is_empty():
+		if not inputs.fixed.has(id) or inputs.fixed[id].is_empty():
+			return {}
+		request.manual = inputs.fixed[id].duplicate(true)
+	else:
+		request.params = _generation_params(entry, world_seed, tables.waste_defs.keys())
+	return request
+
+
+## 和 catalog_land(..., true) 用同一个 plan、同一重试序列和装饰采样。
+## 分页只决定读取顺序；面积、选中的盐、遮挡、原生物次序不由视口决定。
+static func _arrival_layout(request: Dictionary) -> Dictionary:
+	var entry: Dictionary = request.entry
+	if request.has("manual"):
+		var fixed := _fixed_map(request.manual, request.tables)
+		_fixed_theme(fixed, entry)
+		return _complete_level(fixed, entry, entry.id - 1, request.world_seed, request.tables)
+	var plan := RegionGenerator.plan(request.params, true)
+	var cfg := _normalize_generated(plan.metadata())
+	if cfg.map_width != 64 or cfg.map_height != 64:
+		return {}
+	_generated_theme(cfg, entry, entry.generated)
+	var rows := []
+	for y in 8:
+		var lines := ["", "", "", "", "", "", "", ""]
+		for x in 8:
+			var page := plan.page(Vector2i(x, y))
+			if page.size() != 8:
+				return {}
+			for line in 8:
+				lines[line] += page[line]
+		rows.append_array(lines)
+	cfg.terrain_rows = rows
+	_add_scenery(cfg, null if cfg.get("generator_fallback", false) else plan)
+	return _complete_level(cfg, entry, entry.id - 1, request.world_seed, request.tables)
 
 
 ## 货舱容量表：以 waste_defs 为唯一来源，地图文件里不再单独维护
@@ -202,7 +507,11 @@ static func build_item_units() -> Dictionary:
 
 ## 返回可直接传给 Simulation.setup() 的配置
 static func load_test_map(path: String = MAP_PATH) -> Dictionary:
-	var data := _read_json(path)
+	return _fixed_map(_read_json(path), {"item_units": build_item_units(),
+		"item_materials": load_item_materials(), "waste_defs": load_waste_defs()})
+
+
+static func _fixed_map(data: Dictionary, tables: Dictionary) -> Dictionary:
 	var wastes: Array = []
 	for row in data.get("wastes", []):
 		var p = row.get("pos", [0, 0])
@@ -234,9 +543,9 @@ static func load_test_map(path: String = MAP_PATH) -> Dictionary:
 		"cargo_capacity": int(data.get("cargo_capacity", 12)),
 		"robot_pos": _to_vec2(data.get("robot_pos", [32, 32])),
 		"robot_radius": float(data.get("robot_radius", 0.4)),
-		"item_units": build_item_units(),
-		"item_materials": load_item_materials(),
-		"waste_defs": load_waste_defs(),
+		"item_units": tables.item_units,
+		"item_materials": tables.item_materials,
+		"waste_defs": tables.waste_defs,
 		"facilities": facilities,
 		"wastes": wastes,
 		"terrain_rows": data.get("terrain_rows", []),
@@ -396,7 +705,7 @@ const DECOR_PRESETS := {
 }
 
 
-static func _add_scenery(cfg: Dictionary) -> void:
+static func _add_scenery(cfg: Dictionary, plan: RegionGenerator.RegionPlan = null) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(cfg.get("seed", 1)) * 31 + 7
 
@@ -471,7 +780,8 @@ static func _add_scenery(cfg: Dictionary) -> void:
 		cguard += 1
 		var x2 := rng.randf_range(2.0, float(width - 3))
 		var y2 := rng.randf_range(2.0, float(height - 3))
-		if _tile_at(cfg, int(x2), int(y2)) != "#":
+		var hard := plan.is_asphalt(int(x2), int(y2)) if plan != null else _tile_at(cfg, int(x2), int(y2)) == "#"
+		if not hard:
 			continue
 		if Vector2(x2, y2).distance_to(base) < 2.5:
 			continue

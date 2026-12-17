@@ -38,17 +38,38 @@ func _shot(label: String) -> void:
 	root.get_texture().get_image().save_png("res://dist/android/v043-" + label + ".png")
 
 
+## 用真实恢复赋予旧地图快移权，不写已删除的活动模拟字段或伪造已到访记录。
+func _fixture(unlocked: int) -> Simulation:
+	var candidate := Simulation.new()
+	candidate.setup(ConfigLoader.load_level_config(0))
+	var disk := candidate.snapshot()
+	disk.schema_version = 41
+	disk.unlocked_level = unlocked
+	disk.erase("visited")
+	disk.erase("waypoints")
+	disk.water.erase("diving")
+	if not candidate.restore(disk).ok:
+		push_error("调度旧档夹具未能恢复")
+	return candidate
+
+
+func _travel(id: int) -> void:
+	# 正式地图快移入口会重绑视图、相机和存档；目标是否有许可仍由模拟复核。
+	game._open_region_select()
+	game._on_travel_requested(id)
+
+
 func _run() -> void:
 	game = load("res://scenes/game/game.tscn").instantiate()
 	root.add_child(game)
 	game.set_process(false)
 	game._audio_enabled = false
 	game._vibration_enabled = false
-	var sim := game.sim
-	sim.unlocked_level = 4
-	game._jump_to_level(1)
-	game._jump_to_level(2)
-	game._jump_to_level(0)
+	var sim := _fixture(4)
+	game._start_session(sim)
+	_travel(2)
+	_travel(3)
+	_travel(1)
 	sim.state.robot.pos = Vector2(7.5, 27.5)
 	sim.state.add_materials({"metal": 40, "plastic": 30})
 	sim.state.industry.coins = 80
@@ -80,7 +101,7 @@ func _run() -> void:
 	await _tap(236, 133)
 	_check("开通一至二区自动运输", panel.data.freight.target == 2 and panel.data.freight.connected)
 	await _tap(284, 16)
-	game._jump_to_level(2)
+	_travel(3)
 	_check("离区留下驻留机", sim.state.devices.is_empty() and sim.state.level_id == 3)
 	var events := sim.advance_to(31)
 	game._dispatch_events(events)
@@ -89,7 +110,9 @@ func _run() -> void:
 	_check("远区间的车次已在途", snap.freight.size() == 1 and snap.freight[0].trip.remaining == 30)
 	_check("工坊切区仍有机队统计", game._save_game() and SaveManager.slots()[0].devices == 1)
 	var other := Simulation.new()
-	_check("在途和驻留设备落盘回读", SaveManager.load_into(other) and other.snapshot() == snap)
+	_check("在途和驻留设备落盘回读，观察副本无调度权限", SaveManager.load_into(other) and other.snapshot() == snap
+		and other.submit({"type": "freight", "payload": {"target": 0}}).code == &"invalid_command"
+		and other.snapshot() == snap)
 	game._open_workshop(8)
 	await _frame()
 	await _tap(43, 104)
@@ -110,10 +133,10 @@ func _run() -> void:
 	_check("并行恢复后交付事件一致", other.advance_to(120) == later and other.snapshot() == sim.snapshot())
 	_check("交付只结算一次", later.filter(func(e): return e.type == &"dispatch_arrived").size() == 1 and sim.advance_to(120).is_empty())
 	game._workshop.hide()
-	game._jump_to_level(1)
+	_travel(2)
 	var f: Dictionary = sim.state.facilities.values()[0]
 	_check("回访目标恰好收到四份金属", f.input.is_empty() and f.output.get("metal", 0) == 4)
-	game._jump_to_level(0)
+	_travel(1)
 	game._open_workshop(8)
 	await _frame()
 	await _tap(43, 104)
@@ -123,12 +146,10 @@ func _run() -> void:
 	await _tap(250, 76)
 	_check("随行恢复且无第二台设备", sim.state.devices.size() == 1 and not sim.state.devices.dev_0.stationed)
 	game._workshop.hide()
-	game._jump_to_level(1)
+	_travel(2)
 	_check("重新随行且回访不重复加工", sim.state.devices.has("dev_0") and sim.state.facilities.values()[0].output.metal == 4)
 	# 在第二区西侧观察驻留的第一区机队，实际等待一次远区拾取。
-	var observer := Simulation.new()
-	observer.setup(ConfigLoader.load_level_config(0))
-	observer.unlocked_level = 2
+	var observer := _fixture(2)
 	observer.state.add_device("dev_0", Vector2(7.5, 26.5), 4)
 	observer.submit({"type": "device", "payload": {"id": "dev_0", "action": "station"}})
 	observer.load_level(ConfigLoader.load_level_config(1))

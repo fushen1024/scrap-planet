@@ -5,6 +5,7 @@ extends SceneTree
 const Settlement := preload("res://systems/progress/offline_settlement.gd")
 const Report := preload("res://systems/progress/offline_report.gd")
 const Policy := preload("res://systems/progress/offline_policy.gd")
+const Near := preload("res://tests/test_planet_integration.gd")
 const ReportPanel := preload("res://scenes/game/offline_report_panel.gd")
 const SEED := 38157
 const START := 1700000000
@@ -121,6 +122,17 @@ func _reject(data: Dictionary) -> bool:
 	return not result.ok and result.code == &"invalid_save" and result.events.is_empty() and original.snapshot() == before
 
 
+## 仅读这一旧地理的历史字段形状；现代到访、快移及主动潜水从不被倒写。
+func _v27(data: Dictionary) -> Dictionary:
+	var old := data.duplicate(true)
+	old.schema_version = 27
+	old.unlocked_level = 1
+	old.erase("visited")
+	old.erase("waypoints")
+	old.water.erase("diving")
+	return old
+
+
 func _guards() -> void:
 	var sim := Simulation.new()
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
@@ -131,22 +143,25 @@ func _guards() -> void:
 	sim.advance_to(1)
 	var raw := sim.snapshot()
 	var copy := Simulation.new()
-	var old := raw.merged({"schema_version": 27}, true)
+	var old := _v27(raw)
 	_check("无新标签的旧有机炉保留原本余时", raw.power.grid.fuel == {"region_01": 299}
 		and not raw.power.grid.has("kelp_paid") and copy.restore(old).ok and copy.snapshot().power == raw.power)
 	var fake := raw.duplicate(true)
 	fake.power.grid.kelp_paid = {"region_01": true}
 	_check("无藻库存也要核对已燃海藻的西水凭证", _reject(fake))
-	_check("旧版不得偷带新余炉来源", _reject(fake.merged({"schema_version": 27}, true)))
+	_check("旧版不得偷带新余炉来源", _reject(_v27(fake)))
 	var choice := raw.duplicate(true)
 	choice.power.sites["1"].fuel_id = KELP
 	_check("未开西水可预选下次海藻炉，当前有机余炉不受影响", copy.restore(choice).ok
 		and copy.snapshot().power == choice.power and not copy.state.power.has_paid_kelp())
-	_check("旧版不能带下一炉海藻配置", _reject(choice.merged({"schema_version": 27}, true)))
+	_check("旧版不能带下一炉海藻配置", _reject(_v27(choice)))
 
 
 func _mix(sim: Simulation) -> bool:
 	sim.setup(ConfigLoader.load_level_config(0, SEED))
+	# 保留双炉在同一步起燃的历史夹具，不能用它冒充已到访的二区。
+	if not Near.legacy_fixture_access(sim, 2) or sim.query({"kind": "visited"}) != {1: true}:
+		return false
 	sim.state.industry.coins = 400
 	sim.state.add_materials({"metal": 30, "plastic": 20, "organic": 9})
 	for module in ["float", "dive"]:
@@ -169,8 +184,8 @@ func _mix(sim: Simulation) -> bool:
 	if not sim.submit({"type": "harvest_kelp", "payload": sim.query({"kind": "kelp"}).quote}).ok \
 			or not _install(sim) or not _start(sim):
 		return false
-	sim.unlocked_level = 2
-	if not sim.load_level(ConfigLoader.load_level_config(1, SEED)).ok or not _install(sim):
+	if not sim.load_level(ConfigLoader.load_level_config(1, SEED)).ok \
+			or sim.query({"kind": "visited"}) != {1: true, 2: true} or sim.state.tick != 0 or not _install(sim):
 		return false
 	sim.state.materials.organic = 5
 	sim.state.facilities.values()[0].input = {"crushed_can": 1}
@@ -276,7 +291,7 @@ func _legacy() -> void:
 			and saved.schema_version >= 28 and saved.power.grid == before.power.grid
 			and saved.power.sites["1"].fuel_id == KELP):
 		return
-	_check("真实旧版即使具备藻场也不能夹带预选或已扣藻标签", _reject(saved.merged({"schema_version": 27}, true))
+	_check("真实旧版即使具备藻场也不能夹带预选或已扣藻标签", _reject(_v27(saved))
 		and _reject(_tagged(before)))
 	sim.advance_to(27749 + 299)
 	_check("真实在线第299步恰好用完旧有机余炉，海藻仍一份", sim.snapshot().power.grid.fuel.is_empty()

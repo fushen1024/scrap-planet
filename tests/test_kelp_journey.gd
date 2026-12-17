@@ -43,7 +43,8 @@ func _renewable_story() -> void:
 	if not _check("两套装备和 23 件水货均入账，卖 40 金属的 120 币全用于苗种，未产任何海藻原料",
 			_valid_account(0, 0, [3, 1, 2])):
 		return
-	print("KELP FOUNDERS tick=", game.sim.state.tick, " wallet=0 ", game.sim.state.materials)
+	var founders_tick := game.sim.state.tick
+	print("KELP FOUNDERS tick=", founders_tick, " wallet=0 ", game.sim.state.materials)
 	if not _check("首批礁鱼未达四只前，不能把自然生长当作可采收入",
 			_sim_time(5399) and _valid_account(0, 0, [8, 3, 3]) and _reopen()):
 		return
@@ -53,7 +54,7 @@ func _renewable_story() -> void:
 			and current.has("sale_offer") and current.sale_offer.quote.is_empty()):
 		print("KELP initial ", current)
 		return
-	_finished = await _sea_income()
+	_finished = await _sea_income(founders_tick)
 
 
 func _bed() -> bool:
@@ -214,7 +215,7 @@ func _trade_one() -> bool:
 			and before.ecology == game.sim.snapshot().ecology and _refused("merchant_sale", offer.quote)
 
 
-func _sea_income() -> bool:
+func _sea_income(founders_tick: int) -> bool:
 	if not _check("只再推进一步便是 9 藻、4 叶、4 鱼；远离目标有余量而无凭据",
 			_sim_time(1) and _valid_account(0, 0, [9, 4, 4]) and _kelp().available
 			and not _kelp().ready and _kelp().surplus == 3 and _kelp().keep == 6 and _kelp().quote.is_empty()):
@@ -295,8 +296,17 @@ func _sea_income() -> bool:
 	var docked: bool = _sale().docked
 	await _shut()
 	var to_next := M.VISIT_TICKS - game.sim.state.tick % M.VISIT_TICKS
+	# 新的实际航行用时使换班晚于第4次浮叶生长。保留原换班与入账，
+	# 验证原60秒浮叶与30秒海藻周期恰好同时到期，不发藻料或星币。
+	var to_leaf := founders_tick + 4 * 60 * Simulation.STEPS_PER_SECOND - game.sim.state.tick
+	if not _check("换班途中浮叶与海藻同拍自然生长，库存、余额与礁鱼不变",
+			to_leaf > 1 and to_leaf < to_next and _sim_time(to_leaf - 1)
+			and _valid_account(3, original.price, [6, 4, 4])
+			and _sim_time(1) and _valid_account(3, original.price, [7, 5, 4])):
+		print("KELP LEAF ", game.sim.state.tick, " ", _numbers(_view(true), "quantity"))
+		return false
 	if not _check("按真实时钟换班，远程价 3、到港价 4，旧报价不能沿用",
-			_sim_time(to_next) and _refused("merchant_sale", old) and _sale().docked != docked
+			_sim_time(to_next - to_leaf) and _refused("merchant_sale", old) and _sale().docked != docked
 			and _sale().price + original.price == 7 and _kelp().stored == 3 and await _bed()):
 		return false
 	var last: Dictionary = _sale().quote
@@ -312,8 +322,8 @@ func _sea_income() -> bool:
 		return false
 	await _shut()
 	var earned := game.sim.state.industry.coins
-	if not _check("四次原料实售共 4 + 3 + 3 + 3，六藻四叶四鱼仍保留且资源精确",
-			_valid_account(0, 13, [6, 4, 4]) and _kelp().population == 6 and not _kelp().available
+	if not _check("四次原料实售共 4 + 3 + 3 + 3，七藻五叶四鱼，新余量未采未卖",
+			_valid_account(0, 13, [7, 5, 4]) and _kelp().surplus == 1 and _kelp().available
 			and game.sim.snapshot().schema_version >= 26):
 		return false
 	print("KELP FINISH t=", game.sim.state.tick, " wallet=", earned, " marine=", _numbers(_view(true), "quantity"))
