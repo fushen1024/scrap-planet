@@ -1,0 +1,77 @@
+{
+ "version": 3,
+ "note": "增益减益。加速权重最高且可能刷在基地附近或远处；减速改成扣机体完整度；新增临时扩容。",
+ "buffs": [
+  {
+   "kind": "speed",
+   "name": "加速",
+   "desc": "移速翻倍",
+   "icon": "res://assets/modules/drive_module.png",
+   "mult_speed": 2.0,
+   "duration": 14.0,
+   "debuff": false,
+   "weight": 7,
+   "spawn_rule": "split"
+  },
+  {
+   "kind": "magnet",
+   "name": "磁铁",
+   "desc": "吸附范围 ×3.5",
+   "icon": "res://assets/modules/intake_module.png",
+   "mult_radius": 3.5,
+   "duration": 14.0,
+   "debuff": false,
+   "weight": 3,
+   "spawn_rule": "anywhere"
+  },
+  {
+   "kind": "yield",
+   "name": "收益",
+   "desc": "拆解材料 ×3",
+   "icon": "res://assets/materials/chip.png",
+   "mult_yield": 3,
+   "duration": 16.0,
+   "debuff": false,
+   "weight": 3,
+   "spawn_rule": "anywhere"
+  },
+  {
+   "kind": "capacity",
+   "name": "扩容",
+   "desc": "临时 +8 格，卸货后失效",
+   "icon": "res://assets/modules/cargo_module.png",
+   "bonus_capacity": 8,
+   "duration": 0.0,
+   "debuff": false,
+   "weight": 3,
+   "spawn_rule": "near_waste",
+   "until_event": true
+  },
+  {
+   "kind": "corrode",
+   "name": "腐蚀",
+   "desc": "机体完整度 -25",
+   "icon": "res://assets/ui/status_warning.png",
+   "damage": 25,
+   "duration": 6.0,
+   "debuff": true,
+   "weight": 2,
+   "spawn_rule": "far"
+  },
+  {
+   "kind": "jam",
+   "name": "堵塞",
+   "desc": "吸附范围 ×0.3",
+   "icon": "res://assets/ui/status_warning.png",
+   "mult_radius": 0.3,
+   "duration": 9.0,
+   "debuff": true,
+   "weight": 1,
+   "spawn_rule": "far"
+  }
+ ],
+ "spawn_interval": 4.5,
+ "max_pickups": 8,
+ "pickup_lifetime": 50.0,
+ "pickup_radius": 1.0
+}

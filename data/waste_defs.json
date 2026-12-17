@@ -1,0 +1,396 @@
+{
+ "version": 3,
+ "note": "V0.1 垃圾扩展到 12 种。capacity_unit 是占用货舱的格子数，materials 是送进处理场后拆出的材料。",
+ "items": [
+  {
+   "item_id": "crushed_can",
+   "display_name": "压扁罐",
+   "texture": "res://assets/waste/crushed_can.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "glass_bottle",
+   "display_name": "玻璃瓶",
+   "texture": "res://assets/waste/glass_bottle.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "plastic": 1
+   }
+  },
+  {
+   "item_id": "rubber_hose",
+   "display_name": "橡胶软管",
+   "texture": "res://assets/waste/rubber_hose.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "organic": 1
+   }
+  },
+  {
+   "item_id": "tangled_net",
+   "display_name": "缠结渔网",
+   "texture": "res://assets/waste/tangled_net.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "organic": 2
+   }
+  },
+  {
+   "item_id": "scrap_metal",
+   "display_name": "废铁片",
+   "texture": "res://assets/waste/scrap_metal.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "metal": 2
+   }
+  },
+  {
+   "item_id": "dented_oil_can",
+   "display_name": "凹油桶",
+   "texture": "res://assets/waste/dented_oil_can.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "metal": 2
+   }
+  },
+  {
+   "item_id": "old_tire",
+   "display_name": "旧轮胎",
+   "texture": "res://assets/waste/old_tire.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "organic": 2
+   }
+  },
+  {
+   "item_id": "broken_chair",
+   "display_name": "破椅子",
+   "texture": "res://assets/waste/broken_chair.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "organic": 1,
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "leaking_battery",
+   "display_name": "漏液电池",
+   "texture": "res://assets/waste/leaking_battery.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "plastic": 1,
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "circuit_board",
+   "display_name": "破损电路板",
+   "texture": "res://assets/waste/circuit_board.png",
+   "capacity_unit": 3,
+   "tier": 3,
+   "materials": {
+    "metal": 1,
+    "plastic": 2
+   }
+  },
+  {
+   "item_id": "shattered_solar_panel",
+   "display_name": "碎裂太阳能板",
+   "texture": "res://assets/waste/shattered_solar_panel.png",
+   "capacity_unit": 3,
+   "tier": 3,
+   "materials": {
+    "plastic": 2,
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "broken_cabinet",
+   "display_name": "破柜子",
+   "texture": "res://assets/waste/broken_cabinet.png",
+   "capacity_unit": 3,
+   "tier": 3,
+   "materials": {
+    "organic": 2,
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "broken_anchor",
+   "display_name": "破锚",
+   "texture": "res://assets/waste/broken_anchor.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "metal": 2
+   }
+  },
+  {
+   "item_id": "broken_propeller",
+   "display_name": "断螺旋桨",
+   "texture": "res://assets/waste/broken_propeller.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "metal": 2
+   }
+  },
+  {
+   "item_id": "burnt_motor",
+   "display_name": "烧毁电机",
+   "texture": "res://assets/waste/burnt_motor.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "metal": 1,
+    "plastic": 1
+   }
+  },
+  {
+   "item_id": "obsolete_computer",
+   "display_name": "淘汰电脑",
+   "texture": "res://assets/waste/obsolete_computer.png",
+   "capacity_unit": 3,
+   "tier": 2,
+   "materials": {
+    "metal": 1,
+    "plastic": 2
+   }
+  },
+  {
+   "item_id": "cracked_display",
+   "display_name": "碎屏",
+   "texture": "res://assets/waste/cracked_display.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "plastic": 2
+   }
+  },
+  {
+   "item_id": "sunken_cargo",
+   "display_name": "沉没货箱",
+   "texture": "res://assets/waste/sunken_cargo.png",
+   "capacity_unit": 3,
+   "tier": 2,
+   "materials": {
+    "organic": 2,
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "wreck_fragment",
+   "display_name": "残骸碎片",
+   "texture": "res://assets/waste/wreck_fragment.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "metal": 2
+   }
+  },
+  {
+   "item_id": "forest_offcuts",
+   "display_name": "木材边角",
+   "texture": "res://assets/waste/forest_offcuts.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "organic": 2
+   }
+  },
+  {
+   "item_id": "floating_drum",
+   "display_name": "漂浮桶",
+   "texture": "res://assets/waste/floating_drum.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "metal": 2
+   }
+  },
+  {
+   "item_id": "smashed_picnic_cooler",
+   "display_name": "碎冷藏箱",
+   "texture": "res://assets/waste/smashed_picnic_cooler.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "plastic": 2
+   }
+  },
+  {
+   "item_id": "broken_road_cone",
+   "display_name": "破路锥",
+   "texture": "res://assets/waste/broken_road_cone.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "plastic": 1
+   }
+  },
+  {
+   "item_id": "split_vent_duct",
+   "display_name": "裂风管",
+   "texture": "res://assets/waste/split_vent_duct.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "metal": 1,
+    "plastic": 1
+   }
+  },
+  {
+   "item_id": "broken_meter",
+   "display_name": "坏仪表",
+   "texture": "res://assets/waste/broken_meter.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "collapsed_lobster_pot",
+   "display_name": "塌陷虾笼",
+   "texture": "res://assets/waste/collapsed_lobster_pot.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "organic": 1,
+    "plastic": 1
+   }
+  },
+  {
+   "item_id": "broken_planter",
+   "display_name": "破裂花盆",
+   "texture": "res://assets/waste/broken_planter.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "organic": 2
+   }
+  },
+  {
+   "item_id": "wreck_dashboard",
+   "display_name": "残骸仪表盘",
+   "texture": "res://assets/waste/wreck_dashboard.png",
+   "capacity_unit": 3,
+   "tier": 2,
+   "materials": {
+    "metal": 1,
+    "plastic": 2
+   }
+  },
+  {
+   "item_id": "torn_warning_buoy",
+   "display_name": "破损警示浮标",
+   "texture": "res://assets/waste/torn_warning_buoy.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "plastic": 2
+   }
+  },
+  {
+   "item_id": "broken_pail",
+   "display_name": "破水桶",
+   "texture": "res://assets/waste/broken_pail.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "bent_rake",
+   "display_name": "弯耙子",
+   "texture": "res://assets/waste/bent_rake.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "broken_drawer",
+   "display_name": "破抽屉",
+   "texture": "res://assets/waste/broken_drawer.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "organic": 1
+   }
+  },
+  {
+   "item_id": "floating_foam_box",
+   "display_name": "泡沫箱",
+   "texture": "res://assets/waste/floating_foam_box.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "plastic": 2
+   }
+  },
+  {
+   "item_id": "foil_pouch",
+   "display_name": "铝箔袋",
+   "texture": "res://assets/waste/foil_pouch.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "plastic": 1
+   }
+  },
+  {
+   "item_id": "loose_plastic_ring",
+   "display_name": "塑料环",
+   "texture": "res://assets/waste/loose_plastic_ring.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "plastic": 2
+   }
+  },
+  {
+   "item_id": "rusted_lantern",
+   "display_name": "锈灯笼",
+   "texture": "res://assets/waste/rusted_lantern.png",
+   "capacity_unit": 1,
+   "tier": 1,
+   "materials": {
+    "metal": 1
+   }
+  },
+  {
+   "item_id": "soaked_float_board",
+   "display_name": "泡水浮板",
+   "texture": "res://assets/waste/soaked_float_board.png",
+   "capacity_unit": 2,
+   "tier": 2,
+   "materials": {
+    "organic": 1,
+    "metal": 1
+   }
+  }
+ ],
+ "material_names": {
+  "metal": "金属",
+  "plastic": "塑料",
+  "organic": "有机",
+  "plant_fiber": "植物纤维",
+  "bio_resin": "生物树脂",
+  "kelp_biomass": "海藻原料"
+ }
+}

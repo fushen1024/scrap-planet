@@ -1,26 +1,40 @@
 # 废物星球 · Scrap Planet
 
-开着小机器人拾荒，把一车废品变成原料和装备，再去探索下一段河岸。一个使用 Godot 和 GDScript 制作的像素风单人回收经营游戏。
+开着回收机器人把废品捡回来，把一车垃圾变成下一趟的装备。再开远一点，去看看河对岸有什么。
 
-## 从这里开始
+《废物星球》是一款像素风单人回收经营游戏。沿连续平面地图拾荒，在处理场分解废品，用工坊制造装备；随着能力解锁，还能去水面、水下探索，或把重复作业交给清扫机和物流设备。
 
-| 我想… | 入口 |
+## 三种玩法
+
+- **自定义图纸**：搭配原料、手动试制，把成功配比存为自己的图纸。
+- **自动物流**：选站口、定路线，让分拣后的材料自动送进仓库。
+- **可持续生产**：清理水域后复育藻床，只采超过保护线的海藻。
+
+## 下载
+
+| 文件 | 怎么用 |
 | --- | --- |
-| 在 Android 上试玩 | [下载独立试玩 APK](https://github.com/fushen1024/scrap-planet/releases/download/v1.0.0-rc.2/Scrap-Planet-1.0-Android-Preview.apk) |
-| 用 Godot 打开工程 | [下载工程 ZIP](https://github.com/fushen1024/scrap-planet/releases/download/v1.0.0-rc.2/Scrap-Planet-1.0-Godot-Source.zip)，用 Godot 4.7.2 打开项目，按 **F5** |
-| 查看更新与校验文件 | [1.0 发布候选 RC.2](https://github.com/fushen1024/scrap-planet/releases/tag/v1.0.0-rc.2) |
-| 查看源代码与完整玩法说明 | [release/v1.0 分支及 README](https://github.com/fushen1024/scrap-planet/tree/release/v1.0) |
+| [Android APK](https://github.com/fushen1024/scrap-planet/releases/download/v1.0.0/Scrap-Planet-v1.0.0-Android.apk) | 支持 ARM64，最低 Android 7.0。可与旧版并存，不会读取或迁移旧存档。 |
+| [Godot 工程 ZIP](https://github.com/fushen1024/scrap-planet/releases/download/v1.0.0/Scrap-Planet-v1.0.0-Godot-Source.zip) | 解压，用 Godot 4.7.2 打开 **project.godot**，按 **F5** 启动主游戏。 |
+| [玩法宣传片 MP4](https://github.com/fushen1024/scrap-planet/releases/download/v1.0.0/Scrap-Planet-v1.0.0-Gameplay-Trailer.mp4) | 45 秒实际画面：图纸、物流、可持续生产。 |
+| [发布说明与 SHA-256 校验](https://github.com/fushen1024/scrap-planet/releases/tag/v1.0.0) | 版本说明、安装包和校验文件。 |
 
-### 玩法一览
+**v1.0.0 正式发行版**沿用已在安卓真机验收的 RC.2 APK。安装过同一 RC.2 不必重装；这不是其他旧应用的覆盖升级包。如果系统提示要替换旧应用、签名不兼容或要求卸载，请先取消，保留原应用和存档。
 
-**拾荒 → 卸货 → 分解 → 制造 → 自动化。** 新档会弹出可跳过的引导，成长手册可随时回看。先学会跑一趟回收，再造第一台清扫机，沿连续的平面地图继续探索陆地和水域。
+## 新手第一趟
 
-> 当前 Android 下载是独立试玩包（ARM64，最低 Android 7.0），与旧版并存，不会覆盖或迁移旧存档。若手机提示必须卸载旧版，请先取消。
+1. 新建一个存档。第一张游戏内引导可以跳过，之后可在成长手册里回看。
+2. 拖动左下角摇杆，开小机器人靠近废品。能装下的废品会自动拾取；满仓就回处理场。
+3. 靠近处理场，点右下角「卸货」。加工结束后，在「工坊 → 回收 → 全部收取」领走原料。
+4. 用原料制造装备或清扫机。点小地图查看路线，继续去下一段河岸、水域或处理场。
 
-## 分支导航
+## 存档与操作
 
-- **当前可试玩版本：** [release/v1.0](https://github.com/fushen1024/scrap-planet/tree/release/v1.0)
-- **项目首页和早期工程历史：** main。本分支不是最新试玩源码入口。
-- 早期发布分支与开发分支保留，便于追溯；请优先使用上面的当前版本链接。
+- 顶部「存档」可先保存再回列表，游戏有三个独立槽位。
+- 安卓正常游戏界面第一次按系统返回会提示；1.8 秒内再按一次，且保存成功后才退出。切档仍使用顶部「存档」。
+- 单次离线最多结算 2 小时。只推进已经启用的自动化，不代替玩家移动；已入账的进度不会倒退。
+- 未来的正式升级目标是覆盖安装应用、保留存档。请勿把本独立安装包当作其他旧应用的升级包。
 
-字体和素材来源请见 [当前版本的来源记录](https://github.com/fushen1024/scrap-planet/blob/release/v1.0/docs/ASSET_PROVENANCE.md)。
+## 工程与资源
+
+使用 Godot 4.7.2 和 GDScript。主分支的游戏运行文件与 v1.0.0 打包工程一致；仓库中的旧阶段文档不等同于当前发布说明。字体、许可证与素材来源记录请查看 [licenses](licenses/) 和 [ASSET_PROVENANCE.md](docs/ASSET_PROVENANCE.md)。仓库公开不代表其中所有媒体均使用同一许可证。

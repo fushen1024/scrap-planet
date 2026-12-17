@@ -1,0 +1,52 @@
+{
+  "stage": "Y",
+  "commit": "d2f543e",
+  "platform": "Windows Godot 4.7.2",
+  "registered": 181,
+  "full_run": false,
+  "journey": 43,
+  "ui": {
+    "960x576": 26,
+    "1272x576": 26
+  },
+  "auxiliary_link_ui": 23,
+  "python_tests": 100,
+  "partial_batch": {
+    "exit_codes_incomplete": true,
+    "assertions_in_completed_logs": 966,
+    "logs": {
+      "test_base_construction": 36,
+      "test_depot_relocation": 35,
+      "test_freight": 49,
+      "test_kelp_farm_journey": 37,
+      "test_kelp_farm_storage": 31,
+      "test_kelp_farm_ui": 28,
+      "test_offline_executor": 27,
+      "test_offline_journey": 35,
+      "test_offline_policy": 29,
+      "test_offline_report": 34,
+      "test_offline_runtime": 34,
+      "test_offline_storage": 61,
+      "test_offline_ui": 28,
+      "test_power_integration": 32,
+      "test_recovery_integration": 37,
+      "test_recovery_order": 34,
+      "test_refinery_integration": 56,
+      "test_refinery_power": 21,
+      "test_refinery_sites": 35,
+      "test_refinery_ui": 41,
+      "test_relocation_freight": 31,
+      "test_relocation_journey": 13,
+      "test_relocation_ui": 29,
+      "test_remote_power": 21,
+      "test_seeded_world": 11,
+      "test_sorting_dispatch": 13,
+      "test_sorting_network": 59,
+      "test_sorting_recovery": 18,
+      "test_sorting_routes": 36,
+      "test_world_integration": 15
+    }
+  },
+  "launcher_smoke_tested": false,
+  "manifest_sha256": "a50486087d9d76fb16f4777ab7239e0910c5143708dfa376a752b4827635335c"
+}

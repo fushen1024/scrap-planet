@@ -1,0 +1,221 @@
+{
+  "stage": "W",
+  "engine": "4.7.2",
+  "platform": "Windows",
+  "registered": 175,
+  "full_run_complete": false,
+  "partial_results": [
+    {
+      "name": "test_android",
+      "code": 0,
+      "checks": 18,
+      "ok": true
+    },
+    {
+      "name": "test_automation",
+      "code": 0,
+      "checks": 62,
+      "ok": true
+    },
+    {
+      "name": "test_automation_ui",
+      "code": 0,
+      "checks": 16,
+      "ok": true
+    },
+    {
+      "name": "test_base_construction",
+      "code": 0,
+      "checks": 36,
+      "ok": true
+    },
+    {
+      "name": "test_core",
+      "code": 0,
+      "checks": 105,
+      "ok": true
+    },
+    {
+      "name": "test_depot_relocation",
+      "code": 0,
+      "checks": 35,
+      "ok": true
+    },
+    {
+      "name": "test_dispatch_live",
+      "code": 0,
+      "checks": 32,
+      "ok": true
+    },
+    {
+      "name": "test_dispatch_ui",
+      "code": 0,
+      "checks": 23,
+      "ok": true
+    },
+    {
+      "name": "test_fleet_replay",
+      "code": 0,
+      "checks": 160,
+      "ok": true
+    },
+    {
+      "name": "test_freight",
+      "code": 0,
+      "checks": 49,
+      "ok": true
+    },
+    {
+      "name": "test_frontier_ui",
+      "code": 0,
+      "checks": 18,
+      "ok": true
+    },
+    {
+      "name": "test_generator",
+      "code": 0,
+      "checks": 8,
+      "ok": true
+    },
+    {
+      "name": "test_industry",
+      "code": 0,
+      "checks": 46,
+      "ok": true
+    },
+    {
+      "name": "test_merchants",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_move_persistence",
+      "code": 0,
+      "checks": 36,
+      "ok": true
+    },
+    {
+      "name": "test_multistage",
+      "code": 0,
+      "checks": 41,
+      "ok": true
+    },
+    {
+      "name": "test_offline_policy",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_persistence",
+      "code": 0,
+      "checks": 49,
+      "ok": true
+    },
+    {
+      "name": "test_planet_recovery",
+      "code": 0,
+      "checks": 57,
+      "ok": true
+    },
+    {
+      "name": "test_relocation_freight",
+      "code": 0,
+      "checks": 31,
+      "ok": true
+    },
+    {
+      "name": "test_relocation_ui",
+      "code": 0,
+      "checks": 29,
+      "ok": true
+    },
+    {
+      "name": "test_render_chunks",
+      "code": 0,
+      "checks": 11,
+      "ok": true
+    },
+    {
+      "name": "test_roads",
+      "code": 0,
+      "checks": 91,
+      "ok": true
+    },
+    {
+      "name": "test_scene",
+      "code": 0,
+      "checks": 26,
+      "ok": true
+    },
+    {
+      "name": "test_seed_journey",
+      "code": 0,
+      "checks": 10,
+      "ok": true
+    },
+    {
+      "name": "test_seed_persistence",
+      "code": 0,
+      "checks": 37,
+      "ok": true
+    },
+    {
+      "name": "test_seed_ui",
+      "code": 0,
+      "checks": 20,
+      "ok": true
+    },
+    {
+      "name": "test_seeded_world",
+      "code": 0,
+      "checks": 11,
+      "ok": true
+    },
+    {
+      "name": "test_slots",
+      "code": 0,
+      "checks": 40,
+      "ok": true
+    },
+    {
+      "name": "test_station",
+      "code": 0,
+      "checks": 42,
+      "ok": true
+    },
+    {
+      "name": "test_sweep_finish",
+      "code": 0,
+      "checks": 34,
+      "ok": true
+    },
+    {
+      "name": "test_terrain",
+      "code": 0,
+      "checks": 86,
+      "ok": true
+    },
+    {
+      "name": "test_waterways",
+      "code": 0,
+      "checks": 43,
+      "ok": true
+    },
+    {
+      "name": "test_world_integration",
+      "code": 0,
+      "checks": 15,
+      "ok": true
+    }
+  ],
+  "focused": {
+    "test_auxiliary_link_journey": 37,
+    "test_auxiliary_link_ui": {
+      "960x576": 23,
+      "1272x576": 23
+    }
+  },
+  "python_tests": 98
+}

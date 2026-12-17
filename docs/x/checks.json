@@ -1,0 +1,30 @@
+{
+  "stage": "X",
+  "platform": "Windows Godot 4.7.2",
+  "registered": 179,
+  "full_run": false,
+  "focused_suites": 15,
+  "assertions": 454,
+  "results": {
+    "kelp_farm_journey": 37,
+    "kelp_farm_storage": 31,
+    "kelp_blueprint": 18,
+    "kelp_farm_ui": 28,
+    "kelp_fuel_storage": 39,
+    "kelp_storage": 35,
+    "kelp_ui": 30,
+    "harvester_ui": 33,
+    "harvester_power": 23,
+    "merchant_exchange_ui": 22,
+    "kelp_trade": 49,
+    "kelp_dispatch": 10,
+    "auxiliary_link_journey": 37,
+    "return_status": 15,
+    "kelp_power_system": 47
+  },
+  "ui_widths": [
+    960,
+    1272
+  ],
+  "python": 99
+}
